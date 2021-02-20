@@ -2,7 +2,7 @@
 # the check we need to do this for DRY_RUN since we don't want to glob
 ##
 ##
-## sets all submodules to their default branch
+## Checks out all submodules and rebase in commits
 ##
 ##@author Rich Tong
 ##@returns 0 on success
@@ -97,4 +97,7 @@ if ! git_repo; then
 fi
 
 # shellcheck disable=SC2016
-git submodule foreach "git remote set-head origin -a && git checkout \$(basename \$(git rev-parse --abbrev-ref $ORIGIN_REMOTE/HEAD)) && git pull --rebase"
+$DRY_RUN git submodule foreach "git remote set-head origin -a &&
+					   git checkout \$(basename
+					   \$(git rev-parse --abbrev-ref $ORIGIN_REMOTE/HEAD)) &&
+					   git pull --rebase"
