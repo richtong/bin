@@ -44,6 +44,9 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 source_lib lib-install.sh
 
+if ! in_os mac; then
+	log_exit "Mac only"
+fi
 log_verbose "installing from npm netlify-cli"
 npm_install -g netlify-cli
 
