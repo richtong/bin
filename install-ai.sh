@@ -51,9 +51,8 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 
-#
-# Need to try more:
-#
+# https://lobehub.com/blog/5-ollama-web-ui-recommendation
+
 PACKAGE+=(
 
 	# fig - command completion and dotfile manager (bought by Amazon and closed)
@@ -67,16 +66,17 @@ PACKAGE+=(
 	jan             # yet another ollama close
 	lm-studio       # lm-studio -  run different LLMs from Hugging Face locally
 	mochi-diffusion # mochi-diffusion - Stability diffusion on Mac (hanvent' used
-	ollama          # ollama - ollama local runner
-	ollamac         # ollamac is a self contained mac app crashes on startup
 
 )
-package_install "${PACKAGE[@]}"
+
+MAS+=(
+	6474268307 # Enchanted LLM Mac only selfhosted
+)
+mas_install "${MAS[@]}"
 
 PIP_PACKAGE+=(
 
-	open-interpreter # local llm run with interpreter at the cli with interpreter
-	open-webui       # create a web app at localhost:8080 run with open-webui server
+	open-interpreter
 
 )
 
@@ -88,17 +88,10 @@ PIP_PACKAGE+=(
 #ARCH=arm64
 #fi
 #download_url_open "https://github.com/vincelwt/chatgpt-mac/releases/download/v0.0.5/ChatGPT-0.0.5-$ARCH.dmg"
+package_install "${PACKAGE[@]}"
 log_verbose "Pip install only in current environment rerun in other venvs"
 pip_install --upgrade "${PIP_PACKAGE[@]}"
 log_warning "shell-gpt requires OPENAI_API_KEY to be set or will store in ~/.config/shell_gpt/.sgptrc"
 
 # no need for gp4all
 #download_url_open "https://gpt4all.io/installers/gpt4all-installer-darwin.dmg"
-
-if ! config_mark "$(config_profile_interactive)"; then
-	config_add "$(config_profile_interactive)" <<-EOF
-		if command -v open-webui > /dev/null; then
-			open-webui --install-completion
-		fi
-	EOF
-fi
