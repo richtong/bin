@@ -415,10 +415,6 @@ MODEL_MEDIUM+=(
 	gemma3:12b-it-q4_K_M                # 12B
 	gemma3:27b                          # 27B
 	gemma3:27b-it-q4_K_M                # 12B
-	qwq                                 # like o1
-	qwq:latest                          # like o1
-	qwq:32b                             # Alibaba advanced reasoning
-	qwq:32b-q4_K_M                      # this is the standard not the preview model
 	openthinker:32b                     # dereict from deepseek-r1
 	openthinker:32b-q4_K_M              # fine tuned on openthoughts 114k dataset
 	deepseek-r1:14b                     # r1 comparable
@@ -481,6 +477,10 @@ MODEL_MEGA+=(
 # legacy models for comparison with modern ones
 MODEL_OLD+=(
 
+	qwq                                    # like o1
+	qwq:latest                             # like o1
+	qwq:32b                                # Alibaba advanced reasoning
+	qwq:32b-q4_K_M                         # this is the standard not the preview model
 	dolphin3                               # llama3.1 8B tuned
 	dolphin3:latest                        # no tool calling
 	dolphin3:8b                            # llama3.1 8B tuned
