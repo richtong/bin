@@ -81,7 +81,7 @@ for hf in "$@"; do
 	hf_org="${hf%%/*}"
 	hf_model="${hf#*/}"
 	log_verbose "download $hf_org/$hf_model"
-	huggingface-cli download "$hf_org/$hf_model" --local-dir "$MODEL_DIR/$hf_model" --include "*"
+	hf download "$hf_org/$hf_model" --local-dir "$MODEL_DIR/$hf_model" --include "*"
 	log_verbose "convert ot fp32 gguf in $MODEL_DIR/$hf_model.gguf"
 	docker run --rm -v "$MODEL_DIR/$hf_model":/repo ghcr.io/ggerganov/llama.cpp:full --outtype f32 --outfile "/repo/$hf_model.gguf"
 	log_verbose "quantize to $QUANT"

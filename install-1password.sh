@@ -270,33 +270,29 @@ ENTRY+=(
 # do not use github_token, use gh auth login
 # do not use AWS_SECRET_ACCESS_KEY, use AWS_SECRET_ACCESS_KEY use aws ssologin
 declare -A OP_API_ITEM+=(
-	[DASHSCOPE_API_KEY]="Alibaba Dashscope API Key Dev"
-	# special code added so that if you have Max, you do not use this key
-	# [ANTHROPIC_API_KEY]="Anthropic API Key Dev"
+
 	[AWS_ACCESS_KEY_ID]="AWS Access Key"
 	[AWS_SECRET_ACCESS_KEY]="AWS Access Key"
 	[BRAVE_SEARCH_API_KEY]="Brave Search API Key Dev"
 	[BROWSERBASE_API_KEY]="Browser Base API Key Dev"
 	[BROWSERBASE_PROJECT_ID]="Browser Base API Key Dev"
 	[BROWSERLESS_API_TOKEN]="Browserless API Key Dev"
-	# [CIVITAI_TOKEN]="Civitai API Key Dev"
+	[CEREBRAS_API_KEY]="Cerebras API Key Dev"
 	[COMFYUI_API_KEY]="ComfyUI API Key Dev"
+	[DASHSCOPE_API_KEY]="Alibaba Dashscope API Key Dev"
 	[DEEPSEEK_API_KEY]="deepseek API Key Dev"
-	# [DIGITALOCEAN_ACCESS_TOKEN]="DigitalOcean Personal Access Token"
 	[ELEVENLABS_API_KEY]="ElevenLabs API Key Dev"
 	[EXA_API_KEY]="Exa API Key Dev"
 	[FAL_KEY]="FAL API Key Dev"
 	[FIRECRAWL_API_KEY]="firecrawl API Key Dev"
-	[GITHUB_TOKEN_CLASSIC]="GitHub Personal Access Token Classic"
-	# [GITHUB_TOKEN]="GitHub Personal Access Token"
-	# [GOOGLE_AI_API_KEY]="Google Gemini API Key Dev" # used by zed
 	[GEMINI_API_KEY]="Google Gemini API Key Dev" # used by aider
+	[GITHUB_TOKEN_CLASSIC]="GitHub Personal Access Token Classic"
 	[GOOGLE_API_KEY]="Google Gemini API Key Dev"
 	[GOOGLE_MAPS_API_KEY]="Google Maps API Key Dev"
 	[GROQ_API_KEY]="Groq API Key Dev"
 	[HF_TOKEN]="Hugging Face API Token Dev"
 	[LAMINI_API_TOKEN]="LAMINI API Token Dev"
-	# [LOCALSTACK_API_KEY]="LocalStack API Key"
+	[MCPO_API_KEY]="MCPO Server API Key Local"
 	[MCPO_API_KEY]="MCPO Server API Key Local"
 	[MISTRAL_API_KEY]="Mistral API Key Dev"
 	[MOONSHOT_API_KEY]="Moonshot API Key Dev"
@@ -315,7 +311,14 @@ declare -A OP_API_ITEM+=(
 	[UNBOUND_API_KEY]="Unbound API Key Dev"
 	[WEBUI_API_KEY]="Open WebUI API Key Dev"
 	[WEBUI_SECRET_KEY]="Open WebUI Secret Key Dev"
-	[MCPO_API_KEY]="MCPO Server API Key Local"
+	[Z_API_KEY]="Z API Key Dev"
+	# [ANTHROPIC_API_KEY]="Anthropic API Key Dev"
+	# [CIVITAI_TOKEN]="Civitai API Key Dev"
+	# [DIGITALOCEAN_ACCESS_TOKEN]="DigitalOcean Personal Access Token"
+	# [GITHUB_TOKEN]="GitHub Personal Access Token"
+	# [GOOGLE_AI_API_KEY]="Google Gemini API Key Dev" # used by zed
+	# [LOCALSTACK_API_KEY]="LocalStack API Key"
+	# special code added so that if you have Max, you do not use this key
 
 )
 
@@ -334,7 +337,6 @@ declare -A OP_API_DISABLE+=(
 # so auth token should be changed to when the plugin changes in 1password
 declare -A OP_API_FIELD+=(
 
-	[DASHSCOPE_API_KEY]="api key"
 	[ANTHROPIC_API_KEY]="api key"
 	[AWS_ACCESS_KEY_ID]="access key id"
 	[AWS_SECRET_ACCESS_KEY]="secret access key"
@@ -342,25 +344,25 @@ declare -A OP_API_FIELD+=(
 	[BROWSERBASE_API_KEY]="api key"
 	[BROWSERBASE_PROJECT_ID]="project id"
 	[BROWSERLESS_API_TOKEN]="api key" # yes this is correct mulmocast names it token not key
-	# [CIVITAI_TOKEN]="api key"
+	[CEREBRAS_API_KEY]="api key"
 	[COMFYUI_API_KEY]="api key"
+	[DASHSCOPE_API_KEY]="api key"
 	[DEEPSEEK_API_KEY]="api key"
-	# [DIGITALOCEAN_ACCESS_TOKEN]=token
+	[default]="api key"
 	[ELEVENLABS_API_KEY]="api key"
 	[EXA_API_KEY]="api key"
 	[FAL_KEY]="api key"
 	[FIRECRAWL_API_KEY]="api key"
-	[GITHUB_TOKEN_CLASSIC]="personal access token"
-	# [GITHUB_TOKEN]=token
 	[GEMINI_API_KEY]="api key"
+	[GITHUB_TOKEN_CLASSIC]="personal access token"
 	[GOOGLE_AI_API_KEY]="api key"
 	[GOOGLE_MAPS_API_KEY]="api key"
 	[GROQ_API_KEY]="api key"
 	[HF_TOKEN]="user access token"
 	[LAMINI_API_TOKEN]="api token"
-	# [LOCALSTACK_API_KEY]="api key"
-	[MISTRAL_API_KEY]="api key"
 	[MCPO_API_KEY]="api key"
+	[MCPO_API_KEY]="api key"
+	[MISTRAL_API_KEY]="api key"
 	[MOONSHOT_API_KEY]="api key"
 	[OPENAI_API_KEY]="api key"
 	[OPENROUTER_API_KEY]="key"
@@ -377,8 +379,11 @@ declare -A OP_API_FIELD+=(
 	[UNBOUND_API_KEY]="api key"
 	[WEBUI_API_KEY]="api key"
 	[WEBUI_SECRET_KEY]="secret key"
-	[MCPO_API_KEY]="api key"
-	[default]="api key"
+	[Z_API_KEY]="api key"
+	# [CIVITAI_TOKEN]="api key"
+	# [DIGITALOCEAN_ACCESS_TOKEN]=token
+	# [GITHUB_TOKEN]=token
+	# [LOCALSTACK_API_KEY]="api key"
 
 )
 # Which vault, the shared ones are in DevOps, personal in Private
@@ -386,6 +391,7 @@ declare -A OP_API_FIELD+=(
 # turn off github token as it confuses gh
 
 declare -A OP_API_VAULT=(
+
 	[ANTHROPIC_API_KEY]="DevOps"
 	[AWS_ACCESS_KEY_ID]="DevOps"
 	[AWS_SECRET_ACCESS_KEY]="DevOps"
@@ -393,26 +399,24 @@ declare -A OP_API_VAULT=(
 	[BROWSERBASE_API_KEY]="DevOps"
 	[BROWSERBASE_PROJECT_ID]="DevOps"
 	[BROWSERLESS_API_TOKEN]="DevOps"
+	[CEREBRAS_API_KEY]="DevOps"
 	[COMFYUI_API_KEY]="DevOps"
-	# [CIVITAI_TOKEN]="Civitai API Key Dev"
 	[DASHSCOPE_API_KEY]="DevOps"
 	[DEEPSEEK_API_KEY]="DevOps"
-	# [DIGITALOCEAN_ACCESS_TOKEN]="Private"
+	[default]="DevOps"
 	[ELEVENLABS_API_KEY]="DevOps"🤽‍♂️
 	[FAL_KEY]="DevOps"
 	[FIRECRAWL_API_KEY]="DevOps"
-	[GITHUB_TOKEN_CLASSIC]="Private"
-	# [GITHUB_TOKEN]="DevOps"
-	[GOOGLE_AI_API_KEY]="DevOps" # used by zed
 	[GEMINI_API_KEY]="DevOps"
+	[GITHUB_TOKEN_CLASSIC]="Private"
+	[GOOGLE_AI_API_KEY]="DevOps" # used by zed
 	[GOOGLE_API_KEY]="DevOps"
 	[GOOGLE_MAPS_API_KEY]="DevOps"
 	[GROQ_API_KEY]="DevOps"
 	[HF_TOKEN]="DevOps"
 	[LAMINI_API_TOKEN]="DevOps"
-	# [LOCALSTACK_API_KEY]="Private"🤽‍♂️
-	[MISTRAL_API_KEY]="DevOps"
 	[MCPO_API_KEY]="DevOps"
+	[MISTRAL_API_KEY]="DevOps"
 	[MOONSHOT_API_KEY]="DevOps"
 	[OPENAI_API_KEY]="DevOps"
 	[OPENROUTER_API_KEY]="DevOps"
@@ -429,7 +433,11 @@ declare -A OP_API_VAULT=(
 	[UNBOUND_API_KEY]="DevOps"
 	[WEBUI_API_KEY]="DevOps"
 	[WEBUI_SECRET_KEY]="DevOps"
-	[default]="DevOps"
+	[Z_API_KEY]="DevOps"
+	# [CIVITAI_TOKEN]="Civitai API Key Dev"
+	# [DIGITALOCEAN_ACCESS_TOKEN]="Private"
+	# [GITHUB_TOKEN]="DevOps"
+	# [LOCALSTACK_API_KEY]="Private"🤽‍♂️
 
 )
 

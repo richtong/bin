@@ -112,12 +112,12 @@ for model in "${!HF_REPO[@]}"; do
 		log_verbose "disk too full not downloading"
 		continue
 	fi
-	log_verbose "huggingface-cli download ${HF_REPO[$model]} $model --local-dir $MODEL_CACHE"
+	log_verbose "hf download ${HF_REPO[$model]} $model --local-dir $MODEL_CACHE"
 	if $DRY_RUN; then
 		continue
 	fi
-	# note huggingface-cli is resumable and caches so we don't have to check if
+	# note hf is resumable and caches so we don't have to check if
 	# the file exists
 	#shellcheck disable=SC2086
-	huggingface-cli download "${HF_REPO[$model]}" $model --local-dir "$MODEL_CACHE"
+	hf download "${HF_REPO[$model]}" $model --local-dir "$MODEL_CACHE"
 done

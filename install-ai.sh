@@ -63,14 +63,14 @@ source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 
 PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
-	aider                # https://openalternative.co/alternatives/cursor
-	claude               # Anthropic's Claude AI assistant
-	codex                # openai cli tool
-	cursor               # pair programming using VScode, takes over the $(code)
-	ffmpeg               # needed by open-webui and whisper
-	llama.cpp            # underlying server to ollama
-	loom                 # screen and demo recording
-	ollama               # ollama - ollama local runner
+	aider     # https://openalternative.co/alternatives/cursor
+	claude    # Anthropic's Claude AI assistant
+	codex     # openai cli tool
+	cursor    # pair programming using VScode, takes over the $(code)
+	ffmpeg    # needed by open-webui and whisper
+	llama.cpp # underlying server to ollama
+	loom      # screen and demo recording
+	# ollama               # ollama - ollama local runner use ollama-app now
 	openaai/tap/opencode # opencode - codex and claude code
 	pearai               # powered by Roo Code auto routing by Y-Cominator
 	void                 # ai coder
@@ -129,11 +129,12 @@ if in_os mac; then
 
 	if $EXTRAS; then
 		CASK+=(
-			codeedit            # Mac only code editor
-			cody                # Enterprise ai code assistant
-			comfyui             # ComfyUI - local audio/video
-			diffusionbee        # diffusionbee - Stability diffusion on Mac
-			mochi-diffusion     # mochi-diffusion - Stability diffusion on Mac (haven't used)
+			codeedit        # Mac only code editor
+			cody            # Enterprise ai code assistant
+			comfyui         # ComfyUI - local audio/video
+			diffusionbee    # diffusionbee - Stability diffusion on Mac
+			mochi-diffusion # mochi-diffusion - Stability diffusion on Mac (haven't used)
+			# ollama-app          # Mac app version of ollama cli does not ollama restarts
 			tabbyml/tabby/tabby # tabby serve --device metal --model StarCoder-1B
 
 		)

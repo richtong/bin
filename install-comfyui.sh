@@ -277,7 +277,7 @@ declare HF_REMOVE+=(
 
 )
 
-log_exit "deprecated: use drop an image with the workflow in it or Workflow > Template; manually clean ./Comfy"
+log_exit "deprecated: use tne-comfyui-workflows repo which has download urls in them"
 
 for item in "${!HF_REMOVE[@]}"; do
 	log_verbose "Removing $item at ${HF_DEST[$item]}"
@@ -309,7 +309,7 @@ for item in "${!HF_REPO[@]}"; do
 			# if $dest is null, it just cpies the whole repo which we want for
 			# whole repo
 			#shellcheck disable=SC2086
-			huggingface-cli download "${HF_REPO[$item]}" $hf_src --local-dir "$COMFYUI_PATH/${HF_DEST[$item]}"
+			hf download "${HF_REPO[$item]}" $hf_src --local-dir "$COMFYUI_PATH/${HF_DEST[$item]}"
 		fi
 	else
 		# HR_SRC_PATH[$item] exists so a complex apth
@@ -318,7 +318,7 @@ for item in "${!HF_REPO[@]}"; do
 		dest="$dest_dir/$item"
 
 		log_verbose "pathed install: model=$item, hf_repo=${HF_REPO[$item]}, dest=$dest, src=$hf_src, dest_dir=$dest_dir"
-		log_verbose "huggingface-cli download ${HF_REPO[$item]} $hf_src --local-dir $COMFYUI_PATH"
+		log_verbose "hf download ${HF_REPO[$item]} $hf_src --local-dir $COMFYUI_PATH"
 		if $DRY_RUN; then
 			continue
 		fi
@@ -330,7 +330,7 @@ for item in "${!HF_REPO[@]}"; do
 		# if $dest is null, it just cpies the whole repo which we want for
 		# whole repo
 		#shellcheck disable=SC2086
-		huggingface-cli download "${HF_REPO[$item]}" "$hf_src" --local-dir "$COMFYUI_PATH"
+		hf download "${HF_REPO[$item]}" "$hf_src" --local-dir "$COMFYUI_PATH"
 
 		log_verbose "symlink: relative symlink from: $COMFYUI_PATH/$hf_src to:$dest"
 		if [[ ! -e $COMFYUI_PATH/$dest ]]; then

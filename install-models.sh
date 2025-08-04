@@ -3,6 +3,7 @@
 ## vim: set noet ts=4 sw=4:
 ##
 ## install desktop AI tools like ChatGPT and Stability Diffusion
+## Automatic detection of model size
 ##
 ## https://www.digitaltrends.com/computing/how-to-run-stable-diffusion-on-your-mac/
 #
@@ -27,23 +28,16 @@ FORCE="${FORCE:-false}"
 DISK_MAX="${DISK_MAX:-80}"
 SHOW_SIZE="${SHOW_SIZE:-true}"
 REMOVE_OBSOLETE_AND_OLD="${REMOVE_OBSOLETE_AND_OLD:-true}"
-AUTOMATIC_BY_MEMORY="${AUTOMATIC_BY_MEMORY:-true}"
+MEMORY_RESERVED="${MEMORY_RESERVED:-false}"
 # The Ollama default is leave 25% free
-MEMORY_RESERVED=${MEMORY_RESERVED:-0.2}
 ACTION="${ACTION:-pull}"
 
 INCLUDE_OLD="${INCLUDE_OLD:-false}"
-INCLUDE_XSMALL="${INCLUDE_XSMALL:-false}"
-INCLUDE_SMALL="${INCLUDE_SMALL:-false}"
-INCLUDE_MEDIUM="${INCLUDE_MEDIUM:-false}"
-INCLUDE_LARGE="${INCLUDE_LARGE:-false}"
-INCLUDE_XLARGE="${INCLUDE_XLARGE:-false}"
-INCLUDE_MEGA="${INCLUDE_MEGA:-false}"
 
 OPTIND=1
 export FLAGS="${FLAGS:-""}"
 
-while getopts "hdvgltsafnzrexu0123456" opt; do
+while getopts "hdvgltsafnzrexuo" opt; do
 	case "$opt" in
 	h)
 		cat <<EOF
@@ -64,9 +58,8 @@ flags:
 	-s $(! $INCLUDE_VISION || echo "do not ")pull Vision models for ollama
 
 	models install parameters
-	-a $(! $AUTOMATIC_BY_MEMORY || echo "do not ")automatically install models based on system memory
-	-e Reserve memory for other processes (default: $((MEMORY_RESERVED * 100)))
-	-f $(! $FORCE || echo "do not")force pull even if disk larger than (default DISK_MAX=$DISK_MAX)
+	-e Force Reserve memory for other processes (default: 20%)
+	-f $(! $FORCE || echo "do not")force pull even if disk larger than (default $DISK_MAX%)
 	-n $(! $DRYRUN || echo "do not")dry run the commands
 	-z $(! $SHOW_SIZE || echo "do not ")show size of the largest models
 	-r $(! $REMOVE_OBSOLETE_AND_OLD || echo "do not ")remove obsolete (and old models if -o not set)
@@ -74,12 +67,6 @@ flags:
 	-u $([[ $ACTION == pull ]] || echo "un")install models
 
 	-o $(! $INCLUDE_OLD || echo "do not ")pull legacy models for comparisons
-	-5 $(! $INCLUDE_MEGA || echo "do not ")pull larger then 32B+ parameters (even if you do not have 64GB+ RAM)
-	-4 $(! $INCLUDE_XLARGE || echo "do not ")pull larger then 32B+ parameters (even if you do not have 64GB+ RAM)
-	-3 $(! $INCLUDE_LARGE || echo "do not ")pull larger then 32B+ parameters (even if you do not have 64GB+ RAM)
-	-2 $(! $INCLUDE_MEDIUM || echo "do not ")pull larger then 10B+ parameters (even if you do not have 32GB+ RAM)
-	-1 $(! $INCLUDE_SMALL || echo "do not ")pull smaller then 7B+ parameters (even if you do not have 16GB+ RAM)
-	-0 $(! $INCLUDE_XSMALL || echo "do not ")pull smaller then 3B+ parameters (even if you do not have 8GB+ RAM)
 
 example of manual: Uninstall large and medium models and hugging face models
 	$SCRIPTNAME -u -l -m -h
@@ -109,11 +96,8 @@ EOF
 		INCLUDE_VISION="$($INCLUDE_VISION && echo false || echo true)"
 		;;
 
-	a)
-		AUTOMATIC_BY_MEMORY="$($AUTOMATIC_BY_MEMORY && echo false || echo true)"
-		;;
 	e)
-		MEMORY_RESERVED="$OPTARG"
+		MEMORY_RESERVED="$($MEMORY_RESERVED && echo false || echo true)"
 		;;
 	f)
 		FORCE="$($FORCE && echo false || echo true)"
@@ -134,33 +118,12 @@ EOF
 		ACTION="$([[ $ACTION == pull ]] && echo rm || echo pull)"
 		if [[ $ACTION == rm ]]; then
 			echo "Removing models you must specify the exact ones -a is off"
-			AUTOMATIC_BY_MEMORY=false
 		fi
 		;;
 
-	0)
+	o)
 		INCLUDE_OLD="$($INCLUDE_OLD && echo false || echo true)"
 		;;
-	1)
-		INCLUDE_XSMALL="$($INCLUDE_XSMALL && echo false || echo true)"
-		;;
-	2)
-		INCLUDE_SMALL="$($INCLUDE_SMALL && echo false || echo true)"
-		;;
-	3)
-		INCLUDE_MEDIUM="$($INCLUDE_MEDIUM && echo false || echo true)"
-		;;
-
-	4)
-		INCLUDE_LARGE="$($INCLUDE_LARGE && echo false || echo true)"
-		;;
-	5)
-		INCLUDE_XLARGE="$($INCLUDE_XLARGE && echo false || echo true)"
-		;;
-	6)
-		INCLUDE_XLARGE="$($INCLUDE_XLARGE && echo false || echo true)"
-		;;
-
 	*)
 		echo "no flag -$opt"
 		;;
@@ -186,27 +149,10 @@ source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 
 # these are pre llama3.2 and subject to deprecation
 # >=8GB
-MODEL_HFCO_XSMALL+=(
-)
+MODEL_HFCO+=(
+	mlx-community/GLM-4.5-Air-4bit
+	mlx-community/GLM-4.5-Air-3bit
 
-# >= 16GB
-MODEL_HFCO_SMALL+=(
-)
-
-# >=32GB
-MODEL_HFCO_MEDIUM+=(
-)
-
-# >=64
-MODEL_HFCO_LARGE+=(
-)
-
-# >=128
-MODEL_HFCO_XLARGE+=(
-)
-
-# >=256
-MODEL_HFCO_MEGA+=(
 )
 
 MODEL_HFCO_REMOVE+=(
@@ -310,6 +256,7 @@ declare -A MODEL_EMBED_DIMENSIONS+=(
 # Tool using models https://ollama.com/search?c=tools&o=newest
 MODEL_TOOL+=(
 
+	crisp-im/Qwen3-30B-A3B-Instruct-2507-UD-Q4_K_XL
 	mistral-small3.2:24b-instruct-2506-q4_K_M
 	devstral:24b-small-2505-q4_K_M
 	qwen3:0.6b-q4_K_M
@@ -389,9 +336,13 @@ MODEL_MOE+=(
 # tag, it does long string matches
 declare -A MODEL_MEM+=(
 
-	["default"]="Not Found"
-	["dengcao/Qwen3-Embedding-8B"]=5 # as of July 15 the Qwen3 models are at the top
-	["dengcao/Qwen3-Reranker-8B"]=5  # as of July 15 the Qwen3 models are at the top
+	["mlx-community/GLM-4.5-Air-4bit"]=60
+	["mlx-community/GLM-4.5-Air-3bit"]=44
+	["qwen3-coder:30b-a3b-q4_K_M"]=19
+	["crisp-im/Qwen3-30B-A3B-Instruct-2507-UD-Q4_K_XL"]=18
+	["awaescher/qwen3-235b-thinking-2507-unsloth-q3-k-xl"]=104 # 118GB=95GB Wts, 15.7GB Graph 5.9GB KV Cache
+	["dengcao/Qwen3-Embedding-8B"]=5                           # as of July 15 the Qwen3 models are at the top
+	["dengcao/Qwen3-Reranker-8B"]=5                            # as of July 15 the Qwen3 models are at the top
 	["dengcao/Qwen3-Embedding-4B"]=2.5
 	["dengcao/Qwen3-Reranker-4B"]=2.5
 	["dengcao/Qwen3-Embedding-0.6B"]=0.64
@@ -470,14 +421,21 @@ declare -A MODEL_MEM+=(
 	["openthinker:32b-q4_K_M"]=20          # fine tuned on openthoughts 114k dataset2
 	["openthinker:7b-q4_K_M"]=4.7
 	["bespoke-minicheck:7b-q4_K_M"]=4.7 # Fact check 7B q4_K_M
+	["default"]="Not Found"
 
 )
 
 # the context length maximum of models in 000s tokens
 # for models that are close, put the more specfiic one first
 # search top most first
+
 declare -A MODEL_CONTEXT+=(
 
+	["mlx-community/GLM-4.5-Air-4bit"]=128
+	["mlx-community/GLM-4.5-Air-3bit"]=128
+	["qwen3-coder:30b-a3b-q4_K_M"]=256
+	["awaescher/qwen3-235b-thinking-2507-unsloth-q3-k-xl"]=128 # 256 drives to 150GB vs 126GB with 128K tokens
+	["crisp-im/Qwen3-30B-A3B-Instruct-2507-UD-Q4_K_XL"]=256
 	["dengcao/Qwen3-Embedding-8B"]=40
 	["dengcao/Qwen3-Reranker-8B"]=40
 	["dengcao/Qwen3-Embedding-4B"]=40
@@ -493,6 +451,8 @@ declare -A MODEL_CONTEXT+=(
 	["magistral"]=39
 	["devstral"]=128
 	["qwen2.5vl"]=128
+	["qwen3:30b"]=256
+	["qwen3:235b"]=256
 	["qwen3"]=40
 	["milkey/Qwen3-UD"]=40
 	["granite3.2-vision"]=16
@@ -530,13 +490,23 @@ declare -A MODEL_CONTEXT+=(
 
 )
 
-# memory used  per 32K tokens
+# memory used  per 32K tokens with Q4 is 4x smaller so 1.5/GB@Q4 x 4 = 6GB@FP16 normally
+# 150GB-104GB is 46GB/256K tokens for qwen3-235b-thinking-2507-unsloth-q3-k-xl
+# 46GB/256K*32K tokens is 5.76GB/32K
+# qwen3:4b-q4_K_M  (3.3-5.8GB)/128K*32K
+# qwen3-coder:30b-a3b-q4_K_M  (26GB-19GB)/256K*32 = 1.875 3.5GB from ollama log output
+# num_batch: 4096. Same RAM usages of 26GB, 821tps token in
 declare -A MODEL_CONTEXT_MEM+=(
 
-	["gemma"]=12
-	["default"]=6
+	["gemma"]=3
+	["awaescher/qwen3-235b-thinking-2507-unsloth-q3-k-xl"]=5.75
+	["qwen3-coder:b-a3b-q4_K_M"]=0.875
+	["qwen3:4b-q4_K_M"]=0.6
+	["default"]=1.5
 
 )
+
+log_verbose "To check parameters run ollama show for those models to see capabiltiites and context"
 
 # These are kept in most recent first from https://ollama.com/search?o=newest
 # These models fit in 64GB and are less than 30B parameters
@@ -552,7 +522,6 @@ declare -A MODEL_CONTEXT_MEM+=(
 # per word and you can see why Q4_K_M is the default, at the knee of the curve
 # 7B | F16 | Q2_K | Q3_K_M | Q4_K_M | Q5_K_M | Q6_K
 # perplexity | 5.9066 | 6.4571 | 5.9061 | 5.9208 | 5.9110
-log_verbose "Minimal Base <=2B models for machines that <=4GB GPU Memory"
 MODEL+=(
 
 	dengcao/Qwen3-Embedding-0.6B:Q8_0 # try vs nomic-embed-text
@@ -562,20 +531,14 @@ MODEL+=(
 	qwen3:1.7b-q4_K_M
 	shieldgemma:2b-q4_K_M # safety of text prompts
 
-)
-
-log_verbose "loading all models >2B and <=4B parameters, requires >=8GB of RAM"
-MODEL_XSMALL+=(
+	# "loading all models >2B and <=4B parameters, requires >=8GB of RAM"
 
 	dengcao/Qwen3-Embedding-4B:Q4_K_M # try vs nomic-embed-text
 	gemma3n:e2b-it-q4_K_M
 	gemma3:4b-it-q4_K_M
 	phi4-mini-reasoning:3.8b-q4_K_M
 
-)
-
-log_verbose "loading all models >4-8B parameters, requires >=16GB of RAM"
-MODEL_SMALL+=(
+	# "loading all models >4-8B parameters, requires >=16GB of RAM"
 
 	manutic/nomic-embed-code:7b-Q4_K_M # best for roo code
 	dengcao/Qwen3-Embedding-8B:Q4_K_M  # try vs nomic-embed-code
@@ -586,13 +549,10 @@ MODEL_SMALL+=(
 	qwen3:8b-q4_K_M
 	exaone-deep:7.8b-q4_K_M
 	granite3.3:8b
-	deepseek-r1:7b-qwen-distill-q4_K_M # competitive to o1
 
-)
+	# "loading all models over 9B-32B parameters, requires >=32GB RAM"
 
-log_verbose "loading all models over 9B-32B parameters, requires >=32GB RAM"
-MODEL_MEDIUM+=(
-
+	qwen3-coder:30b-a3b-q4_K_M
 	magistral:24b-small-2506-q4_K_M
 	devstral:24b-small-2505-q4_K_M
 	qwen2.5vl:32b-q4_K_M
@@ -600,40 +560,26 @@ MODEL_MEDIUM+=(
 	qwen3:14b-q4_K_M
 	qwen3:30b-a3b-q4_K_M
 	qwen3:32b-q4_K_M
-	exaone-deep:32b-q4_K_M            # Korean need to use more
-	JollyLlama/GLM-Z1-32B-0414-Q4_K_M # zhipu model need to  use more
-	rhundt/GLM-4-0414-32b-128k-Q4_K_M # Rope scaling 4x or 32K base
+	exaone-deep:32b-q4_K_M # Korean need to use more
 	deepcoder:14b-preview-q4_K_M
 	mistral-small3.2:24b-instruct-2506-q4_K_M
 	cogito:32b-v1-preview-qwen-q4_K_M   # finetuned qwen
 	gemma3:12b-it-q4_K_M                # 12B
 	gemma3:27b-it-q4_K_M                # 12B
-	deepseek-r1:14b-qwen-distill-q4_K_M # r1 comparable
 	deepseek-r1:32b-qwen-distill-q4_K_M # r1 comparable
 	phi4:14b-q4_K_M                     # no tool calling
-	llama3.2-vision:11b-instruct-q4_K_M # vision works now
 
-)
-
-log_verbose "loading all models over >32B-90B parameters, requires >=64GB RAM"
-MODEL_LARGE+=(
+	# "loading all models over >32B-90B parameters, requires >=64GB RAM"
 
 	qwen2.5vl:72b-q4_K_M
 
-)
+	# "Extra models over 100B parameters, requires >=128GB"
 
-log_verbose "Extra models over 100B parameters, requires >=128GB"
-MODEL_XLARGE+=(
+	awaescher/qwen3-235b-thinking-2507-unsloth-q3-k-xl
 
-	llama4:17b-scout-16e-instruct-q4_K_M
+	# "Megalarge models over 400B parameters requires >=256GB"
 
-)
-
-log_verbose "Megalarge models over 400B parameters requires >=256GB"
-MODEL_MEGA+=(
-
-	llama4:17b-maverick-128e-instruct-q4_K_M
-	qwen3:235b-a22b-q4_K_M
+	huihui_ai/Qwen3-Coder:480b-a35b-instruct-Q2_K
 	deepseek-r1:641b-q4_K_M # 641B
 
 )
@@ -641,6 +587,14 @@ MODEL_MEGA+=(
 # move the deprecated models here to make sure to delete them
 MODEL_REMOVE+=(
 
+	deepseek-r1:7b-qwen-distill-q4_K_M  # competitive to o1
+	deepseek-r1:14b-qwen-distill-q4_K_M # r1 comparable
+	llama3.2-vision:11b-instruct-q4_K_M # vision works now
+	crisp-im/Qwen3-30B-A3B-Instruct-2507-UD-Q4_K_XL
+	JollyLlama/GLM-Z1-32B-0414-Q4_K_M # zhipu model need to  use more
+	rhundt/GLM-4-0414-32b-128k-Q4_K_M # Rope scaling 4x or 32K base
+	llama4:17b-maverick-128e-instruct-q4_K_M
+	llama4:17b-scout-16e-instruct-q4_K_M
 	nomic-embed-text:137m-v1.5-fp16      # scores 44% on MTEB Leaderboard
 	milkey/Qwen3-UD:235B-Q2_K_XL         # too big and do not  use much
 	deepseek-r1:70b-llama-distill-q4_K_M # llama based
@@ -1030,90 +984,123 @@ MODEL_OLD+=(
 
 )
 
-if $AUTOMATIC_BY_MEMORY; then
-	log_verbose "Automatic model load by memory"
-	# https://superuser.com/questions/197059/mac-os-x-sysctl-get-total-and-free-memory-size
-	# 2**30 is 1GB
-	MEMORY="$(util_gpu_memory)"
-	log_verbose "Memory size is ${MEMORY}GB"
-	# https://stackoverflow.com/questions/12614011/using-case-for-a-range-of-numbers-in-bash
-	# https://stackoverflow.com/questions/12010686/case-statement-fallthrough
-	# conditional arithmetic expressions return 1 if true and 0 if false
-	# shellcheck disable=SC2194
-	# the memory needs cascade down so start with the highest number first
-	# this case no longer works?
-	if ((MEMORY >= 8)); then
-		INCLUDE_XSMALL=true
-		if ((MEMORY >= 16)); then
-			INCLUDE_SMALL=true
-			if ((MEMORY >= 32)); then
-				INCLUDE_MEDIUM=true
-				if ((MEMORY >= 64)); then
-					INCLUDE_LARGE=true
-					if ((MEMORY >= 128)); then
-						INCLUDE_XLARGE=true
-						if ((MEMORY >= 256)); then
-							INCLUDE_XLARGE=true
-						fi
-					fi
-				fi
-			fi
-		fi
-	fi
-	log_verbose "automatic sets INCLUDE_MEDIUM=$INCLUDE_MEDIUM INCLUDE_LARGE=$INCLUDE_LARGE INCLUDE_SMALL=$INCLUDE_SMALL INCLUDE_XSMALL=$INCLUDE_XSMALL"
-fi
-
-# tests are ordered so that the smallest models are added first to getopts
-# as many models as possible in
-MODEL_LIST=("${MODEL[@]}")
-if $INCLUDE_XSMALL; then
-	log_verbose "Include extra small models"
-	MODEL_LIST+=("${MODEL_XSMALL[@]}")
-	MODEL_HFCO+=("${MODEL_HFCO_XSMALL[@]}")
-fi
-if $INCLUDE_SMALL; then
-	log_verbose "Include small models"
-	MODEL_LIST+=("${MODEL_SMALL[@]}")
-	MODEL_HFCO+=("${MODEL_HFCO_SMALL[@]}")
-fi
-if $INCLUDE_MEDIUM; then
-	log_verbose "Include medium models"
-	MODEL_LIST+=("${MODEL_MEDIUM[@]}")
-	MODEL_HFCO+=("${MODEL_HFCO_MEDIUM[@]}")
-fi
-if $INCLUDE_LARGE; then
-	log_verbose "Include large models"
-	MODEL_LIST+=("${MODEL_LARGE[@]}")
-	MODEL_HFCO+=("${MODEL_HFCO_LARGE[@]}")
-fi
-if $INCLUDE_XLARGE; then
-	log_verbose "Include extra large models"
-	MODEL_LIST+=("${MODEL_XLARGE[@]}")
-	MODEL_HFCO+=("${MODEL_HFCO_XLARGE[@]}")
-fi
-if $INCLUDE_MEGA; then
-	log_verbose "Include extra large models"
-	MODEL_LIST+=("${MODEL_MEGA[@]}")
-	MODEL_HFCO+=("${MODEL_HFCO_MEGA[@]}")
-fi
-
 # now install speciality models
 if $INCLUDE_GGUF; then
 	log_verbose "Include HF GGUF models"
-	MODEL_LIST+=("${MODEL_GGUF[@]}")
+	MODEL+=("${MODEL_GGUF[@]}")
 fi
 if $INCLUDE_TOOL; then
 	log_verbose "Include old models"
-	MODEL_LIST+=("${MODEL_TOOL[@]}")
+	MODEL+=("${MODEL_TOOL[@]}")
 fi
 if $INCLUDE_VISION; then
 	log_verbose "Include old models"
-	MODEL_LIST+=("${MODEL_VISION[@]}")
+	MODEL+=("${MODEL_VISION[@]}")
 fi
 if $INCLUDE_OLD; then
 	log_verbose "Include old models"
-	MODEL_LIST+=("${MODEL_OLD[@]}")
+	MODEL+=("${MODEL_OLD[@]}")
 fi
+
+log_verbose "Trying models: ${MODEL[*]}"
+
+MEMORY="$(util_gpu_memory)"
+log_verbose "Memory size is ${MEMORY}GB"
+# estimate amount of memory free for LLMs
+# 8GB for system is alot, some get by with as little as 4
+
+# Also need 128KB of context which is 6GB
+# 104GB Model fits in 120GB allocated so 12GB needed for virtual memory
+# 104GB model fits in 119GB
+# 104GB model does not fit in 104GB nothing left of context Q4 or ram
+# 104GB model + 6GB KV cache 9GB just fits with 119 GB context
+# 104GB model + 6GB KV cache 8GB just does not fits with 118 GB context 94/95 layers
+
+# https://claude.ai/public/artifacts/4e76ea0e-7ca6-4337-bec8-b602e2288b92
+log_verbose "Heuristic on how much system to reserve based on $MEMORY available"
+# bash memory is integer only so use bc comparisons if a float
+if $MEMORY_RESERVED; then
+	log_verbose "ignore min use just use a percentage"
+	MEMORY_SYSTEM=$(bc -l <<<"$MEMORY * 0.2")
+
+elif (($(bc -l <<<"$MEMORY <= 8"))); then
+	MEMORY_SYSTEM="${MEMORY_SYSTEM:-5}"
+	MEMORY_GPU="${MEMORY_GPU:-2}"
+elif ((MEMORY <= 16)); then
+	MEMORY_SYSTEM="${MEMORY_SYSTEM:-5}"
+	MEMORY_GPU="${MEMORY_GPU:-2}"
+elif ((MEMORY <= 32)); then
+	MEMORY_SYSTEM="${MEMORY_SYSTEM:-6}"
+	MEMORY_GPU="${MEMORY_GPU:-4}"
+elif ((MEMORY <= 64)); then
+	MEMORY_SYSTEM="${MEMORY_SYSTEM:-7}"
+	MEMORY_GPU="${MEMORY_GPU:-5}"
+elif ((MEMORY <= 128)); then
+	MEMORY_SYSTEM="${MEMORY_SYSTEM:-9}"
+	MEMORY_GPU="${MEMORY_GPU:-9}"
+elif ((MEMORY <= 256)); then
+	MEMORY_SYSTEM="${MEMORY_SYSTEM:-10}"
+	MEMORY_GPU="${MEMORY_GPU:-10}"
+else
+	MEMORY_SYSTEM="${MEMORY_SYSTEM:-10}"
+	MEMORY_GPU="${MEMORY_GPU:-10}"
+fi
+
+log_verbose "MEMORY=$MEMORY MEMORY_SYSTEM=$MEMORY_SYSTEM MEMORY_GPU=$MEMORY_GPU"
+MEMORY_AVAILABLE=$(bc -l <<<"$MEMORY - $MEMORY_SYSTEM - $MEMORY_GPU")
+log_verbose "Memory available for models ${MEMORY_AVAILABLE}GB"
+
+log_verbose "you must run sudo sysctl iogpu.wired_limit_mb"
+log_verbose "$(bc -c <<<"$MEMORY - $MEMORY_GPU*1024)")"
+
+# usage: memory_needed model returns on stdout memory in GB needed
+# returns 0 if enough memory, non zero if not enough
+memory_enough() {
+	if (($# == 0)); then return; fi
+	local item="$1"
+
+	# bash is integer only math so use bc
+	# log_verbose "Finding model memory needs for $model"
+	for item in "${!MODEL_MEM[@]}"; do
+		# log_verbose "does long $model have the string $item in it"
+		if [[ $model =~ $item ]]; then
+			model_mem="${MODEL_MEM[$item]}"
+			break
+		fi
+	done
+	if [[ ! -v model_mem ]]; then
+		# log_verbose "Model memory for $model not found skipping"
+		return 2
+	fi
+
+	model_context="${MODEL_CONTEXT[default]}"
+	for item in "${!MODEL_CONTEXT[@]}"; do
+		if [[ $model =~ $item ]]; then
+			model_context="${MODEL_CONTEXT[$item]}"
+			break
+		fi
+	done
+	# log_verbose "model_context=$model_context"
+
+	model_context_mem="${MODEL_CONTEXT_MEM[default]}"
+	for item in "${!MODEL_CONTEXT_MEM[@]}"; do
+		if [[ $model =~ $item ]]; then
+			model_context_mem="${MODEL_CONTEXT_MEM[$item]}"
+			break
+		fi
+	done
+	# log_verbose "model_context_mem=$model_context_mem"
+
+	# model context use is per 32K tokens
+	mem_needed=$(bc <<<"$model_mem + $model_context * $model_context_mem / 32")
+
+	log_verbose "mem_needed=$mem_needed MEMORY_AVAILABLE=$MEMORY_AVAILABLE"
+	if [[ $(bc -l <<<"$mem_needed > $MEMORY_AVAILABLE") == 1 ]]; then
+		log_verbose "$model not enough memory for context $mem_needed > $MEMORY_AVAILABLE"
+		return 1
+	fi
+
+}
 
 # usage: ollama_action [ pull | rm  | ls] [ models...]
 ollama_action() {
@@ -1141,53 +1128,33 @@ ollama_action() {
 				continue
 			fi
 			log_verbose "pull: will the model and desired content fit into memory"
-			MEMORY="${MEMORY:-$(util_gpu_memory)}"
-			log_verbose "MEMORY=$MEMORY MEMORY_RESERVED=$MEMORY_RESERVED"
-			# bash is integer only math so use bc
-			MEMORY_AVAILABLE=$(bc <<<"$MEMORY * (1 - $MEMORY_RESERVED)")
-			log_verbose "Looking for $model in the MODEL_MEM table if it fits in $MEMORY_AVAILABLE GB"
-			for item in "${!MODEL_MEM[@]}"; do
-				# log_verbose "does long $model have the string $item in it"
-				if [[ $model =~ $item ]]; then
-					model_mem="${MODEL_MEM[$item]}"
-					break
-				fi
-			done
-			if [[ ! -v model_mem ]]; then
-				log_error 5 "Model memory for $model not found skipping"
+			if ! enough_memory "$model"; then
 				continue
 			fi
 
-			log_verbose "model_mem=$model_mem"
-			model_context="${MODEL_CONTEXT[default]}"
-			for item in "${!MODEL_CONTEXT[@]}"; do
-				if [[ $model =~ $item ]]; then
-					model_context="${MODEL_CONTEXT[$item]}"
-					break
-				fi
-			done
-			log_verbose "model_context=$model_context"
-			model_context_mem="${MODEL_CONTEXT_MEM[default]}"
-			for item in "${!MODEL_CONTEXT_MEM[@]}"; do
-				if [[ $model =~ $item ]]; then
-					model_context_mem="${MODEL_CONTEXT_MEM[$item]}"
-					break
-				fi
-			done
-			log_verbose "model_context_mem=$model_context_mem"
-			# model context use is per 32K tokens
-			mem_needed=$(bc <<<"$model_mem + $model_context * $model_context_mem / 32")
-			log_verbose "mem_needed=$mem_needed MEMORY_AVAILABLE=$MEMORY_AVAILABLE"
-			if [[ $(bc -l <<<"$mem_needed > $MEMORY_AVAILABLE") == 1 ]]; then
-				log_verbose "$model not enough memory for context $mem_needed > $MEMORY_AVAILABLE"
-				continue
-			fi
 		fi
 		if ! ollama "$action" "$model"; then
 			log_warning "failed $?"
 		fi
 	done
 }
+
+if in_os mac && $INCLUDE_HFCO; then
+	log_verbose "Include HF models for MLX and SentenceTransformers in OpenWebUI"
+
+	for model in "${MODEL_HFCO[@]}"; do
+		if ! $DRYRUN && ($FORCE || ((DISK_USED > DISK_MAX))); then
+			continue
+		fi
+
+		if ! enough_memory "$model"; then
+			continue
+		fi
+
+		hf download "$model"
+
+	done
+fi
 
 if [[ -v OLLAMA_MODELS ]]; then
 	log_verbose "Changing default storage of models to $OLLAMA_MODELS"
@@ -1211,20 +1178,13 @@ else
 		fi
 		if ! $DRYRUN && $REMOVE_OBSOLETE_AND_OLD; then
 			log_verbose "Manually remove ${MODEL_HFCO_REMOVE[*]}"
-			huggingface-cli delete-cache
+			hf cache delete
 		fi
 	fi
 
-	log_verbose "$ACTION on ${MODEL_LIST[*]}"
-	ollama_action "$ACTION" "${MODEL_LIST[@]}"
+	log_verbose "$ACTION on ${MODEL[*]}"
+	ollama_action "$ACTION" "${MODEL[@]}"
 
-fi
-
-if in_os mac && $INCLUDE_HFCO; then
-	log_verbose "Include HF models for MLX and SentenceTransformers in OpenWebUI"
-	if ! $DRYRUN && ($FORCE || ((DISK_USED > DISK_MAX))); then
-		huggingface-cli download "${MODEL_HFCO[@]}"
-	fi
 fi
 
 log_verbose "installing ollama environment variables to $WS_DIR/git/src/.envrc"
@@ -1253,7 +1213,7 @@ if $SHOW_SIZE; then
 		ollama ls | grep "$size" | sort -nruk 3
 	done
 	log_verbose "Huggingface cache models"
-	huggingface-cli scan-cache | tail -n +3 | sort -unk 3
+	hf cache scan | tail -n +3 | sort -unk 3
 
 	if [[ -d $EXO_HOME ]]; then
 		log_verbose "Exo models"

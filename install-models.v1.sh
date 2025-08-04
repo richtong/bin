@@ -865,7 +865,7 @@ else
 		fi
 		if ! $DRYRUN; then
 			log_verbose "Manually remove ${MODEL_MLX_REMOVE[*]}"
-			huggingface-cli delete-cache
+			hf cache delete
 		fi
 	fi
 
@@ -877,7 +877,7 @@ fi
 if in_os mac && $INCLUDE_MLX; then
 	log_verbose "Include HF MLX models"
 	if ! $DRYRUN && ($FORCE || ((DISK_USED > DISK_MAX))); then
-		huggingface-cli download "${MODEL_MLX[@]}"
+		hf download "${MODEL_MLX[@]}"
 	fi
 fi
 
@@ -906,7 +906,7 @@ if $SHOW_SIZE; then
 		ollama ls | grep "$size" | sort -nruk 3
 	done
 	log_verbose "Huggingface cache models"
-	huggingface-cli scan-cache | tail -n +3 | sort -unk 3
+	hf cache scan | tail -n +3 | sort -unk 3
 
 	if [[ -d $EXO_HOME ]]; then
 		log_verbose "Exo MLX models"
