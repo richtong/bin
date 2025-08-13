@@ -101,3 +101,11 @@ for package in "${PACKAGE[@]}"; do
 	log_verbose "inject $package with ${PYTHON_PACKAGE[*]}"
 	pipx_install -i "$package" "${PYTHON_PACKAGE[@]}"
 done
+
+# md-output should use an array to store the output formats and add and subtract items as needed
+md_output=("markdown")
+md_output+=("html")
+md_output+=("pdf")
+
+# Remove html
+md_output=("${md_output[@]/html/}")

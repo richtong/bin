@@ -58,6 +58,9 @@ source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 if in_os mac; then
 	PACKAGE+=(
 		basictex
+		pandoc
+		font-noto-emoji
+		font-dejavu
 	)
 elif in_os linux; then
 	PACKAGE+=(
@@ -93,6 +96,9 @@ sudo tlmgr update --self
 TLMGR_PACKAGE+=(
 	latexmk # bibtex cross references
 	collection-fontsrecommended
+	xecjk         # CJK font support for XeLaTeX for wingdings
+	lualatex-math # Math support for LuaLaTeX
+	unicode-math  # Unicode math support for LuaLaTeX
 )
 
 log_verbose "Install ${TLMGR_PACKAGE[*]}"

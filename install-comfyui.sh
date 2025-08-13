@@ -89,32 +89,110 @@ if ! $DOWNLOAD; then
 	log_exit "No downloads"
 fi
 
+if [[ -d $COMFYUI_WORKSPACE ]] && [[ ! -e $COMFYUI_WORKSPACE_DEST ]]; then
+	log_verbose "Setting default workspace to $COMFYUI_WORKSPACE"
+	ln -s "$COMFYUI_WORKSPACE" "$COMFYUI_WORKSPACE_DEST"
+fi
+
+# given a download url, show where it should go
+declare WORKFLOW+=(
+
+	# Qwen Image with correct spellings! Text to image
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/image_qwen_image.json
+
+	# https://blog.comfy.org/p/wan22-flf2v-comfyui-native-support
+	# Alibaba WAN 2.2 First and last frame to Video
+	# this uses fp8-e43m so we need to use the fp16 and a default calcuation so
+	# this dosn't work but we download anyway
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/video_wan2_2_14B_flf2v.json
+
+	# https://blog.comfy.org/p/flux1-krea-dev-lands-on-comfyui-on this neews a
+	# fp16 ain default mode so you eed the no-e4m3
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/flux1_krea_dev.json
+
+	# https://blog.comfy.org/p/wan22-memory-optimization
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/video_wan2_2_5B_ti2v.json
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/video_wan2_2_14B_t2v.json
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/video_wan2_2_14B_i2v.json
+
+	# https://docs.comfy.org/tutorials/image/hidream/hidream-e1
+
+	https://comfyanonymous.github.io/ComfyUI_examples/hunyuan_video/hunyuan_video_text_to_video.json
+	https://comfyui-wiki.com/en/tutorial/advanced/deepseek-Janus-Pro-workflow
+	https://stable-diffusion-art.com/wp-content/uploads/2025/02/lumina-image-2.json
+)
+
+for wf in "${WORKFLOW[@]}"; do
+	log_verbose "downloading $wf to $COMFYUI_WORKSPACE_DEST"
+	download_url "$wf" "$COMFYUI_WORKSPACE_DEST"
+done
+
 # https://comfyui-wiki.com/en/tutorial/advanced/flux1-comfyui-guide-workflow-and-examples
 declare -A HF_REPO+=(
+	# https://blog.comfy.org/p/qwen-image-in-comfyui-new-era-of
+	["qwen_image_fp8_e4m3fn.safetensors"]=Comfy-Org/Qwen-Image_ComfyUI
+	["qwen_2.5_vl_7b_fp8_scaled.safetensors"]=Comfy-Org/Qwen-Image_ComfyUI
+	["qwen_image_vae.safetensors"]=Comfy-Org/Qwen-Image_ComfyUI
+
+	# https://blog.comfy.org/p/wan22-flf2v-comfyui-native-support
+	[wan2.2_ti2v_5B_fp16.safetensors]=Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+	[wan2.2_vae.safetensors]=Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+	[umt5_xxl_fp8_e4m3fn_scaled.safetensors]=Comfy-Org/Wan_2.1_ComfyUI_repackaged
+
+	[wan2.2_i2v_high_noise_14B_fp16.safetensors]=Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+	[wan2.2_i2v_low_noise_14B_fp16.safetensors]=Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+	[wan_2.1_vae.safetensors]=Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+	[wan2.2_t2v_high_noise_14B_fp16.safetensors]=Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+	[wan2.2_t2v_low_noise_14B_fp16.safetensors]=Comfy-Org/Wan_2.2_ComfyUI_Repackaged
+
+	# https://blog.comfy.org/p/flux1-krea-dev-lands-on-comfyui-on
+	# ["flux1-krea-dev_fp8.safetensors"]=Comfy-Org/FLUX.1-Krea-dev_ComfyUI
+	["flux1-krea-dev.safetensors"]=black-forest-labs/FLUX.1-Krea-dev # fp16
+	[clip_l.safetensors]=comfyanonymous/flux_text_encoders
+	[t5xxl_fp16.safetensors]=comfyanonymous/flux_text_encoders
+	[ae.safetensors]=Comfy-Org/Lumina_Image_2.0_Repackaged
+
+	# https://docs.comfy.org/tutorials/image/hidream/hidream-e1
+	["hidream_e1_1_bf16.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
+	["hidream_i1_full_fp16.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
+	[clip_l_hidream.safetensors]=Comfy-Org/HiDream-I1_ComfyUI
+	[clip_g_hidream.safetensors]=Comfy-Org/HiDream-I1_ComfyUI
+	[t5xxl_fp8_e4m3fn_scaled.safetensors]=Comfy-Org/HiDream-I1_ComfyUI
+	[llama_3.1_8b_instruct_fp8_scaled.safetensors]=Comfy-Org/HiDream-I1_ComfyUI
+	[ae.safetensors]=Comfy-Org/HiDream-I1_ComfyUI
+
+	# Omnigen2_ComfyUI_repackaged
+	# https://docs.comfy.org/tutorials/image/omnigen/omnigen2
+	[omnigen2_fp16.safetensors]=Comfy-Org/Omnigen2_ComfyUI_repackaged
+	[ae.safetensors]=Comfy-Org/Lumina_Image_2.0_Repackaged
+	[qwen_2.5_vl_fp16.safetensors]=Comfy-Org/Omnigen2_ComfyUI_repackaged
+
+	# https://blog.comfy.org/p/wan22-flf2v-comfyui-native-support with fp16
+	# download and default
 
 	# https://docs.comfy.org/tutorials/video/cosmos/cosmos-predict2-video2world
-	["cosmos_predict2_14B_video2world_720p_16fps.safetensors"]=Comfy-Org/Cosmos_Predict2_repackaged
-	["cosmos_predict2_2B_video2world_480p_16fps.safetensors"]=Comfy-Org/Cosmos_Predict2_repackaged
-	["oldt5_xxl_fp8_e4m3fn_scaled.safetensors"]=comfyanonymous/cosmos_1.0_text_encoder_and_VAE_ComfyUI
-	["wan_2.1_vae.safetensors"]=Comfy-Org/Wan_2.1_ComfyUI_repackaged
+	# ["cosmos_predict2_14B_video2world_720p_16fps.safetensors"]=Comfy-Org/Cosmos_Predict2_repackaged
+	# ["cosmos_predict2_2B_video2world_480p_16fps.safetensors"]=Comfy-Org/Cosmos_Predict2_repackaged
+	# ["oldt5_xxl_fp8_e4m3fn_scaled.safetensors"]=comfyanonymous/cosmos_1.0_text_encoder_and_VAE_ComfyUI
+	# ["wan_2.1_vae.safetensors"]=Comfy-Org/Wan_2.1_ComfyUI_repackaged
 
 	# https://comfyui-wiki.com/en/tutorial/advanced/image/hidream/i1-t2i
 	# note fuzzy and not working
-	["ae.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
-	["clip_g_hidream.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
-	["clip_l_hidream.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
-	["hidream_i1_dev_fp8.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI  # 28 steps and faster
-	["hidream_i1_full_fp8.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI # 50 step
-	["llama_3.1_8b_instruct_fp8_scaled.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
+	# ["ae.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
+	# ["clip_g_hidream.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
+	# ["clip_l_hidream.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
+	# ["hidream_i1_dev_fp8.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI  # 28 steps and faster
+	# ["hidream_i1_full_fp8.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI # 50 step
+	# ["llama_3.1_8b_instruct_fp8_scaled.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
 
 	# Alibaba Hunyuan Video GGUF -- old but have experience with it
-	["clip_l.safetensors"]="calcuis/hunyuan-gguf"
-	["hunyuan_video_vae_bf16.safetensors"]="calcuis/hunyuan-gguf"
-	["hunyuan-video-t2v-720p-bf16.gguf"]="calcuis/hunyuan-gguf"
+	# ["clip_l.safetensors"]="calcuis/hunyuan-gguf"
+	# ["hunyuan_video_vae_bf16.safetensors"]="calcuis/hunyuan-gguf"
+	# ["hunyuan-video-t2v-720p-bf16.gguf"]="calcuis/hunyuan-gguf"
 	# ["hunyuan-video-t2v-720p-q4_0.gguf"]="calcuis/hunyuan-gguf"  # this is very slow do not use
-	["hunyuan-video-t2v-720p-q8_0.gguf"]="calcuis/hunyuan-gguf"
-	["llava_llama3_fp8_scaled.safetensors"]="calcuis/hunyuan-gguf"
-	["workflow-hunyuan-gguf.json"]="calcuis/hunyuan-gguf"
+	# ["hunyuan-video-t2v-720p-q8_0.gguf"]="calcuis/hunyuan-gguf"
+	# ["llava_llama3_fp8_scaled.safetensors"]="calcuis/hunyuan-gguf"
+	# ["workflow-hunyuan-gguf.json"]="calcuis/hunyuan-gguf"
 
 	# Alibaba Hunyuan non-GF with BF16
 	# Already copied in the above but need to be in ./text_encoders
@@ -143,27 +221,122 @@ declare -A HF_REPO+=(
 
 	# Flux.1-dev retain for compatibility replaced by Kontext but this is not
 	# working on Mac
-	["flux1-dev-fp8.safetensors"]=Comfy-Org/flux1-dev
-	# ["flux1-schnell-fp8.safetensors"]=Comfy-Org/flux1-schnell  # poor quality
+	# ["flux1-dev-fp8.safetensors"]=Comfy-Org/flux1-dev
+	# ["flux1-schnell-fp8.safetensors"]=Comfy-Org/flux1-schnell # poor quality
 
 )
 
-# needed for split_files
-declare -A HF_SRC_PATH+=(
+# by default for a key in HF_REPO, we assume [default] source is root of the
+# hf.co which means typically for non standard SRC which is split_files it
+# goes into the default HF_DEST this works since split_files is symlinked to
+# ./models.
+# for non standard destinations, there are taken from the root of HF_REPO
+# And the default destiation is [default] the root of COMFYUI_PATH
+# if it is not going into the root, then where
+# so all of these are for files at the root of HF_REPO and it tells you where
+# they go
+# this works because if HF_DEST[foo] returns null and the path is formed
+# correctly
 
-	# Cosmos
-	["oldt5_xxl_fp8_e4m3fn_scaled.safetensors"]=text_encoders
+declare -A HF_DEST+=(
+
+	[clip_l.safetensors]=model/text_encoders
+	[t5xxl_fp16.safetensors]=models/text_encoders
+	[ae.safetensors]=models/vae
+
+	["flux1-krea-dev.safetensors"]=models/diffusion_models # fp16
+
+	# cosmos location
+	["cosmos_predict2_14B_video2world_720p_16fps.safetensors"]=models/diffusion_models
+	["cosmos_predict2_2B_video2world_480p_16fps.safetensors"]=models/diffusion_models
+	["cosmos_predict2_2B_video2world_480p_16fps.safetensors"]=models/diffusion_models
+
+	["oldt5_xxl_fp8_e4m3fn_scaled.safetensors"]=models/text_encoders
+
+	# Hidream
+	["clip_l_hidream.safetensors"]=models/text_encoders
+	["clip_g_hidream.safetensors"]=models/text_encoders
+	["llama_3.1_8b_instruct_fp8_scaled.safetensors"]=models/text_encoders
+	["ae.safetensors"]=models/vae
+	["hidream_i1_full_fp8.safetensors"]=models/diffusion_models
+	["hidream_i1_dev_fp8.safetensors"]=models/diffusion_models
+
+	# common for gguf and for bf16 hunyaun video
+	["clip_l.safetensors"]=models/clip
+	["llava_llama3_fp8_scaled.safetensors"]=models/clip
+	["hunyuan_video_vae_bf16.safetensors"]=models/vae
+
+	# ["hunyuan-video-t2v-720p-q4_k_m.gguf"]=models/models/unet # quantized doesn't
+	["hunyuan-video-t2v-720p-bf16.gguf"]=models/unet             # gguf version
+	["hunyuan-video-t2v-720p-q8_0.gguf"]=models/unet             # good tradeoff 8-bit
+	["hunyuan-video-t2v-720p-q4_0.gguf"]=models/unet             # haven't tested
+	["hunyuan-video-t2v-720p-bf16.gguf"]=models/diffusion_models # the original floating point 16-bit
+
+	# original hunyuan
+	# ["clip_l.safetensors"]=models/clip
+	# ["clip_vision_h.safetensors"]=models/"clip_vision"
+	# ["hunyuan_video_image_to_video_720p_bf16.safetensors"]=models/diffusion_models
+	# ["hunyuan_video_t2v_720p_bf16.safetensors"]=models/diffusion_models
+	# ["hunyuan_video_v2_replace_image_to_video_720p_bf16.safetensors"]=models/diffusion_models
+	# ["hunyuan_video_vae_bf16.safetensors"]=models/vae
+	# ["llava_llama3_fp8_scaled.safetensors"]=models/clip
+	# ["llava_llama3_vision.safetensors"]=models/"clip_vision"
+	# # ["umt5_xxl_fp16.safetensors"]=models/"text_encoders"
+	# # ["umt5_xxl_fp8_e4m3fn_scaled.safetensors"]=models/"text_encoders"
+	# ["wan_2.1_vae.safetensors"]=models/"vae"
+	# ["wan2.1_i2v_480p_14B_fp16.safetensors"]=models/"diffusion_models"
+	# ["wan2.1_i2v_720p_14B_fp16.safetensors"]=models/"diffusion_models"
+	# ["wan2.1_t2v_1.3B_fp16.safetensors"]=models/"diffusion_models"
+
+	# Lumina 2
+	["lumina_2.safetensors"]=models/checkpoints
+	# Flux goes into checkpoints
+	["flux1-dev-fp8.safetensors"]=models/checkpoints
+	["flux1-schnell-fp8.safetensors"]=models/checkpoints
+
+)
+
+# The source and destination if the source if split_files it goes into
+# if the path does not have split_files in it the default destination ./models
+# basically put all sources that have split_files in this place
+declare -A HF_SRC+=(
+	# https://blog.comfy.org/p/qwen-image-in-comfyui-new-era-of
+	["qwen_image_fp8_e4m3fn.safetensors"]=split_files/diffusion_models
+	["qwen_2.5_vl_7b_fp8_scaled.safetensors"]=split_files/text_encoders
+	["qwen_image_vae.safetensors"]=split_files/vae
+
+	# https://blog.comfy.org/p/wan22-flf2v-comfyui-native-support
+	[wan2.2_ti2v_5B_fp16.safetensors]=split_files/diffusion_models
+	[umt5_xxl_fp8_e4m3fn_scaled.safetensors]=split_files/text_encoders
+	[wan2.2_vae.safetensors]=split_files/vae
+	[wan2.2_i2v_high_noise_14B_fp16.safetensors]=split_files/diffusion_models
+	[wan2.2_i2v_low_noise_14B_fp16.safetensors]=split_files/diffusion_models
+	[wan2.2_t2v_high_noise_14B_fp16.safetensors]=split_files/diffusion_models
+	[wan2.2_t2v_low_noise_14B_fp16.safetensors]=split_files/diffusion_models
 	["wan_2.1_vae.safetensors"]=split_files/vae
 
-	# Hidream (not working)
+	# Hidream 1.1 and 1
 	["ae.safetensors"]=split_files/vae
 	["clip_g_hidream.safetensors"]=split_files/text_encoders
 	["clip_l_hidream.safetensors"]=split_files/text_encoders
-	["hidream_i1_dev_fp8.safetensors"]=split_files/diffusion_models
-	["hidream_i1_full_fp8.safetensors"]=split_files/diffusion_models
+	["hidream_e1_1_bf16.safetensors"]=split_files/diffusion_models
+	# ["hidream_i1_dev_fp8.safetensors"]=split_files/diffusion_models
+	["hidream_i1_full_fp16.safetensors"]=split_files/diffusion_models
+	# ["hidream_i1_full_fp8.safetensors"]=split_files/diffusion_models
 	["llama_3.1_8b_instruct_fp8_scaled.safetensors"]=split_files/text_encoders
+	[ae.safetensors]=split_files/vae
+	[clip_g_hidream.safetensors]=split_files/text_encoders
+	[clip_l_hidream.safetensors]=split_files/text_encoders
+	[t5xxl_fp8_e4m3fn_scaled.safetensors]=split_files/text_encoders
 
-	# alibaba wan2.1
+	# OmniGen2
+	#
+
+	[omnigen2_fp16.safetensors]=split_files/diffusion_models
+	[ae.safetensors]=split_files/vae
+	[qwen_2.5_vl_fp16.safetensors]=split_files/text_encoders
+
+	# alibaba wan2.1 -- obsolete
 	["clip_vision_h.safetensors"]="split_files/clip_vision"
 	["umt5_xxl_fp16.safetensors"]="split_files/text_encoders"
 	["umt5_xxl_fp8_e4m3fn_scaled.safetensors"]="split_files/text_encoders"
@@ -180,185 +353,81 @@ declare -A HF_SRC_PATH+=(
 	["hunyuan_video_vae_bf16.safetensors"]=split_files/vae
 	["llava_llama3_fp8_scaled.safetensors"]="split_files/text_encoders"
 	["llava_llama3_vision.safetensors"]="split_files/clip_vision"
-	["lumina_2.safetensors"]=all_in_one
-
-)
-
-# to download a single file
-declare -A HF_DEST+=(
-	# cosmos location
-	["cosmos_predict2_14B_video2world_720p_16fps.safetensors"]=Comfy-Org/Cosmos_Predict2_repackaged
-	["cosmos_predict2_2B_video2world_480p_16fps.safetensors"]=Comfy-Org/Cosmos_Predict2_repackaged
-	["cosmos_predict2_2B_video2world_480p_16fps.safetensors"]=Comfy-Org/Cosmos_Predict2_repackaged
-
-	# Hidream
-	["clip_l_hidream.safetensors"]=models/text_encoders
-	["clip_g_hidream.safetensors"]=models/text_encoders
-	["llama_3.1_8b_instruct_fp8_scaled.safetensors"]=models/text_encoders
-	["ae.safetensors"]=models/vae
-	["hidream_i1_full_fp8.safetensors"]=models/diffusion_models
-	["hidream_i1_dev_fp8.safetensors"]=models/diffusion_models
-
-	# common for gguf and for bf16 hunyaun video
-	["clip_l.safetensors"]=models/clip
-	["llava_llama3_fp8_scaled.safetensors"]=models/clip
-	["hunyuan_video_vae_bf16.safetensors"]=/models/vae
-	#  use the comfy ones instead
-	["workflow-hunyuan-gguf.json"]=user/default/workflows
-	# ["hunyuan-video-t2v-720p-q4_k_m.gguf"]=models/unet # quantized doesn't
-	["hunyuan-video-t2v-720p-bf16.gguf"]=models/unet             # gguf version
-	["hunyuan-video-t2v-720p-q8_0.gguf"]=models/unet             # good tradeoff 8-bit
-	["hunyuan-video-t2v-720p-q4_0.gguf"]=models/unet             # haven't tested
-	["hunyuan-video-t2v-720p-bf16.gguf"]=models/diffusion_models # the original floating point 16-bit
-	# original hunyuan
-	["clip_l.safetensors"]=models/clip
-	["clip_vision_h.safetensors"]="models/clip_vision"
-	["hunyuan_video_image_to_video_720p_bf16.safetensors"]=models/diffusion_models
-	["hunyuan_video_t2v_720p_bf16.safetensors"]=models/diffusion_models
-	["hunyuan_video_v2_replace_image_to_video_720p_bf16.safetensors"]=models/diffusion_models
-	["hunyuan_video_vae_bf16.safetensors"]=models/vae
-	["llava_llama3_fp8_scaled.safetensors"]=models/clip
-	["llava_llama3_vision.safetensors"]="models/clip_vision"
-	["umt5_xxl_fp16.safetensors"]="models/text_encoders"
-	["umt5_xxl_fp8_e4m3fn_scaled.safetensors"]="models/text_encoders"
-	["wan_2.1_vae.safetensors"]="models/vae"
-	["wan2.1_i2v_480p_14B_fp16.safetensors"]="models/diffusion_models"
-	["wan2.1_i2v_720p_14B_fp16.safetensors"]="models/diffusion_models"
-	["wan2.1_t2v_1.3B_fp16.safetensors"]="models/diffusion_models"
 
 	# Deepseek Janus
-	["Janus-Pro-1B"]="models/Janus-Pro/Janus-Pro-1B"
-	["Janus-Pro-7B"]="models/Janus-Pro/Janus-Pro-7B"
+	# ["Janus-Pro-1B"]="Janus-Pro/Janus-Pro-1B"
+	# ["Janus-Pro-7B"]="Janus-Pro/Janus-Pro-7B"
 
-	# Lumina 2
-	["lumina_2.safetensors"]=models/checkpoints
-
-	# Flux goes into checkpoints
-	["flux1-dev-fp8.safetensors"]=models/checkpoints
-	["flux1-schnell-fp8.safetensors"]=models/checkpoints
 )
 
+# do not handle this anymore as its not standard
 # do not download a file but an entire directory
-declare -A HF_WHOLE_REPO+=(
-	["Janus-Pro-1B"]=true
-	["Janus-Pro-7B"]=true
-)
+# declare -A HF_WHOLE_REPO+=(
+# ["Janus-Pro-1B"]=true
+# ["Janus-Pro-7B"]=true
+# )
 
-# given a download url, show where it should go
-declare -A DIRECT_DEST+=(
-	["https://comfyanonymous.github.io/ComfyUI_examples/hunyuan_video/hunyuan_video_text_to_video.json"]=workflows
-	["https://comfyanonymous.github.io/ComfyUI_examples/hunyuan_video/hunyuan_video_text_to_video.json"]=workflows
+# so we don't have to destination hack
+log_verbose "split_files symlinks to models"
+if [[ ! -e $COMFYUI_PATH/split_files ]]; then
+	ln -sr "$COMFYUI_PATH/models" "$COMFYUI_PATH/split_files"
+fi
 
-	["https://comfyui-wiki.com/en/tutorial/advanced/deepseek-Janus-Pro-workflow"]=workflows
-
-	["https://stable-diffusion-art.com/wp-content/uploads/2025/02/lumina-image-2.json"]=workflows
-
-)
-declare HF_REMOVE+=(
-
-	# obsolete older than March 2025
-	#
-	# Alibaba Wan 2.1  # replaced by VACE
-	clip_vision_h.safetensors
-	umt5_xxl_fp16.safetensors
-	umt5_xxl_fp8_e4m3fn_scaled.safetensors
-	wan_2.1_vae.safetensors
-	wan2.1_i2v_480p_14B_fp16.safetensors
-	wan2.1_i2v_720p_14B_fp16.safetensors
-	wan2.1_t2v_1.3B_fp16.safetensors
-
-	Janus-Pro-1B
-	Janus-Pro-7B
-	lumina_2.safetensors
-	flux1-schnell-fp8.safetensors
-
-	# too slow
-	hunyuan-video-t2v-720p-q4_0.gguf
-
-)
-
-log_exit "deprecated: use tne-comfyui-workflows repo which has download urls in them"
-
-for item in "${!HF_REMOVE[@]}"; do
-	log_verbose "Removing $item at ${HF_DEST[$item]}"
-	rm -rf "${HF_DEST[$item]}"
-done
-
-for item in "${!HF_REPO[@]}"; do
-	# do not quote the HF_DEST and HF_DIR references it will pick up
+for model in "${!HF_REPO[@]}"; do
+	# do not quote the HF_SRC and HF_DIR references it will pick up
 	# which everyone is availablehttps://comfyui-wiki.com/en/tutorial/advanced/lumina-image-2
-	hf_src="$item"
-	if [[ -v HF_WHOLE_REPO[$item] ]]; then
-		# download whole repo no need for file path
-		# at the source
-		hf_src=
-	fi
+	# if [[ -v HF_WHOLE_REPO[$model] ]]; then
+	# download whole repo no need for file path
+	# at the source
+	# model=
+	# fi
 
 	DISK_USED="$(util_disk_used)"
 	if ((DISK_USED > DISK_MAX)) && ! $FORCE; then
 		log_verbose "disk too full not downloading"
-		continue
+		break
 	fi
 
 	# note huggingface-cli is resumable and caches so we don't have to check if
 	# the file exists
-	log_verbose "installing item=$item from hf_src=$hf_src"
-	if [[ ! -v HF_SRC_PATH[$item] ]]; then
-		log_verbose "direct install: hf_repo=${HF_REPO[$item]} hf_src=$hf_src cui=$COMFYUI_PATH local_dest=${HF_DEST[$item]}"
-		if ! $DRY_RUN; then
-			# if $dest is null, it just cpies the whole repo which we want for
-			# whole repo
-			#shellcheck disable=SC2086
-			hf download "${HF_REPO[$item]}" $hf_src --local-dir "$COMFYUI_PATH/${HF_DEST[$item]}"
-		fi
-	else
-		# HR_SRC_PATH[$item] exists so a complex apth
-		hf_src="${HF_SRC_PATH[$item]}/$item"
-		dest_dir="${HF_DEST[$item]}"
-		dest="$dest_dir/$item"
+	# if it is not split_files then it goes into the models directory
+	# the :- syntax means if the variable not found just make it null string
+	log_verbose "model=$model hf_repo=${HF_REPO[$model]} src=${HF_SRC[$model]:-} dest=${HF_DEST[$model]:-none}"
 
-		log_verbose "pathed install: model=$item, hf_repo=${HF_REPO[$item]}, dest=$dest, src=$hf_src, dest_dir=$dest_dir"
-		log_verbose "hf download ${HF_REPO[$item]} $hf_src --local-dir $COMFYUI_PATH"
-		if $DRY_RUN; then
-			continue
-		fi
+	# this works because if SRC or DEST a zero then it default to the path
+	DEST="$COMFYUI_PATH/${HF_DEST[$model]:-}"
 
-		if [[ -e "$COMFYUI_PATH/models/$dest" ]]; then
-			log_verbose "$COMFYUI_PATH/models/$dest exists not overwriting"
-			continue
-		fi
-		# if $dest is null, it just cpies the whole repo which we want for
+	log_verbose "checkign $DEST/$model exists"
+	if [[ -e $DEST/$model ]]; then
+		log_verbose "$DEST/$model exists not overwriting"
+		continue
+	fi
+
+	SRC="$model"
+	if [[ -v HF_SRC[$model] ]]; then
+		# there is an HF_SRC path so add it
+		SRC="${HF_SRC[$model]}/$model}"
+	fi
+
+	log_verbose hf download "${HF_REPO[$model]}" "$SRC" --local-dir "$DEST"
+	if ! $DRY_RUN; then
+		# if $dest is null, it just copies the whole repo which we want for
 		# whole repo
 		#shellcheck disable=SC2086
-		hf download "${HF_REPO[$item]}" "$hf_src" --local-dir "$COMFYUI_PATH"
-
-		log_verbose "symlink: relative symlink from: $COMFYUI_PATH/$hf_src to:$dest"
-		if [[ ! -e $COMFYUI_PATH/$dest ]]; then
-			mkdir -p "$(dirname "$COMFYUI_PATH/$dest_dir")"
-			pushd "$COMFYUI_PATH/$dest_dir" >/dev/null
-			log_verbose ln -s "$(realpath --relative-to=. "$COMFYUI_PATH/$hf_src")" .
-			ln -s "$(realpath --relative-to=. "$COMFYUI_PATH/$hf_src")" .
-			popd >/dev/null
-		fi
-
+		hf download "${HF_REPO[$model]}" "$SRC" --local-dir "$DEST"
 	fi
 
 done
 
 # https://comfyui-wiki.com/en/tutorial/advanced/deepseek-Janus-Pro-workflow
-for url in "${!DIRECT_DEST[@]}"; do
-	dest="$COMFYUI_PATH/${DIRECT_DEST[$url]}"
-	log_verbose "download_url $url $dest"
-	if [[ -e $dest ]]; then
-		log_verbose "$dest exists not overwriting"
-	fi
-	download_url "$url" "$COMFYUI_PATH/${DIRECT_DEST[$url]}"
-done
+# for url in "${!DIRECT_DEST[@]}"; do
+# 	dest="$COMFYUI_PATH/${DIRECT_DEST[$url]}"
+# 	log_verbose "download_url $url $dest"
+# 	if [[ -e $dest ]]; then
+# 		log_verbose "$dest exists not overwriting"
+# 	fi
+# 	download_url "$url" "$COMFYUI_PATH/${DIRECT_DEST[$url]}"
+# done
 
-if [[ -d $COMFYUI_WORKSPACE ]] && [[ ! -e $COMFYUI_WORKSPACE_DEST ]]; then
-	log_verbose "Setting default workspace to $COMFYUI_WORKSPACE"
-	ln -s "$COMFYUI_WORKSPACE" "$COMFYUI_WORKSPACE_DEST"
-fi
-
-log_verbose "To finish Janus Pro Installation, download the Janus Pro Node in ComfyUI Manager"
-log_verbose "Get the Hidream I1 Workflow from the ComfyUI Workflow Templates"
+# log_verbose "To finish Janus Pro Installation, download the Janus Pro Node in ComfyUI Manager"
+# log_verbose "Get the Hidream I1 Workflow from the ComfyUI Workflow Templates"

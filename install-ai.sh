@@ -63,22 +63,49 @@ source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 
 PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
-	aider     # https://openalternative.co/alternatives/cursor
-	claude    # Anthropic's Claude AI assistant
-	codex     # openai cli tool
-	cursor    # pair programming using VScode, takes over the $(code)
-	ffmpeg    # needed by open-webui and whisper
-	llama.cpp # underlying server to ollama
-	loom      # screen and demo recording
-	# ollama               # ollama - ollama local runner use ollama-app now
-	openaai/tap/opencode # opencode - codex and claude code
-	pearai               # powered by Roo Code auto routing by Y-Cominator
-	void                 # ai coder
-	warp                 # ai-based shell
-	yt-dlp               # Youtube Subtitles downloader
-	zed                  # yet another ai editor
+	aider                 # https://openalternative.co/alternatives/cursor
+	claude                # Anthropic's Claude AI assistant
+	codex                 # openai cli tool
+	cursor                # pair programming using VScode, takes over the $(code)
+	ffmpeg                # needed by open-webui and whisper
+	llama.cpp             # underlying server to ollama
+	llm                   # Simon Willison llm system
+	loom                  # screen and demo recording
+	ollama                # ollama replacing with llama.cpp or mlx
+	mostlygeek/llama-swap # dynamic swap llama.cpp
+	openaai/tap/opencode  # opencode - codex and claude code
+	pearai                # powered by Roo Code auto routing by Y-Cominator
+	void                  # ai coder
+	warp                  # ai-based shell
+	yt-dlp                # Youtube Subtitles downloader
+	zed                   # yet another ai editor
 
 )
+
+LLM_PLUGIN+=(
+	llm-gguf
+	llm-mlx
+	llm-mlc
+	llm-mistral
+	llm-gemini
+	llm-anthropic
+	llm-perplexity
+	llm-grok
+	llm-opoenrouter
+	llm-cohere
+	llm-together
+	llm-deepseek
+	llm-lambda-labs
+	llm-tools-quickjs
+	llm-tools-exa
+	llm-tools-rag
+	llm-video-frames
+	llm-fragments-github
+	llm-hacker-news
+	llm-python
+)
+
+llm install "${LLM_PLUGIN[@]}"
 
 if $EXTRAS; then
 	PACKAGE+=(

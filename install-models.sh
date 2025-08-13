@@ -256,6 +256,8 @@ declare -A MODEL_EMBED_DIMENSIONS+=(
 # Tool using models https://ollama.com/search?c=tools&o=newest
 MODEL_TOOL+=(
 
+	gpt-oss:120b
+	gpt-oss:20b
 	crisp-im/Qwen3-30B-A3B-Instruct-2507-UD-Q4_K_XL
 	mistral-small3.2:24b-instruct-2506-q4_K_M
 	devstral:24b-small-2505-q4_K_M
@@ -284,8 +286,10 @@ MODEL_TOOL+=(
 
 )
 
-MODEL_REASONING+=(
+MODEL_THINKING+=(
 
+	gpt-oss:120b
+	gpt-oss:20b
 	magistral:24b-small-2506-q4_K_M
 	qwen3:0.6b-q4_K_M
 	qwen3:1.7b-q4_K_M
@@ -336,6 +340,9 @@ MODEL_MOE+=(
 # tag, it does long string matches
 declare -A MODEL_MEM+=(
 
+	["gpt-oss:120b"]=65
+	["gpt-oss:20b"]=14
+	["hf.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-1M-GGUF:Q4_K_M"]=18
 	["mlx-community/GLM-4.5-Air-4bit"]=60
 	["mlx-community/GLM-4.5-Air-3bit"]=44
 	["qwen3-coder:30b-a3b-q4_K_M"]=19
@@ -431,6 +438,9 @@ declare -A MODEL_MEM+=(
 
 declare -A MODEL_CONTEXT+=(
 
+	["gpt-oss:120b"]=128
+	["gpt-oss:20b"]=128
+	["hf.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-1M-GGUF:Q4_K_M"]=256
 	["mlx-community/GLM-4.5-Air-4bit"]=128
 	["mlx-community/GLM-4.5-Air-3bit"]=128
 	["qwen3-coder:30b-a3b-q4_K_M"]=256
@@ -552,6 +562,7 @@ MODEL+=(
 
 	# "loading all models over 9B-32B parameters, requires >=32GB RAM"
 
+	gpt-oss:20b
 	qwen3-coder:30b-a3b-q4_K_M
 	magistral:24b-small-2506-q4_K_M
 	devstral:24b-small-2505-q4_K_M
@@ -575,6 +586,7 @@ MODEL+=(
 
 	# "Extra models over 100B parameters, requires >=128GB"
 
+	gpt-oss:120b
 	awaescher/qwen3-235b-thinking-2507-unsloth-q3-k-xl
 
 	# "Megalarge models over 400B parameters requires >=256GB"
