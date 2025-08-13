@@ -2,9 +2,23 @@
 # vim: set noet ts=4 sw=4:
 #
 ## Install ComfyUI and models
+##
+## Working models as of August 2025 the latest for each vendor
+##
+## Qwen-Image: Relistic with text in image
+## Alibaba Wan2.2. ti2v 5b default
+## HiDream E1.1
+## Omnigen2
+## Flux.1 Kontext[dev] - Image - works
+## nVidia Cosmos-Predict2: Video
+## Ace Step: Audio generation
+## Hunyuan3D 2.0
+## Hunyuan Image2Video
+## LTX-Video
+## LuminaImage 2.0
+##
 ## @author Rich Tong
 ## @returns 0 on success
-#
 
 set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
@@ -176,15 +190,6 @@ declare -A HF_REPO+=(
 	# ["oldt5_xxl_fp8_e4m3fn_scaled.safetensors"]=comfyanonymous/cosmos_1.0_text_encoder_and_VAE_ComfyUI
 	# ["wan_2.1_vae.safetensors"]=Comfy-Org/Wan_2.1_ComfyUI_repackaged
 
-	# https://comfyui-wiki.com/en/tutorial/advanced/image/hidream/i1-t2i
-	# note fuzzy and not working
-	# ["ae.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
-	# ["clip_g_hidream.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
-	# ["clip_l_hidream.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
-	# ["hidream_i1_dev_fp8.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI  # 28 steps and faster
-	# ["hidream_i1_full_fp8.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI # 50 step
-	# ["llama_3.1_8b_instruct_fp8_scaled.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
-
 	# Alibaba Hunyuan Video GGUF -- old but have experience with it
 	# ["clip_l.safetensors"]="calcuis/hunyuan-gguf"
 	# ["hunyuan_video_vae_bf16.safetensors"]="calcuis/hunyuan-gguf"
@@ -254,10 +259,6 @@ declare -A HF_DEST+=(
 	["oldt5_xxl_fp8_e4m3fn_scaled.safetensors"]=models/text_encoders
 
 	# Hidream
-	["clip_l_hidream.safetensors"]=models/text_encoders
-	["clip_g_hidream.safetensors"]=models/text_encoders
-	["llama_3.1_8b_instruct_fp8_scaled.safetensors"]=models/text_encoders
-	["ae.safetensors"]=models/vae
 	["hidream_i1_full_fp8.safetensors"]=models/diffusion_models
 	["hidream_i1_dev_fp8.safetensors"]=models/diffusion_models
 
@@ -330,8 +331,6 @@ declare -A HF_SRC+=(
 	[t5xxl_fp8_e4m3fn_scaled.safetensors]=split_files/text_encoders
 
 	# OmniGen2
-	#
-
 	[omnigen2_fp16.safetensors]=split_files/diffusion_models
 	[ae.safetensors]=split_files/vae
 	[qwen_2.5_vl_fp16.safetensors]=split_files/text_encoders
@@ -406,7 +405,7 @@ for model in "${!HF_REPO[@]}"; do
 	SRC="$model"
 	if [[ -v HF_SRC[$model] ]]; then
 		# there is an HF_SRC path so add it
-		SRC="${HF_SRC[$model]}/$model}"
+		SRC="${HF_SRC[$model]}/$SRC"
 	fi
 
 	log_verbose hf download "${HF_REPO[$model]}" "$SRC" --local-dir "$DEST"
