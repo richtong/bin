@@ -1228,7 +1228,7 @@ if $SHOW_SIZE; then
 	hf cache scan | tail -n +3 | sort -unk 3
 
 	if [[ -d $EXO_HOME ]]; then
-		log_verbose "Exo models"
+		log_verbose "Exo MLX models"
 		du -sh "$EXO_HOME" | sort -n
 	fi
 fi
