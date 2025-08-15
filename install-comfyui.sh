@@ -1,25 +1,36 @@
 #!/usr/bin/env bash
 # vim: set noet ts=4 sw=4:
 #
-## Install ComfyUI and models
+## Install ComfyUI and models These versions are from Comfy so non-GGUF
+## https://huggingface.co/calcuis/models has GGUF versions and includes workflows too
 ##
 ## Working models as of August 2025 the latest for each vendor
 ## no-e4m3 means that only fp16 models are loaded
 ## default means that fp8-e4m3 models are loaded but run in default fp16 mode saving disk
 ##
 ## Qwen-Image: Relistic with text in image
-## Alibaba Wan2.2. ti2v 5b default,, 14b_{i,t,flf}2v.no-e4m3
+## WAN2.2 FLF22V, 14b_{i,t,flf}2v.no-e4m3
+## Flux.1 Kontext[dev] - Image - no-e4m3 works
+## Alibaba Wan2.2. ti2v 5b default,
 ## HiDream E1.1. Image Editing - default Works
 ## Omnigen2 - .no-e4m3 works text to image
-## Flux.1 Kontext[dev] - Image - no-e4m3 works
 ## nVidia Cosmos-Predict2: Video2world 2B,14B (i2v) works with oob i2v 2b,14b (works oob)
-## HiDream I1 - Text to Image
-## Wan2.1-VACE Alibaba Tongyi Video Editing
-## Ace Step: Audio generation
-## Hunyuan3D 2.0
-## Hunyuan Image2Video
+## Ace Step: Audio generation. Works Oob
+##
+## broken
+## HiDream I1 - Text to Image. works oob, no fp8 - runs but get blobs and no output
+## Wan2.1-VACE Alibaba Tongyi Video Editing  - obsolete by Wan2.2 fun
+## Hunyuan3D 2.0  - Not needed and split_files are non standard
+## Hunyuan Image2Video - Was working with gguf and hunyuan not clear if needed
 ## LTX-Video
 ## LuminaImage 2.0
+##
+## GGUF support (not used)
+## These take a different approach. Use Clacuis repo
+## The files are at the top and can be placed. They have json as well so
+## do not need to do workflow downloads
+## Not clear the performance different but GGUFs allow much more compressed models
+## like IQs and Q4, but these tend to be very very slow too.
 ##
 ## @author Rich Tong
 ## @returns 0 on success
@@ -124,6 +135,15 @@ declare WORKFLOW+=(
 	# this dosn't work but we download anyway
 	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/video_wan2_2_14B_flf2v.json
 
+	# Download Flux.1 Krea Dev workflow - more realistic
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/flux1_krea_dev.json
+
+	# hidream e1.1 - requires default hack for Mac
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/hidream_e1_1.json
+
+	# Omnigen2
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/image_omnigen2_image_edit.json
+
 	# https://blog.comfy.org/p/flux1-krea-dev-lands-on-comfyui-on this neews a
 	# fp16 ain default mode so you eed the no-e4m3
 	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/flux1_krea_dev.json
@@ -139,10 +159,8 @@ declare WORKFLOW+=(
 	https://raw.githubusercontent.com/Comfy-Org/example_workflows/refs/heads/image/cosmos/predict2/cosmos_predict2_2B_t2i.json
 	https://raw.githubusercontent.com/Comfy-Org/example_workflows/refs/heads/image/cosmos/predict2/cosmos_predict2_14B_t2i.json
 
+	# Kontext Dev - Better than Flux1. dev
 	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/flux_kontext_dev_grouped.json
-	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/hidream_e1_1.json
-
-	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/image_omnigen2_image_edit.json
 
 	# https://blog.comfy.org/p/wan21-vace-native-support-and-ace now obsolete
 	# with wan2.2 shipping
@@ -157,11 +175,25 @@ declare WORKFLOW+=(
 	# https://docs.comfy.org/tutorials/audio/ace-step/ace-step-v1
 	https://raw.githubusercontent.com/Comfy-Org/example_workflows/main/audio/ace-step/ace_step_1_t2m.json
 
-	# https://docs.comfy.org/tutorials/image/hidream/hidream-e1
+	# Hunyuan3D 2mv Workflow
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/3d_hunyuan3d_image_to_model.json
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/3d_hunyuan3d_multiview_to_model.json
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/3d_hunyuan3d_multiview_to_model_turbo.json
 
+	# https://docs.comfy.org/tutorials/image/hidream/hidream-i1 -- needs default haack
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/video_wan2_2_14B_fun_inpaint.json
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/hidream_i1_full.json
+	https://raw.githubusercontent.com/Comfy-Org/workflow_templates/refs/heads/main/templates/hidream_i1_dev.json
+
+	# https://blog.comfy.org/p/hunyuan-image2video-day-1-support
+	# https://docs.comfy.org/tutorials/video/hunyuan-video
 	https://comfyanonymous.github.io/ComfyUI_examples/hunyuan_video/hunyuan_video_text_to_video.json
-	https://comfyui-wiki.com/en/tutorial/advanced/deepseek-Janus-Pro-workflow
-	https://stable-diffusion-art.com/wp-content/uploads/2025/02/lumina-image-2.json
+	# GGUF version
+	https://.io/ComfyUI_examples/hunyuan_video/hunyuan_video_text_to_video.json
+
+	# obsolete
+	# https://comfyui-wiki.com/en/tutorial/advanced/deepseek-Janus-Pro-workflow
+	# https://stable-diffusion-art.com/wp-content/uploads/2025/02/lumina-image-2.json
 )
 
 for wf in "${WORKFLOW[@]}"; do
@@ -194,9 +226,12 @@ declare -A HF_REPO+=(
 	[t5xxl_fp16.safetensors]=comfyanonymous/flux_text_encoders
 	[ae.safetensors]=Comfy-Org/Lumina_Image_2.0_Repackaged
 
-	# https://docs.comfy.org/tutorials/image/hidream/hidream-e1
+	# https://blog.comfy.org/p/comfyui-hidream-e11-native-support
 	["hidream_e1_1_bf16.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
-	["hidream_i1_full_fp16.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
+
+	# https://blog.comfy.org/p/hidream-i1-native-support-in-comfyui
+	["hidream_i1_full_fp8.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
+	# ["hidream_i1_full_fp16.safetensors"]=Comfy-Org/HiDream-I1_ComfyUI
 	[clip_l_hidream.safetensors]=Comfy-Org/HiDream-I1_ComfyUI
 	[clip_g_hidream.safetensors]=Comfy-Org/HiDream-I1_ComfyUI
 	[t5xxl_fp8_e4m3fn_scaled.safetensors]=Comfy-Org/HiDream-I1_ComfyUI
@@ -228,7 +263,7 @@ declare -A HF_REPO+=(
 	# https://docs.comfy.org/tutorials/audio/ace-step/ace-step-v1
 	["ace_step_v1_3.5b.safetensors"]=Comfy-Org/ACE-Step_ComfyUI_repackaged
 
-	# Alibaba Hunyuan Video GGUF -- old but have experience with it
+	# Alibaba Hunyuan Video GGUF -- this works from March but slower
 	# ["clip_l.safetensors"]="calcuis/hunyuan-gguf"
 	# ["hunyuan_video_vae_bf16.safetensors"]="calcuis/hunyuan-gguf"
 	# ["hunyuan-video-t2v-720p-bf16.gguf"]="calcuis/hunyuan-gguf"
@@ -239,12 +274,12 @@ declare -A HF_REPO+=(
 
 	# Alibaba Hunyuan non-GF with BF16
 	# Already copied in the above but need to be in ./text_encoders
-	# ["clip_l.safetensors"]="Comfy-Org/HunyuanVideo_repackaged"
-	# ["hunyuan_video_image_to_video_720p_bf16.safetensors"]="Comfy-Org/HunyuanVideo_repackaged" # v2 model concat (more true to original image)
-	# ["hunyuan_video_t2v_720p_bf16.safetensors"]="Comfy-Org/HunyuanVideo_repackaged"            # v1 model
-	# ["hunyuan_video_v2_replace_image_to_video_720p_bf16.safetensors"]="Comfy-Org/HunyuanVideo_repackaged"
-	# ["llava_llama3_fp8_scaled.safetensors"]="Comfy-Org/HunyuanVideo_repackaged"
-	# ["llava_llama3_vision.safetensors"]="Comfy-Org/HunyuanVideo_repackaged" # hunyuan image to video models
+	["clip_l.safetensors"]="Comfy-Org/HunyuanVideo_repackaged"
+	["hunyuan_video_image_to_video_720p_bf16.safetensors"]="Comfy-Org/HunyuanVideo_repackaged" # v2 model concat (more true to original image)
+	["hunyuan_video_t2v_720p_bf16.safetensors"]="Comfy-Org/HunyuanVideo_repackaged"            # v1 model
+	["hunyuan_video_v2_replace_image_to_video_720p_bf16.safetensors"]="Comfy-Org/HunyuanVideo_repackaged"
+	["llava_llama3_fp8_scaled.safetensors"]="Comfy-Org/HunyuanVideo_repackaged"
+	["llava_llama3_vision.safetensors"]="Comfy-Org/HunyuanVideo_repackaged" # hunyuan image to video models
 
 	# Deepseek Janus Pro
 	# ["Janus-Pro-1B"]="deepseek-ai/Janus-Pro-1B"
@@ -297,11 +332,7 @@ declare -A HF_DEST+=(
 	["cosmos_predict2_2B_t2i.safetensors"]=models/diffusion_models
 	["cosmos_predict2_14B_t2i.safetensors"]=models/diffusion_models
 
-	# Hidream
-	["hidream_i1_full_fp8.safetensors"]=models/diffusion_models
-	["hidream_i1_dev_fp8.safetensors"]=models/diffusion_models
-
-	# common for gguf and for bf16 hunyaun video
+	# common for gguf and for bf16 hunayun video
 	# ["clip_l.safetensors"]=models/clip
 	# ["llava_llama3_fp8_scaled.safetensors"]=models/clip
 	# ["hunyuan_video_vae_bf16.safetensors"]=models/vae
@@ -356,13 +387,14 @@ declare -A HF_SRC+=(
 	[wan2.2_t2v_low_noise_14B_fp16.safetensors]=split_files/diffusion_models
 	["wan_2.1_vae.safetensors"]=split_files/vae
 
-	# Hidream 1.1 and 1
+	# Hidream e1.1 and i1
 	["ae.safetensors"]=split_files/vae
 	["clip_g_hidream.safetensors"]=split_files/text_encoders
 	["clip_l_hidream.safetensors"]=split_files/text_encoders
 	["hidream_e1_1_bf16.safetensors"]=split_files/diffusion_models
 	# ["hidream_i1_dev_fp8.safetensors"]=split_files/diffusion_models
 	["hidream_i1_full_fp16.safetensors"]=split_files/diffusion_models
+	["hidream_i1_full_fp8.safetensors"]=split_files/diffusion_models
 	# ["hidream_i1_full_fp8.safetensors"]=split_files/diffusion_models
 	["llama_3.1_8b_instruct_fp8_scaled.safetensors"]=split_files/text_encoders
 	[ae.safetensors]=split_files/vae
