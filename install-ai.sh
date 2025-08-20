@@ -91,7 +91,7 @@ LLM_PLUGIN+=(
 	llm-anthropic
 	llm-perplexity
 	llm-grok
-	llm-opoenrouter
+	llm-openrouter
 	llm-cohere
 	llm-together
 	llm-deepseek
