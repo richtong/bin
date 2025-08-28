@@ -536,10 +536,7 @@ MODEL+=(
 
 	dengcao/Qwen3-Embedding-0.6B:Q8_0 # try vs nomic-embed-text
 	gemma3:1b-it-q4_K_M
-	granite3.3:2b # reasoning model messages += []{role: control, content: thinking}]
-	granite3.2-vision:2b-q4_K_M
 	qwen3:1.7b-q4_K_M
-	shieldgemma:2b-q4_K_M # safety of text prompts
 
 	# "loading all models >2B and <=4B parameters, requires >=8GB of RAM"
 
@@ -557,12 +554,10 @@ MODEL+=(
 	qwen2.5vl:7b-q4_K_M # lateste aliababa vision model
 	qwen3:4b-q4_K_M
 	qwen3:8b-q4_K_M
-	exaone-deep:7.8b-q4_K_M
 	granite3.3:8b
 
 	# "loading all models over 9B-32B parameters, requires >=32GB RAM"
 
-	gpt-oss:20b
 	qwen3-coder:30b-a3b-q4_K_M
 	magistral:24b-small-2506-q4_K_M
 	devstral:24b-small-2505-q4_K_M
@@ -571,23 +566,14 @@ MODEL+=(
 	qwen3:14b-q4_K_M
 	qwen3:30b-a3b-q4_K_M
 	qwen3:32b-q4_K_M
-	exaone-deep:32b-q4_K_M # Korean need to use more
-	deepcoder:14b-preview-q4_K_M
 	mistral-small3.2:24b-instruct-2506-q4_K_M
-	cogito:32b-v1-preview-qwen-q4_K_M   # finetuned qwen
-	gemma3:12b-it-q4_K_M                # 12B
 	gemma3:27b-it-q4_K_M                # 12B
 	deepseek-r1:32b-qwen-distill-q4_K_M # r1 comparable
 	phi4:14b-q4_K_M                     # no tool calling
 
 	# "loading all models over >32B-90B parameters, requires >=64GB RAM"
 
-	qwen2.5vl:72b-q4_K_M
-
 	# "Extra models over 100B parameters, requires >=128GB"
-
-	gpt-oss:120b
-	awaescher/qwen3-235b-thinking-2507-unsloth-q3-k-xl
 
 	# "Megalarge models over 400B parameters requires >=256GB"
 
@@ -599,6 +585,18 @@ MODEL+=(
 # move the deprecated models here to make sure to delete them
 MODEL_REMOVE+=(
 
+	qwen2.5vl:72b-q4_K_M
+	shieldgemma:2b-q4_K_M # safety of text prompts
+	exaone-deep:7.8b-q4_K_M
+	cogito:32b-v1-preview-qwen-q4_K_M # finetuned qwen
+	exaone-deep:32b-q4_K_M            # Korean need to use more
+	deepcoder:14b-preview-q4_K_M
+	gemma3:12b-it-q4_K_M # 12B
+	granite3.3:2b        # reasoning model messages += []{role: control, content: thinking}]
+	granite3.2-vision:2b-q4_K_M
+	gpt-oss:20b # switching to lm-studio so removing large models
+	gpt-oss:120b
+	awaescher/qwen3-235b-thinking-2507-unsloth-q3-k-xl
 	deepseek-r1:7b-qwen-distill-q4_K_M  # competitive to o1
 	deepseek-r1:14b-qwen-distill-q4_K_M # r1 comparable
 	llama3.2-vision:11b-instruct-q4_K_M # vision works now

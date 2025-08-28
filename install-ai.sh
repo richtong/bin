@@ -65,16 +65,21 @@ PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
 	aider                 # https://openalternative.co/alternatives/cursor
 	claude                # Anthropic's Claude AI assistant
+	claude-code           # Anthropic cli codring tool
 	codex                 # openai cli tool
+	comfyui               # ComfyUI - local audio/video
 	cursor                # pair programming using VScode, takes over the $(code)
 	ffmpeg                # needed by open-webui and whisper
 	llama.cpp             # underlying server to ollama
 	llm                   # Simon Willison llm system
 	loom                  # screen and demo recording
 	ollama                # ollama replacing with llama.cpp or mlx
+	microsoft-edge        # browser has ai features in it
+	google-chrome         # has google ai features in it
 	mostlygeek/llama-swap # dynamic swap llama.cpp
 	openaai/tap/opencode  # opencode - codex and claude code
-	pearai                # powered by Roo Code auto routing by Y-Cominator
+	raycast               # spotlight super charged -- free till Aug 2026
+	tabbyml/tabby/tabby   # tabby serve --device metal --model StarCoder-1B
 	void                  # ai coder
 	warp                  # ai-based shell
 	yt-dlp                # Youtube Subtitles downloader
@@ -138,6 +143,8 @@ code_install "${VSCODE[@]}"
 
 echo "util_os=$(util_os)"
 
+log_verbose "To install perplexity comet, you must login and manually download"
+
 if in_os mac; then
 	log_verbose "Mac installs"
 
@@ -158,11 +165,10 @@ if in_os mac; then
 		CASK+=(
 			codeedit        # Mac only code editor
 			cody            # Enterprise ai code assistant
-			comfyui         # ComfyUI - local audio/video
 			diffusionbee    # diffusionbee - Stability diffusion on Mac
 			mochi-diffusion # mochi-diffusion - Stability diffusion on Mac (haven't used)
 			# ollama-app          # Mac app version of ollama cli does not ollama restarts
-			tabbyml/tabby/tabby # tabby serve --device metal --model StarCoder-1B
+			pearai # powered by Roo Code auto routing by Y-Combinator
 
 		)
 	fi
@@ -203,14 +209,20 @@ if $EXTRAS; then
 	)
 
 	NODE_PACKAGE+=(
-		@receptron/graphai_cli           # graphAI command line interpreter
-		@anthropic-ai/claude-code        # command line ai
+		@receptron/graphai_cli # graphAI command line interpreter
+		# @anthropic-ai/claude-code        # command line ai -- use brew instead
 		@musistudio/claude-code-router   # users ~/.claude-code-router/config.json
 		@dashscope-js/claude-code-config # https://qwenlm.github.io/blog/qwen3-coder/
 		playwright                       # browser automation
 		mulmocast                        # graphAI based multimedia presentation, podcast and video tool
 		@google/gemini-cli               # adding the gemini-cli
 		@qwen-code/qwen-code             # claude with qwen backend
+	)
+
+	DMG_PACKAGE+=(
+		https://dl.wisprflow.ai/mac-apple/latest # wisprflow voic app
+		https://go.granola.so/download           # note taker
+
 	)
 fi
 
@@ -233,6 +245,11 @@ for package in "${PYTHON_PACKAGE[@]}"; do
 	pipx_install ${PYTHON_PACKAGE_FLAG[$package]:-} "$package"
 done
 
+for download in "${DMG_PACKAGE[@]}"; do
+	log_verbose "download_url_open $download"
+	download_url_open "$download"
+done
+
 if $EXTRAS; then
 	# https://docs.crawl4ai.com
 	crawl4ai-setup
@@ -247,6 +264,8 @@ if $EXTRAS; then
 	log_verbose "Kaggle requires a kaggle.json downloaded from kaggle.com to ~/.kaggle"
 
 fi
+#
+# Usage: download_url_open url [[[file] [download_directory]] [destination_directory]]
 
 log_verbose "install current shell completion"
 open-webui --install-completion

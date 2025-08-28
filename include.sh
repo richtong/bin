@@ -30,7 +30,7 @@ lib_name="LIB_${lib_name//-/_}"
 # note how we use the escaped $ to get the reference
 # This does not work as a bash
 # if [[ ! -z $BASH &&  -z ${!lib_name} ]]
-if [[ ! -v $lib_name ]]; then
+if [[ -z ${!lib_name+x} ]]; then
 	eval "$lib_name=true"
 
 	find_ws() {

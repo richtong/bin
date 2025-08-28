@@ -33,10 +33,12 @@ SHELL_PROFILE="${SHELL_PROFILE:-false}"
 SSH_CONFIG="${SSH_CONFIG:-"$HOME/.ssh/config"}"
 SSH_SIGNING_KEY="${SSH_SIGNING_KEY:-false}"
 
+USE_OP_INJECT="${USE_OP_INJECT:-true}" # op read is slower
+
 OPTIND=1
 export FLAGS="${FLAGS:-""}"
 
-while getopts "hdvfr:e:oc:nsk:" opt; do
+while getopts "hdvfr:e:oc:nsk:x" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -56,6 +58,7 @@ while getopts "hdvfr:e:oc:nsk:" opt; do
 				   -c 1Password default vault ($OP_API_VAULT_DEFAULT)
 				   -k 1Passsword default key ($OP_API_KEY_DEFAULT)
 				   -o $($OP_API_INIT && echo "No ")init for 1Password op plugins
+				   -x $($USE_OP_INJECT && echo "no ")use op inject
 
 
 			For plugins, you should set y our 1Password to use special names
@@ -105,6 +108,7 @@ while getopts "hdvfr:e:oc:nsk:" opt; do
 			op run - looks for op:// in environment or file with --env-file= and populates for subshell
 			op read - read specific secrets in scripts
 			op plugin - to talk with third party CLIs
+			op inject - the fastest option, compresses individual reads into a single thing
 
 			Usage:
 

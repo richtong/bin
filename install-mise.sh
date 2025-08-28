@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# vim: set noet ts=4 sw=4:
+#
+# Mise en place to replace asdf and direnv
+# Used with chezmoi for templates and 1Password for secrets
+#
+## @author Rich Tong
+## @returns 0 on success
+#
+#
+set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
+DEBUGGING="${DEBUGGING:-false}"
+VERBOSE="${VERBOSE:-false}"
+FORCE="${FORCE:-false}"
+export FLAGS="${FLAGS:-""}"
+
+OPTIND=1
+while getopts "hdvf" opt; do
+	case "$opt" in
+	h)
+		cat <<-EOF
+			Installs Mise En Place to manage environment variable and tool versions
+			usage: $SCRIPTNAME [ flags ]
+			flags:
+				   -h help
+				   -d $($DEBUGGING && echo "no ")debugging
+				   -v $($VERBOSE && echo "not ")verbose
+				   -f $($FORCE && echo "do not ")force install even $SCRIPTNAME exists
+
+		EOF
+		exit 0
+		;;
+	d)
+		# invert the variable when flag is set
+		DEBUGGING="$($DEBUGGING && echo false || echo true)"
+		export DEBUGGING
+		;&
+	v)
+		VERBOSE="$($VERBOSE && echo false || echo true)"
+		export VERBOSE
+		# add the -v which works for many commands
+		if $VERBOSE; then export FLAGS+=" -v "; fi
+		;;
+	f)
+		FORCE="$($FORCE && echo false || echo true)"
+		export FORCE
+		;;
+	*)
+		echo "no flag -$opt"
+		;;
+	esac
+done
+shift $((OPTIND - 1))
+# shellcheck disable=SC1091
+if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
+source_lib lib-install.sh lib-util.sh lib-config.sh
+
+PACKAGE+=(
+	mise
+)
+
+log_verbose "Install ${PACKAGE[*]}"
+package_install "${PACKAGE[@]}"
+
+# config_profile_nonexportable: set to .bashrc for alias and things that
+for shell in bash zsh; do
+	if ! config_mark "$(eval config_profile_nonexportable_$shell)"; then
+		config_add "$(eval config_profile_nonexportable_$shell)" <<-EOF
+			if command -v mise >/dev/null; then eval "$(mise activate $shell)"; fi
+		EOF
+	fi
+done
+if ! config_mark; then
+	config_add <<-EOF
+		export MISE_EXPERIMENTAL=1
+	EOF
+fi
+
+log_verbose "Global mise settings"
+if ! config_mark "$HOME/.config/mise/config.toml"; then
+	config_add "$HOME/.config/mise/config.toml" <<-EOF
+		min_version = "2024.9.5"
+		[env]
+
+		[tools]
+		node =[20, 22, 24]
+		python = ['3.11', '3.12', '3.13']
+		ruff = "latest"
+		uv = "latest"
+
+		[settings]
+		# install if not there
+		not_found_auto_install = true
+		# use uv environment if .python-version is set
+		python.uv_venv_auto = true
+
+		[env]
+		WS_DIR = '$HOME/ws'
+	EOF
+fi
+
+log_verbose "Rememober to convert all .tool-versions and .direnv to mise.toml"
+log_verbose "for new directories, mise use node@22 python@3.12; mise set LOCAL_VAR=1"
+log_verbose "update with mise selfupdate; mise up; mise up bump rarely to change versions"
+log_verbose "new versions at mise ls-remote node; mise ls node for all local installs"
+log_verbose "mise prine to remove old tool versions,"
