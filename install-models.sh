@@ -22,6 +22,7 @@ INCLUDE_HFCO="${INCLUDE_HFCO:-false}"
 EXO_HOME="${EXO_HOME:-"$HOME/.cache/exo/downloads"}"
 OLLAMA_MODELS="${OLLAMA_MODELS:-"$HOME/.ollama/models"}"
 OLLAMA_API_BASE="${OLLAMA_API_BASE:-"http://localhost:11434"}"
+OLLAMA_INSTALL="${OLLAMA_INSTALL:-false}"
 
 DRYRUN="${DRYRUN:-false}"
 FORCE="${FORCE:-false}"
@@ -41,7 +42,7 @@ while getopts "hdvgltsafnzrexuo" opt; do
 	case "$opt" in
 	h)
 		cat <<EOF
-Installs Ollama models and removes obsolete or large ones.
+Installs AI models and removes obsolete or large ones.
 We do not pull modles if we have less than 20% disk free unless
 -f is set
 
@@ -50,6 +51,8 @@ flags:
 	-h help
 	-v $(! $VERBOSE || echo "no ")verbose output
 	-d $(! $DEBUGGING || echo "no ")debugging
+
+	-m $(! $OLLAMA_INSTALL || echo "do not ")install ollama
 
 	speciality models:
 	-g $(! $INCLUDE_GGUF || echo "do not ")pull huggingface models GGUF for Ollama
@@ -137,6 +140,18 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 
 # https://lobehub.com/blog/5-ollama-web-ui-recommendation
+#
+MODEL_LMS+=(
+	qwen/qwen3-1.7b
+	google/gemma-3n-e4b
+	qwen/qwen3-4b-2507
+	qwen/qwen3-4b-thinking-2507
+	qwen/qwen3-30b-a3b-2507
+	qwen/qwen3-coder-30b
+	maya-research_veena
+	internvl3-78b
+
+)
 
 # note things like neovim code companion will use the first model
 # that comes out of ollama list and this is the last one pulled, so this

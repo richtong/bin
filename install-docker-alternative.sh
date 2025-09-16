@@ -20,15 +20,18 @@ QEMU="${QEMU:-true}"
 PODMAN="${PODMAN:-false}"
 MULTIPASS="${MULTIPASS:-false}"
 LIMA="${LIMA:-false}"
-COLIMA="${COLIMA:-true}"
+COLIMA="${COLIMA:-false}"
 COLIMA_STABLE="${COLIMA_STABLE:-false}"
 KUBERNETES="${KUBERNETES:-false}"
 RANCHER="${RANCHER:-false}"
 UTM="${UTM:-true}"
-KRUNVM="${KRUNVM:-true}"
+KRUNVM="${KRUNVM:-false}"
+INCUS="${INCUS:-false}"
+APPLE_CONTAINER="${APPLE_CONTAINER:-true}"
+
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
-while getopts "hdvqpmclsrkux" opt; do
+while getopts "hdvqpmclsrkuxia" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -57,6 +60,7 @@ while getopts "hdvqpmclsrkux" opt; do
 					   -r Rancher Desktop $($RANCHER && echo "not ")installed
 					   -u UTM Virtual Machine $($UTM && echo "not ")installed
 					   -x krunvm MicroVMs from OCI images $($KRUNVM && echo "not ")installed
+					   -a Apple Containers $(APPLE_CONTAINERS && echo "not ")installed
 		EOF
 		exit 0
 		;;
@@ -101,6 +105,12 @@ while getopts "hdvqpmclsrkux" opt; do
 	x)
 		KRUNVM="$($KRUNVM && echo false || echo true)"
 		;;
+	i)
+		INCUS="$($INCUS && echo false || echo true)"
+		;;
+	a)
+		APPLE_CONTAINER="$($APPLE_CONTAINER && echo false || echo true)"
+		;;
 	*)
 		echo "no flag -$opt"
 		;;
@@ -138,6 +148,20 @@ if $LIMA; then
 	if $VERBOSE; then
 		lima uname -a
 	fi
+fi
+
+if $APPLE_CONTAINER; then
+	brew_tap mcrich23/formulae
+	brew_install container container-compose
+	container system start
+fi
+
+# https://discuss.linuxcontainers.org/t/easy-way-to-try-incus-on-macos-with-colima/21153
+if $INCUS; then
+	brew_install incus
+	brew_install --head colima
+	colima start --runtime=incus
+	log_verbose "Check the UI on https://localhost:8443"
 fi
 
 # https://github.com/abiosoft/colima

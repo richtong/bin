@@ -148,7 +148,8 @@ log_verbose "To install perplexity comet, you must login and manually download"
 if in_os mac; then
 	log_verbose "Mac installs"
 
-	CASK+=(
+	PACKAGE+=(
+		qwen-code #  claude with qwen backend
 		# appflowy        # project manager based on ai (don't ever use)
 		# fig - command completion and dotfile manager (bought by Amazon and closed)
 		# gpt4all - lm-studio local runner (lm-studio now does this as well nicer us)
@@ -162,7 +163,7 @@ if in_os mac; then
 	)
 
 	if $EXTRAS; then
-		CASK+=(
+		PACKAGE+=(
 			codeedit        # Mac only code editor
 			cody            # Enterprise ai code assistant
 			diffusionbee    # diffusionbee - Stability diffusion on Mac
@@ -172,7 +173,10 @@ if in_os mac; then
 
 		)
 	fi
-	brew_install "${CASK[@]}"
+	brew_install "${PACKAGE[@]}"
+
+	log_verbose "current lm-studio bug magic file needed"
+	touch "$HOME/.lmstudio/.internal/http-server-config.json"
 
 	MAS+=(
 	)
@@ -216,7 +220,6 @@ if $EXTRAS; then
 		playwright                       # browser automation
 		mulmocast                        # graphAI based multimedia presentation, podcast and video tool
 		@google/gemini-cli               # adding the gemini-cli
-		@qwen-code/qwen-code             # claude with qwen backend
 	)
 
 	DMG_PACKAGE+=(
@@ -743,6 +746,8 @@ MCP_LOCATIONS+=(
 	"$HOME/.claude.json"
 	# Roo Code, Cline, TNE Compass in VSCode or Code
 	"$HOME/Library/Application Support/{VSCodium,Code}/User/globalStorage/{rooveterinaryinc.roo-cline,tne-ai.tne-code,saoudrizwan.claude-dev}/settings/mcp_settings.json"
+	# LM Studio
+	"$HOME/.lmstudio/mcp.json"
 )
 for config in "${MCP_LOCATIONS[@]}"; do
 	if ! config_mark "$config" "{ _comment: " "},"; then

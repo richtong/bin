@@ -110,9 +110,10 @@ EXTENSION+=(
 
 code_install "${EXTENSION[@]}"
 
-for S in "VSCodium" "Code"; do
+# Compass is the TNE.ai tool
+for S in "VSCodium" "Code" "Compass"; do
 	SETTING="$HOME/Library/Application Support/$S/User/settings.json"
-	# in json two slashes are a comment
+	# in vscode json two slashes are a comment
 	if ! config_mark "$SETTING" "//"; then
 		config_add "$SETTING" <<-EOF
 			  {
@@ -125,7 +126,41 @@ for S in "VSCodium" "Code"; do
 			          "aws.telemetry": false,
 			          "extensions.experimental.affinity": {
 			            "asvetliakov.vscode-neovim": 1
-			          }
+			          },
+					  "terminal.integrated.profiles.osx": {
+						"bash": {
+						"path": "bash",
+						"args": [
+							"-l"
+						],
+						"icon": "terminal-bash"
+						},
+						"zsh": {
+						"path": "zsh",
+						"args": [
+							"-l"
+						]
+						},
+						"fish": {
+						"path": "fish",
+						"args": [
+							"-l"
+						]
+						},
+						"tmux": {
+						"path": "tmux",
+						"icon": "terminal-tmux"
+						},
+						"pwsh": {
+						"path": "pwsh",
+						"icon": "terminal-powershell"
+						},
+						"bash (2)": {
+						"path": "/opt/homebrew/bin/bash"
+						}
+					},
+					// neede to make sure homebrew paths properly set
+				    "terminal.integrated.defaultProfile.osx": "bash (2)",
 			  }
 		EOF
 	fi
