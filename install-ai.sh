@@ -65,11 +65,12 @@ PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
 	aider                 # https://openalternative.co/alternatives/cursor
 	claude                # Anthropic's Claude AI assistant
-	claude-code           # Anthropic cli codring tool
+	claude-code           # claude coder
 	codex                 # openai cli tool
 	comfyui               # ComfyUI - local audio/video
 	cursor                # pair programming using VScode, takes over the $(code)
 	ffmpeg                # needed by open-webui and whisper
+	gemini-cli            # gemini coder
 	llama.cpp             # underlying server to ollama
 	llm                   # Simon Willison llm system
 	loom                  # screen and demo recording
@@ -80,6 +81,8 @@ PACKAGE+=(
 	openaai/tap/opencode  # opencode - codex and claude code
 	raycast               # spotlight super charged -- free till Aug 2026
 	tabbyml/tabby/tabby   # tabby serve --device metal --model StarCoder-1B
+	pearai                # powered by Roo Code auto routing by Y-Cominator
+	tika                  # Apache tika content extractor command line
 	void                  # ai coder
 	warp                  # ai-based shell
 	yt-dlp                # Youtube Subtitles downloader
@@ -97,47 +100,52 @@ LLM_PLUGIN+=(
 	llm-perplexity
 	llm-grok
 	llm-openrouter
-	llm-cohere
+	# llm-cohere  # does not install on Mac
 	llm-together
 	llm-deepseek
 	llm-lambda-labs
-	llm-tools-quickjs
+	# llm-tools-quickjs  # does not install on Mac
 	llm-tools-exa
-	llm-tools-rag
+	# llm-tools-rag  # does not install on mac
 	llm-video-frames
 	llm-fragments-github
 	llm-hacker-news
 	llm-python
-)
 
-llm install "${LLM_PLUGIN[@]}"
+)
 
 if $EXTRAS; then
 	PACKAGE+=(
 		db-browser-for-sqlite # Edit the open-webui webui.db
 		ngrok                 # local ssh gateway for open-webui
 		parquet-cli           # command line opening parquet data files
-		tika                  # Apache tika content extractor command line
 
 	)
 
-	# https://stackoverflow.com/questions/34286515/how-to-install-visual-studio-code-extensions-from-command-line
-	VSCODE+=(
-		lee2py.aider-composer               # connects to aider
-		nicepkg.aide-pro                    # another aider tool
-		continue.continue                   # continue.dev ai coder
-		saoudrizwan.claude-dev              # Cline ai coder
-		formulahendry.code-runner           # run C, and other langauages
-		eamodio.gitlens                     # supercharge gito
-		mintlify.document                   # documentation writer
-		asvetliakov.vscodaterial-icon-theme # pretty icon
-		amazonwebservices.amazon-q-vscode   # Amazon Q AI Coder
-
-	)
 fi
+
+# https://stackoverflow.com/questions/34286515/how-to-install-visual-studio-code-extensions-from-command-line
+VSCODE+=(
+	# amazonwebservices.amazon-q-vscode   # Amazon Q AI Coder
+	# asvetliakov.vscodaterial-icon-theme # pretty icon  # no longer avialable
+	continue.continue          # continue.dev ai coder
+	eamodio.gitlens            # supercharge gito
+	formulahendry.code-runner  # run C, and other langauages
+	lee2py.aider-composer      # connects to aider
+	mintlify.document          # documentation writer
+	nicepkg.aide-pro           # another aider tool
+	rooveterinaryinc.roo-cline # Roo Code
+
+)
 
 package_install "${PACKAGE[@]}"
 log_verbose "packages installed"
+
+log_verbose "Claude does not autoupdate"
+claude config set -g autoUpdates false
+
+log_verbose llm plugins
+llm install "${LLM_PLUGIN[@]}"
 
 code_install "${VSCODE[@]}"
 
@@ -181,22 +189,10 @@ if in_os mac; then
 	MAS+=(
 	)
 
-	if $EXTRAS; then
-		MAS+=(
-			6474268307 # Enchanted LLM Mac only selfhosted
-		)
-	fi
-
 	mas_install "${MAS[@]}"
 
-fi
-
-PYTHON_PACKAGE+=(
-	open-webui
-)
-
-if $EXTRAS; then
 	PYTHON_PACKAGE+=(
+		open-webui
 		# civitai-models-manager # download image generation models use comfy instead
 		"crawl4ai[all]"        # crwl https://tongfamily.com --deep-crawl bfs --max-pages 10
 		"huggingface_hub[cli]" # download huggingface models
@@ -208,7 +204,6 @@ if $EXTRAS; then
 		open-interpreter       # let's LLMs run code locally
 		"docling-serve[ui]"    # docling
 		kaggle                 # download kaggle data make sure
-		camaofox               #
 
 	)
 
@@ -225,14 +220,19 @@ if $EXTRAS; then
 	DMG_PACKAGE+=(
 		https://dl.wisprflow.ai/mac-apple/latest # wisprflow voic app
 		https://go.granola.so/download           # note taker
-
 	)
+
 fi
 
 for package in "${NODE_PACKAGE[@]}"; do
 	log_verbose "npm_install $package"
 	npm_install -g "$package"
 done
+
+log_verbose " claude-code-router does not reinstall"
+if ! command -v ccr >/dev/null; then
+	npm_install -g @musistudio/claude-code-router
+fi
 
 # No longer required I think
 # "open-interpreter[local]"

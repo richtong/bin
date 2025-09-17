@@ -492,15 +492,6 @@ fi
 	log_verbose "indices: ${!OP_API_ITEM[*]}"
 	log_verbose "values: ${OP_API_ITEM[*]}"
 
-	log_verbose "Special Anthropic Max code here, no API key if you have this key"
-	config_add "$profile_file" <<-EOF
-
-		export ANTHROPIC_MAX=true
-		if ! command -v claude >/dev/null && $ANTHROPIC_MAX; then
-			[[ -v ANTHROPIC_API_KEY ]] || export "ANTHROPIC_API_KEY"="$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		fi
-
-	EOF
 	for op_api_index in "${!OP_API_ITEM[@]}"; do
 		log_verbose "index $op_api_index"
 		log_verbose "item ${OP_API_ITEM[$op_api_index]}"
