@@ -492,6 +492,19 @@ fi
 	log_verbose "indices: ${!OP_API_ITEM[*]}"
 	log_verbose "values: ${OP_API_ITEM[*]}"
 
+	log_verbose "Special Anthropic Max code here, no API key if you have this key"
+	config_add "$profile_file" <<-EOF
+
+		# note that you need cat <<'EOF' because in a $() the EOF is captured by the
+		# subshell
+		eval "\$(cat <<'EOF' | op inject
+		export ANTHROPIC_MAX=true
+		if ! command -v claude >/dev/null && $ANTHROPIC_MAX; then
+			# [[ -v ANTHROPIC_API_KEY ]] || export "ANTHROPIC_API_KEY"="$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
+			[[ -v ANTHROPIC_API_KEY ]] || "ANTHROPIC_API_KEY"="op://<vault>/Anthropic API Key Dev/api key"
+		fi
+
+	EOF
 	for op_api_index in "${!OP_API_ITEM[@]}"; do
 		log_verbose "index $op_api_index"
 		log_verbose "item ${OP_API_ITEM[$op_api_index]}"
@@ -509,17 +522,27 @@ fi
 			EOF
 		fi
 		config_add "$profile_file" <<-EOF
+			# use op inject as it is faster and new
+			# [[ -v $op_api_index ]] || \\
+				# export "$op_api_index"="\$(op item get "${OP_API_ITEM[$op_api_index]}" \\
+					# --fields "${OP_API_FIELD[$op_api_index]:-$OP_API_KEY_DEFAULT}" --vault "${OP_API_VAULT[$op_api_index]:-$OPI_API_VAULT_DEFAULT}" \\
+					# --reveal)"
 			[[ -v $op_api_index ]] || \\
-				export "$op_api_index"="\$(op item get "${OP_API_ITEM[$op_api_index]}" \\
-					--fields "${OP_API_FIELD[$op_api_index]:-$OP_API_KEY_DEFAULT}" --vault "${OP_API_VAULT[$op_api_index]:-$OPI_API_VAULT_DEFAULT}" \\
-					--reveal)"
+				export "$op_api_index=op://${OP_API_VAULT[$op_api_index]:-$OPI_API_VAULT_DEFAULT}/${OP_API_ITEM[$op_api_index]:-$OP_API_KEY_DEFAULT}/${OP_API_FIELD[$op_api_index]:-"api key"}"
+
 		EOF
 		if [[ -n $disable_env ]]; then
-			config_add <<-EOF
+			config_add "$profile_file" <<-EOF
 				fi
 			EOF
 		fi
 	done
+
+	config_add "$profile_file" <<-INSERTEOF
+		EOF
+		)"
+	INSERTEOF
+
 }
 
 if $DIRENV_PROFILE; then
