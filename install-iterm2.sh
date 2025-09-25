@@ -61,7 +61,7 @@ if ! in_os mac; then
 fi
 
 log_verbose "Force install with brew"
-brew_install --force iterm2
+brew_install --force iterm2 itermbrowserplugin
 
 log_verbose "making $ITERM2_PATH"
 mkdir -p "$HOME/$ITERM2_PATH"

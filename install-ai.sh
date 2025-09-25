@@ -463,7 +463,16 @@ MCP_SERVERS+=$(
 	cat <<-EOF
 		{
 		  "mcpServers": {
-		            "tne-ci": {
+		        "mulmocast-generator": {
+		          "command": "npx",
+		          "args": [
+		            "mulmoscript-mcp"
+		          ],
+		          "transport": {
+		            "stdio": true
+		          }
+		        },
+		        "tne-ci": {
 		      "command": "npx",
 		      "args": [
 		        "tne-ci-mcp@latest"
