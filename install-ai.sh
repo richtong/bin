@@ -369,6 +369,7 @@ ccr-dashscope
 
 mkdir -p "$HOME/.claude-code-router"
 # https://www.reddit.com/r/LocalLLaMA/comments/1lbd2jy/what_llm_is_everyone_using_in_june_2025/
+
 if ! config_mark "$HOME/.claude-code-router/config.json"; then
 	log_verbose "We blow away the dashscope config but it does the transformer installation"
 	config_add "$HOME/.claude-code-router/config.json" <<-EOF
@@ -456,9 +457,45 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 fi
 
 log_verbose "Install MCP protocols using and insert 1Password secrets"
+log_verbose "Playwrite needs extension to use tabs"
+
+log_verbose "Graphiti requires full setup for graphrag, mindsdb applications"
+# Skyvern local isntallation
+# "SKYVERN_API_URL": "http://localhost:8000" if running locally
+# "SKYVERN_API_KEY": "YOUR_SKYVERN_API_KEY" # find the local SKYVERN_API_KEY in the .env file after running `skyvern init`
+
+# https://github.com/mindsdb/mindsdb
 # note you do not need to insert these if you have them set by environment
 # variable
 # using cat with Heredoc to avoid quote salads
+# https://mcpmarket.com/leaderboards for most popular
+# https://github.com/punkpeye/awesome-mcp-servers
+# could not get apify to works
+# exa lost its other modes this uses remote but we a re using local here
+# "exa_remote": {
+#   "command": "npx",
+#   "args": [
+#     "-y",
+#     "mcp-remote",
+#     "https://mcp.exa.ai/mcp?exaApiKey=REDACTED-EXA-KEY"
+#   ],
+#   "disabled": false,
+#   "alwaysAllow": [
+#     "web_search_exa",
+#     "research_paper_search_exa",
+#     "company_research_exa",
+#     "crawling_exa",
+#     "competitor_finder_exa",
+#     "wikipedia_search_exa",
+#     "github_search_exa",
+#     "deep_researcher_start",
+#     "deep_researcher_check",
+#     "linkedin_search_exa",
+#     "search",
+#     "get_code_context_exa"
+#   ]
+# },
+
 MCP_SERVERS+=$(
 	cat <<-EOF
 		{
@@ -484,7 +521,6 @@ MCP_SERVERS+=$(
 		        "deploy-app"
 		      ]
 		    },
-
 		    "browserbase": {
 		      "command": "npx",
 		      "args": [
@@ -538,6 +574,12 @@ MCP_SERVERS+=$(
 		        "search",
 		        "brave_web_search"
 		      ]
+		    },
+		    "cli-mcp-server": {
+		      "command": "uvx",
+		      "args": ["cli-mcp-server"],
+		      "disabled": true,
+		      "alwaysAllow": []
 		    },
 		  "memory": {
 		      "command": "npx",
@@ -616,6 +658,18 @@ MCP_SERVERS+=$(
 		            "get_current_time"
 		          ]
 		        },
+		            "exa": {
+		              "command": "npx",
+		              "args": [
+		                    "-y",
+		                    "exa-mcp-server@2.0.9",
+		                    "--tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
+		              ],
+		              "env": {
+		                "EXA_API_KEY" : "\${env:EXA_API_KEY}"
+		                "EXA_API_KEY": "$(op item get "Exa API Key Dev" --fields "api key" --vault "DevOps" --reveal)",
+		              }
+		            },
 		        "tavily": {
 		          "command": "npx",
 		          "args": [
@@ -656,26 +710,6 @@ MCP_SERVERS+=$(
 		                ]
 		              },
 
-		                    "apify": {
-		      "command": "npx",
-		      "args": [
-		        "-y",
-		        "@apify/actors-mcp-server"
-		      ],
-		      "env": {
-		        "APIFY_TOKEN": "$(op item get "Apify API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		      },
-		      "alwaysAllow": [
-		        "apify-slash-rag-web-browser",
-		        "get-actor-details",
-		        "search-actors",
-		        "search-apify-docs",
-		        "fetch-apify-docs",
-		        "add-actor"
-		      ],
-		      "disabled": false
-		    },
-
 		        "google-maps": {
 		          "command": "npx",
 		          "args": [
@@ -693,14 +727,6 @@ MCP_SERVERS+=$(
 		                  "maps_distance_matrix",
 		                  "maps_elevation",
 		                  "maps_directions"
-		                ]
-		              },
-		              "exa": {
-		                "command": "npx",
-		                "args": [
-		                  "-y",
-		                  "mcp-remote",
-		                  "https://mcp.exa.ai/mcp?exaApiKey=$(op item get "Exa API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 		                ]
 		              },
 		            "comfy-ui-mcp-server": {
@@ -725,6 +751,21 @@ MCP_SERVERS+=$(
 		                          "@playwright/mcp@latest"
 		                        ]
 		                    },
+		                      "skyvern": {
+		                          "env": {
+		                            "SKYVERN_BASE_URL": "https://api.skyvern.com",
+		                            "SKYVERN_API_KEY_ENV": "\${env:SKYVERN_API_KEY}",
+		                            "SKYVERN_API_KEY": "$(op item get 'Skyvern API Key Dev' --fields 'api key' --vault 'DevOps' --reveal)"
+		                              },
+		                          "command": "PATH_TO_PYTHON",
+		                          "args": [
+		                            "-m",
+		                            "skyvern",
+		                            "run",
+		                            "mcp"
+		                          ]
+		                        },
+
 		                        "youtube": {
 		                            "command": "npx",
 		                            "args": [
@@ -737,9 +778,6 @@ MCP_SERVERS+=$(
 		                              "install_local_mcp_server"
 		                            ]
 		                      }
-		  }
-		}
-
 		  }
 		}
 	EOF
