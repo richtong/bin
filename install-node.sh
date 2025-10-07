@@ -69,6 +69,7 @@ shift $((OPTIND - 1))
 log_verbose install brew
 PACKAGES+=(
 	"node@$VERSION"
+	nvm
 	pnpm # much faster npm
 	vite # the laltest in build tools long live webpack
 	yarn # an alternative npm from Facebook

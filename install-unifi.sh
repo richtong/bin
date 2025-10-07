@@ -64,10 +64,19 @@ if [[ ! $OSTYPE =~ darwin ]]; then
 	log_exit "Mac only"
 fi
 
+PACKAGE+=(
+	wifiman
+)
+
+package_install "${PACKAGE[@]}"
+
 if mac_is_arm; then
 	log_verbose "Install iPhone Apps on Apple Silicon"
 	# WiFiMan
-	MAS+=(1385561119)
+	MAS+=(
+		1385561119
+		1451685025 # Wireguard mac client
+	)
 
 	mas_install "${MAS[@]}"
 fi

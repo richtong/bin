@@ -659,10 +659,11 @@ MCP_SERVERS+=$(
 		          ]
 		        },
 		            "exa": {
+		                  "comment": "2.0.9 just to get npx to work, 2.0.5 for all tools working",
 		              "command": "npx",
 		              "args": [
 		                    "-y",
-		                    "exa-mcp-server@2.0.9",
+		                    "exa-mcp-server@2.0.4",
 		                    "--tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
 		              ],
 		              "env": {
