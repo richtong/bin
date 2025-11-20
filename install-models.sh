@@ -549,42 +549,31 @@ log_verbose "To check parameters run ollama show for those models to see capabil
 # perplexity | 5.9066 | 6.4571 | 5.9061 | 5.9208 | 5.9110
 MODEL+=(
 
-	dengcao/Qwen3-Embedding-0.6B:Q8_0 # try vs nomic-embed-text
 	gemma3:1b-it-q4_K_M
 	qwen3:1.7b-q4_K_M
 
 	# "loading all models >2B and <=4B parameters, requires >=8GB of RAM"
 
-	dengcao/Qwen3-Embedding-4B:Q4_K_M # try vs nomic-embed-text
 	gemma3n:e2b-it-q4_K_M
 	gemma3:4b-it-q4_K_M
-	phi4-mini-reasoning:3.8b-q4_K_M
 
 	# "loading all models >4-8B parameters, requires >=16GB of RAM"
 
 	manutic/nomic-embed-code:7b-Q4_K_M # best for roo code
-	dengcao/Qwen3-Embedding-8B:Q4_K_M  # try vs nomic-embed-code
 	dengcao/Qwen3-Reranker-8B:Q4_K_M   # for open-webui reranking
 	gemma3n:e4b-it-q4_K_M
-	qwen2.5vl:7b-q4_K_M # lateste aliababa vision model
+	qwen3-embedding:4b-q4_K_M
+	qwen3-embedding:8b-q4_K_M
 	qwen3:4b-q4_K_M
 	qwen3:8b-q4_K_M
-	granite3.3:8b
 
 	# "loading all models over 9B-32B parameters, requires >=32GB RAM"
 
 	qwen3-coder:30b-a3b-q4_K_M
-	magistral:24b-small-2506-q4_K_M
-	devstral:24b-small-2505-q4_K_M
-	qwen2.5vl:32b-q4_K_M
-	phi4-reasoning:14b-plus-q4_K_M
 	qwen3:14b-q4_K_M
 	qwen3:30b-a3b-q4_K_M
 	qwen3:32b-q4_K_M
-	mistral-small3.2:24b-instruct-2506-q4_K_M
-	gemma3:27b-it-q4_K_M                # 12B
 	deepseek-r1:32b-qwen-distill-q4_K_M # r1 comparable
-	phi4:14b-q4_K_M                     # no tool calling
 
 	# "loading all models over >32B-90B parameters, requires >=64GB RAM"
 
@@ -600,6 +589,19 @@ MODEL+=(
 # move the deprecated models here to make sure to delete them
 MODEL_REMOVE+=(
 
+	dengcao/Qwen3-Embedding-0.6B:Q8_0 # try vs nomic-embed-text
+	dengcao/Qwen3-Embedding-4B:Q4_K_M # try vs nomic-embed-text
+	dengcao/Qwen3-Embedding-8B:Q4_K_M # try vs nomic-embed-code
+	qwen2.5vl:32b-q4_K_M
+	mistral-small3.2:24b-instruct-2506-q4_K_M
+	gemma3:27b-it-q4_K_M # 12B
+	magistral:24b-small-2506-q4_K_M
+	devstral:24b-small-2505-q4_K_M
+	granite3.3:8b
+	phi4:14b-q4_K_M # no tool calling
+	phi4-reasoning:14b-plus-q4_K_M
+	qwen2.5vl:7b-q4_K_M # lateste aliababa vision model
+	phi4-mini-reasoning:3.8b-q4_K_M
 	qwen2.5vl:72b-q4_K_M
 	shieldgemma:2b-q4_K_M # safety of text prompts
 	exaone-deep:7.8b-q4_K_M
@@ -1153,7 +1155,7 @@ ollama_action() {
 				continue
 			fi
 			log_verbose "pull: will the model and desired content fit into memory"
-			if ! enough_memory "$model"; then
+			if ! memory_enough "$model"; then
 				continue
 			fi
 
@@ -1172,7 +1174,7 @@ if in_os mac && $INCLUDE_HFCO; then
 			continue
 		fi
 
-		if ! enough_memory "$model"; then
+		if ! memory_enough "$model"; then
 			continue
 		fi
 
@@ -1203,7 +1205,7 @@ else
 		fi
 		if ! $DRYRUN && $REMOVE_OBSOLETE_AND_OLD; then
 			log_verbose "Manually remove ${MODEL_HFCO_REMOVE[*]}"
-			hf cache delete
+			hf cache rm "${MODEL_HFCO_REMOVE[@]}"
 		fi
 	fi
 
@@ -1238,7 +1240,7 @@ if $SHOW_SIZE; then
 		ollama ls | grep "$size" | sort -nruk 3
 	done
 	log_verbose "Huggingface cache models"
-	hf cache scan | tail -n +3 | sort -unk 3
+	hf cache ls | tail -n +3 | sort -unk 3
 
 	if [[ -d $EXO_HOME ]]; then
 		log_verbose "Exo MLX models"

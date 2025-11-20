@@ -316,7 +316,7 @@ declare -A OP_API_ITEM+=(
 	[UNBOUND_API_KEY]="Unbound API Key Dev"
 	[WEBUI_API_KEY]="Open WebUI API Key Dev"
 	[WEBUI_SECRET_KEY]="Open WebUI Secret Key Dev"
-	[Z_API_KEY]="Z API Key Dev"
+	[Z_AI_API_KEY]="Z.ai API Key Dev"
 	# [ANTHROPIC_API_KEY]="Anthropic API Key Dev"
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"
 	# [DIGITALOCEAN_ACCESS_TOKEN]="DigitalOcean Personal Access Token"
@@ -384,7 +384,7 @@ declare -A OP_API_FIELD+=(
 	[UNBOUND_API_KEY]="api key"
 	[WEBUI_API_KEY]="api key"
 	[WEBUI_SECRET_KEY]="secret key"
-	[Z_API_KEY]="api key"
+	[Z_AI_API_KEY]="api key"
 
 	[default]="api key"
 	# [CIVITAI_TOKEN]="api key"
@@ -441,7 +441,7 @@ declare -A OP_API_VAULT=(
 	[UNBOUND_API_KEY]="DevOps"
 	[WEBUI_API_KEY]="DevOps"
 	[WEBUI_SECRET_KEY]="DevOps"
-	[Z_API_KEY]="DevOps"
+	[Z_AI_API_KEY]="DevOps"
 
 	[default]="DevOps"
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"

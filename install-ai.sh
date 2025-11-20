@@ -119,6 +119,7 @@ if $EXTRAS; then
 		db-browser-for-sqlite # Edit the open-webui webui.db
 		ngrok                 # local ssh gateway for open-webui
 		parquet-cli           # command line opening parquet data files
+		coder/coder/coder
 
 	)
 
@@ -187,6 +188,7 @@ if in_os mac; then
 	touch "$HOME/.lmstudio/.internal/http-server-config.json"
 
 	MAS+=(
+		6738511300 # Microsoft Copilot
 	)
 
 	mas_install "${MAS[@]}"
@@ -218,8 +220,9 @@ if in_os mac; then
 	)
 
 	DMG_PACKAGE+=(
-		https://dl.wisprflow.ai/mac-apple/latest # wisprflow voic app
-		https://go.granola.so/download           # note taker
+		https://dl.wisprflow.ai/mac-apple/latest                        # wisprflow voic app
+		https://go.granola.so/download                                  # note taker
+		https://persistent.oaistatic.com/atlas/public/ChatGPT_Atlas.dmg # ChatGPT Atlas browser
 	)
 
 fi
@@ -500,27 +503,32 @@ MCP_SERVERS+=$(
 	cat <<-EOF
 		{
 		  "mcpServers": {
-		        "mulmocast-generator": {
-		          "command": "npx",
-		          "args": [
-		            "mulmoscript-mcp"
-		          ],
-		          "transport": {
-		            "stdio": true
-		          }
-		        },
+		        "mulmocast": {
+		              "command": "npx",
+		                  "args": [
+		                    "mulmoscript-mcp"
+		                  ],
+		                  "transport": {
+		                    "stdio": true
+		                  },
+		                  "env": {
+		                  "OPENAI_API_KEY": "$(op item get "OpenAI API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
+		                  "REPLICATE_API_TOKEN": "$(op item get "Replicate API Token Dev" --fields "api token" --vault "DevOps" --reveal)"
+		                  "ANTHROPIC_API_KEY": "$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
+		                      }
+		                    },
 		        "tne-ci": {
-		      "command": "npx",
-		      "args": [
-		        "tne-ci-mcp@latest"
-		      ],
-		      "env": {
-		        "AWS_PROFILE": "default"
-		      },
-		      "alwaysAllow": [
-		        "deploy-app"
-		      ]
-		    },
+		                  "command": "npx",
+		                      "args": [
+		                        "tne-ci-mcp@latest"
+		                      ],
+		                      "env": {
+		                        "AWS_PROFILE": "default"
+		                      },
+		                      "alwaysAllow": [
+		                        "deploy-app"
+		                      ]
+		                },
 		    "browserbase": {
 		      "command": "npx",
 		      "args": [
@@ -659,11 +667,11 @@ MCP_SERVERS+=$(
 		          ]
 		        },
 		            "exa": {
-		                  "comment": "2.0.9 just to get npx to work, 2.0.5 for all tools working",
+		                  "comment": "2.0.9 just to get npx to work, 2.0.4 for all tools working",
 		              "command": "npx",
 		              "args": [
 		                    "-y",
-		                    "exa-mcp-server@2.0.4",
+		                    "exa-mcp-server",
 		                    "--tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
 		              ],
 		              "env": {
@@ -778,9 +786,28 @@ MCP_SERVERS+=$(
 		                              "install_repo_mcp_server",
 		                              "install_local_mcp_server"
 		                            ]
-		                      }
+		                      },
+		 "zai-mcp-server": {
+		      "type": "stdio",
+		      "command": "npx",
+		      "args": [
+		        "-y",
+		        "@z_ai/mcp-server"
+		      ],
+		      "env": {
+		        "Z_AI_API_KEY": "$(op item get 'Z.ai API Key Dev' --fields 'api key' --vault 'DevOps' --reveal)",
+		        "Z_AI_MODE": "ZAI"
+		      }
+		    },
+		    "web-search-prime": {
+		      "type": "http",
+		      "url": "https://api.z.ai/api/mcp/web_search_prime/mcp",
+		      "headers": {
+		        "Authorization": "Bearer $(op item get 'Z.ai API Key Dev' --fields 'api key' --vault 'DevOps' --reveal)"
+		      }
+		    }
+		    }
 		  }
-		}
 	EOF
 )
 

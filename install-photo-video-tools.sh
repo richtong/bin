@@ -74,6 +74,10 @@ set -u
 # handbrake - transcoding
 # hugin - panaramas 2019 version for Mac does not run on Sequoia
 
+BREW_TAP+=(rhettbull/osxphotos)
+
+tap_install "${BREW_TAP[@]}"
+
 log_verbose "handbrake needs libdvdcss from el capitan on"
 PACKAGE+=(
 
@@ -83,6 +87,7 @@ PACKAGE+=(
 	# affinity-designer # these all need trial keys from Affinity.com
 	# affinity-photo
 	# affinity-publisher
+	osxphotos
 
 )
 
