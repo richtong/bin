@@ -66,6 +66,7 @@ PACKAGE+=(
 	aider                 # https://openalternative.co/alternatives/cursor
 	claude                # Anthropic's Claude AI assistant
 	claude-code           # claude coder
+	claude-code-router    # claude coder used with GLM 4.6
 	codex                 # openai cli tool
 	comfyui               # ComfyUI - local audio/video
 	cursor                # pair programming using VScode, takes over the $(code)
@@ -334,34 +335,35 @@ fi
 log_verbose "tne.ai Orion settings"
 if ! config_mark "$WS_DIR/git/src/.envrc"; then
 	config_add "$WS_DIR/git/src/.envrc" <<-'EOF'
-		  # for open-webui and comfyui integration and tne ui
-		  [[ -v COMFYUI_BASE_URL ]] || COMFYUI_BASE_URL="https://localhost:8188"
-		  [[ -v GOOGLE_DRIVE_API_KEY ]] || export "GOOGLE_DRIVE_API_KEY"="$(op item get "Google Drive and Picker API Key Dev" --fields "api key" --reveal)"
-		  [[ -v GOOGLE_DRIVE_CLIENT_ID ]] || export "GOOGLE_DRIVE_CLIENT_ID"="$(op item get "Google OAuth Client ID Dev" --fields "client id" --reveal)"
-		  # For tne.ai orion
-		  [[ -v VITE_AWS_KEY ]] || export VITE_AWS_KEY="$AWS_ACCESS_KEY_ID"
-		  [[ -v VITE_AWS_SECRET ]] || export VITE_AWS_SECRET="$AWS_SECRET_ACCESS_KEY"
-		  [[ -v VITE_OPEN_API_KEY ]] || export VITE_OPEN_API_KEY="$OPENAI_API_KEY"
-		  [[ -v VITE_ENDPOINT ]] || export VITE_ENDPOINT="https://wahook.dev.tne.ai"
-		  [[ -v WEBUI_SECRET_KEY ]] || export "WEBUI_SECRET_KEY"="$(op item get "Open WebUI Secret Key Dev" --fields "secret key" --vault "DevOps" --reveal)"
-		  [[ -v MODEL_API_KEY ]] || export "MODEL_API_KEY"="$(op item get "Open WebUI API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		  [[ -v JUPYTERLAB_TOKEN ]] || export "JUPYTERLAB_TOKEN"="$(op item get "JupyterLab Local Token Dev" --fields "token" --vault "DevOps" --reveal)"
-		  # for ./src/app
-		  [[ -v VITE_DB_HOST ]] || export "VITE_DB_HOST"="$(op item get "Supabase App-Whiskey" --fields "VITE_DB_HOST" --vault "DevOps" --reveal)"
-		  [[ -v VITE_DB_NAME ]] || export "VITE_DB_NAME"="$(op item get "Supabase App-Whiskey" --fields "VITE_DB_NAME" --vault "DevOps" --reveal)"
-		  [[ -v VITE_DB_USER ]] || export "VITE_DB_USER"="$(op item get "Supabase App-Whiskey" --fields "VITE_DB_USER" --vault "DevOps" --reveal)"
-		  [[ -v VITE_DB_PASSWORD ]] || export "VITE_DB_PASSWORD"="$(op item get "Supabase App-Whiskey" --fields "password" --vault "DevOps" --reveal)"
-		  [[ -v VITE_DB_PORT ]] || export "VITE_DB_PORT"="$(op item get "Supabase App-Whiskey" --fields "VITE_DB_PORT" --vault "DevOps" --reveal)"
-		  [[ -v VITE_DB_SSL ]] || export "VITE_DB_SSL"="$(op item get "Supabase App-Whiskey" --fields "VITE_DB_SSL" --vault "DevOps" --reveal)"
-		  [[ -v VITE_PORT ]] || export "VITE_PORT"="6573"
-		  [[ -v MODEL_API_URL ]] || export "MODEL_API_URL"="http://localhost:8081/api/chat/completions"
+		          cat <<'EOF' | op inject
 
-		      # open code
-		      [[ -v LOCAL_ENDPOINT ]] || export "LOCAL_ENDPOINT"="http://localhost:11434"
-
-		  # for mulmocast
-		  [[ -v DEFAULT_OPENAI_IMAGE_MODEL ]] || export "DEFAULT_OPENAI_IMAGE_MODEL"="gpt-image-1"
-		  [[ -v GOOGLE_PROJECT_ID ]] || export "GOOGLE_PROJECT_ID"="$(op item get "Google Project ID Dev" --fields "project id" --vault "DevOps" --reveal)"
+		              [[ -v AWS_ACCESS_KEY_ID ]] || export AWS_ACCESS_KEY_ID="op://<vault>/AWS Access Key/access key id"
+		              # for open-webui and comfyui integration and tne ui
+		              [[ -v COMFYUI_BASE_URL ]] || COMFYUI_BASE_URL="https://localhost:8188"
+		              [[ -v GOOGLE_DRIVE_API_KEY ]] || export "GOOGLE_DRIVE_API_KEY"="op://<vault>/Google Drive and Picker API Key Dev/api key"
+		              [[ -v GOOGLE_DRIVE_CLIENT_ID ]] || export "GOOGLE_DRIVE_CLIENT_ID"="op://<vault>/Google OAuth Client ID Dev/client id"
+		              # For tne.ai orion
+		              [[ -v VITE_AWS_KEY ]] || export VITE_AWS_KEY="$AWS_ACCESS_KEY_ID"
+		              [[ -v VITE_AWS_SECRET ]] || export VITE_AWS_SECRET="$AWS_SECRET_ACCESS_KEY"
+		              [[ -v VITE_OPEN_API_KEY ]] || export VITE_OPEN_API_KEY="$OPENAI_API_KEY"
+		              [[ -v VITE_ENDPOINT ]] || export VITE_ENDPOINT="https://wahook.dev.tne.ai"
+		              [[ -v WEBUI_SECRET_KEY ]] || export WEBUI_SECRET_KEY="op://<vault>/Open WebUI Secret Key Dev/secret key"
+		              [[ -v MODEL_API_KEY ]] || export MODEL_API_KEY="op://<vault>/Open WebUI API Key Dev/api key"
+		              [[ -v JUPYTERLAB_TOKEN ]] || export JUPYTERLAB_TOKEN="op://<vault>/JupyterLab Local Token Dev/token"
+		              # for ./src/app
+		              [[ -v VITE_DB_HOST ]] || export VITE_DB_HOST="op://<vault>/Supabase App-Whiskey/VITE_DB_HOST"
+		              [[ -v VITE_DB_NAME ]] || export VITE_DB_NAME"="op://<vault>/Supabase App-Whiskey/VITE_DB_NAME"
+		              [[ -v VITE_DB_USER ]] || export VITE_DB_USER"="op://<vault>/Supabase App-Whiskey/VITE_DB_USER"
+		              [[ -v VITE_DB_PASSWORD ]] || export VITE_DB_PASSWORD="op://<vault>/Supabase App-Whiskey/password"
+		              [[ -v VITE_DB_PORT ]] || export VITE_DB_PORT="op://<vault>/Supabase App-Whiskey/VITE_DB_PORT"
+		              [[ -v VITE_DB_SSL ]] || export VITE_DB_SSL="op://<vault>/Supabase App-Whiskey/VITE_DB_SSL"
+		              [[ -v VITE_PORT ]] || export VITE_PORT="6573"
+		              [[ -v MODEL_API_URL ]] || export MODEL_API_URL="http://localhost:8081/api/chat/completions"
+		              # open code
+		              [[ -v LOCAL_ENDPOINT ]] || export LOCAL_ENDPOINT="http://localhost:11434"
+		              # for mulmo;cast
+		              [[ -v DEFAULT_OPENAI_IMAGE_MODEL ]] || export DEFAULT_OPENAI_IMAGE_MODEL="gpt-image-1"
+		              [[ -v GOOGLE_PROJECT_ID ]] || export GOOGLE_PROJECT_ID="op://<vault>/Google Project ID Dev/project id"
 
 	EOF
 fi
@@ -372,10 +374,10 @@ ccr-dashscope
 
 mkdir -p "$HOME/.claude-code-router"
 # https://www.reddit.com/r/LocalLLaMA/comments/1lbd2jy/what_llm_is_everyone_using_in_june_2025/
-
+# https://github.com/Kilo-Org/kilocode/issues/2490#issuecomment-3333675899
 if ! config_mark "$HOME/.claude-code-router/config.json"; then
 	log_verbose "We blow away the dashscope config but it does the transformer installation"
-	config_add "$HOME/.claude-code-router/config.json" <<-EOF
+	config_add "$HOME/.claude-code-router/config.json" <<-"EOF"
 
 		{
 		  "LOG": true,
@@ -389,7 +391,21 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		    }
 		  ],
 		  "Providers": [
-		    {
+		            {
+		            "name": "z.ai",
+		            "api_base_url": "https://api.z.ai/api/anthropic/v1/messages",
+		                "api_key": "$Z_AI_API_KEY",
+		                "models": [
+		                  "glm-4.6",
+		                  "glm-4.5-air"
+		                ],
+		                "transformer": {
+		                  "use": [
+		                    "Anthropic"
+		                    ]
+		                  }
+		          },
+		            {
 		      "name": "dashscope",
 		      "api_base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
 		      "api_key": "$DASHSCOPE_API_KEY",
@@ -401,9 +417,10 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		          "dashscope"
 		        ]
 		      },
+		        {
 		      "name": "openrouter",
 		      "api_base_url": "https://openrouter.ai/api/v1/chat/completions",
-		      "api_key": "$OPENROUTER_API_KEY",
+		      "api_key": "\$OPENROUTER_API_KEY",
 		      "models": [
 		        "qwen/qwen3-coder:online",
 		        "moonshot/kimi-k2:online",
@@ -441,18 +458,20 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		      "name": "gemini",
 		      "api_base_url": "https://generativelanguage.googleapis.com/v1beta/models/",
 		      "api_key": "$GEMINI_API_KEY",
-		      "models": ["gemini-2.5-flash", "gemini-2.5-pro"],
+		      "models": ["gemini-2.5-flash", "gemini-3-pro"],
 		      "transformer": {
 		        "use": ["gemini"]
 		      }
 		    },
 		  ],
 		  "Router": {
-		    "default": "dashscope,qwen3-coder-plus",
-		    "background": "ollama,qwen3:32b",
-		    "think": "deepseek,deepseek-reasoner",
-		    "longContext": "dashscope,qwen3-coder-plus",
-		    "webSearch": "openrouter:moonshot/kimi-k2:online"
+		    "default": "z.ai,glm-4.6",
+		    "background": "z.ai,glm-4.6",
+		    "think": "z.ai,glm-4.6",
+		    "longContext": "z.ai,glm-4.6",
+		    "longContextThreshold": 262000,
+		    "webSearch": "z.ai,glm-4.6",
+		        "image": "gemini,gemini-3-pro",
 		  }
 		}
 

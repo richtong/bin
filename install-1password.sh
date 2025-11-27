@@ -497,6 +497,7 @@ fi
 
 		# note that you need cat <<'EOF' because in a $() the EOF is captured by the
 		# subshell
+		echo "if any 1Password errors then no secrets are injected so make sure keys are correct"
 		eval "\$(cat <<'EOF' | op inject
 		export ANTHROPIC_MAX=true
 		if ! command -v claude >/dev/null && $ANTHROPIC_MAX; then
@@ -521,6 +522,12 @@ fi
 				if [[ -v $disable_env ]]; then
 			EOF
 		fi
+
+		# need this warning since not all items are in DevOps
+		if [[ ${OP_API_VAULT[$op_api_index]} == "Private" ]]; then
+			log_verbose "Private vault keys ${OP_API_ITEM[$op_api_index]} must be present"
+		fi
+
 		config_add "$profile_file" <<-EOF
 			# use op inject as it is faster and new
 			# [[ -v $op_api_index ]] || \\
