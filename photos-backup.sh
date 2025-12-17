@@ -11,13 +11,14 @@ DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 DRYRUN="${DRYRUN:-false}"
+YEAR="${YEAR:-""}"
 
 BACKUP_DIR="${BACKUP_DIR:-"$HOME/Pictures/PhotosBackup"}"
 
 declare -a FLAGS
 
 OPTIND=1
-while getopts "hdvn" opt; do
+while getopts "hdvny:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -28,6 +29,7 @@ while getopts "hdvn" opt; do
 				   -d $($DEBUGGING && echo "no ")debugging
 				   -v $($VERBOSE && echo "not ")verbose
 				   -n $($DRYRUN && echo "do not ")dry run
+				   -y Year to extract (default: all years)
 
 		EOF
 		exit 0
@@ -40,12 +42,15 @@ while getopts "hdvn" opt; do
 	v)
 		VERBOSE="$($VERBOSE && echo false || echo true)"
 		export VERBOSE
-		if $VERBOSE; then export FLAGS+=(-V); fi
+		if $VERBOSE; then export FLAGS+=(-V -V -V --timestamp); fi
 		;;
 	n)
 		DRYRUN="$($DRYRUN && echo false || echo true)"
 		export DRYRUN
 		FLAGS+=(--dry-run)
+		;;
+	y)
+		YEAR="$OPTARG"
 		;;
 	*)
 		echo "no flag -$opt"
@@ -60,15 +65,8 @@ source_lib lib-util.sh lib-config.sh
 if (($# > 0)); then
 	BACKUP_DIR="$1"
 fi
-
-if $VERBOSE; then
-	# shellcheck disable=SC2068
-	echo \
-		osxphotos export "$BACKUP_DIR" ${FLAGS[@]} \
-		--download-missing --use-photokit \
-		--retry 3 --ramdb \
-		--exiftool --update --touch-file \
-		--directory "{created.year}/{created.year}-{created.mm}/{created.year}-{created.mm}-{created.dd}"
+if [[ -n $YEAR ]]; then
+	FLAGS+=(--year "$YEAR")
 fi
 
 # download-missing. Forces Mac Photos to download missing photos
@@ -79,9 +77,33 @@ fi
 # update. check for photos already loaded
 # touch-file. update the time created to the actual date the photo was taken
 # directory use the template tag to create a nested set of directories
+# force-update: unlike --update will run if metadata only has changed
+# update-errors: force an update even if --exiftool failed last time must be
+# used with --update
+# only-new: with --update ignore exported files even if missing from export folder
+# overwrite: if file already exists, it will over write it
+# ramdb: auto detected now for network drives
 # shellcheck disable=SC2068
-osxphotos export "$BACKUP_DIR" ${FLAGS[@]} \
-	--download-missing --use-photokit \
-	--retry 3 --ramdb \
-	--exiftool --update --touch-file \
-	--directory "{created.year}/{created.year}-{created.mm}/{created.year}-{created.mm}-{created.dd}"
+COMMAND=(osxphotos export "$BACKUP_DIR" "${FLAGS[@]}"
+	--force-update
+	--touch-file
+	--overwrite
+	--download-missing
+	--fix-orientation
+	--preview-if-missing
+	--use-photokit
+	--exiftool
+	--cleanup
+	--retry 3
+	--strip
+	--report osxphotos-export-report.csv
+	--append
+	--directory "{created.year}/{created.year}-{created.mm}/{created.year}-{created.mm}-{created.dd}")
+
+if $VERBOSE; then
+	# https://unix.stackexchange.com/questions/356534/how-to-run-string-with-values-as-a-command-in-bash
+	echo "${COMMAND[@]}"
+fi
+
+# https://www.shellcheck.net/wiki/SC2294
+"${COMMAND[@]}"

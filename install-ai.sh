@@ -174,12 +174,14 @@ if in_os mac; then
 
 	if $EXTRAS; then
 		PACKAGE+=(
+			# ollama-app          # Mac app version of ollama cli does not ollama restarts
 			codeedit        # Mac only code editor
 			cody            # Enterprise ai code assistant
 			diffusionbee    # diffusionbee - Stability diffusion on Mac
+			block-goose-cli # goose runtime
+			block-goose     # goose apps
 			mochi-diffusion # mochi-diffusion - Stability diffusion on Mac (haven't used)
-			# ollama-app          # Mac app version of ollama cli does not ollama restarts
-			pearai # powered by Roo Code auto routing by Y-Combinator
+			pearai          # powered by Roo Code auto routing by Y-Combinator
 
 		)
 	fi
@@ -226,7 +228,21 @@ if in_os mac; then
 		https://persistent.oaistatic.com/atlas/public/ChatGPT_Atlas.dmg # ChatGPT Atlas browser
 	)
 
+	# https://github.com/microsoft/amplifier
+	UVX_PACKAGE+=(
+		git+https://github.com/microsoft/amplifier                # Microsoft agent tool
+		git+https://github.com/microsoft/amplifier-app-log-viewer # debug tool
+
+	)
+
 fi
+
+for package in "${UVX_PACKAGE[@]}"; do
+	uv tool install "$package"
+done
+
+log_verbose "Install amplifer"
+amplifier provider use anthropic --model claude-opus-4-5
 
 for package in "${NODE_PACKAGE[@]}"; do
 	log_verbose "npm_install $package"
@@ -517,12 +533,40 @@ log_verbose "Graphiti requires full setup for graphrag, mindsdb applications"
 #     "get_code_context_exa"
 #   ]
 # },
+# The old exa interface
+# "exa": {
+#       "comment": "2.0.9 just to get npx to work, 2.0.4 for all tools working",
+#   "command": "npx",
+#   "args": [
+#         "-y",
+#         "exa-mcp-server",
+#         "--tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
+#   ],
+#   "env": {
+#     "EXA_API_KEY" : "\${env:EXA_API_KEY}"
+#     "EXA_API_KEY": "$(op item get "Exa API Key Dev" --fields "api key" --vault "DevOps" --reveal)",
+#   }
+# },
 
 MCP_SERVERS+=$(
 	cat <<-EOF
 		{
 		  "mcpServers": {
-		        "mulmocast": {
+		            "mulmocast-vision": {
+		                  "command": "npx",
+		                  "args" : [
+		                    "mulmocast-vision"
+		                  ],
+		                  "transport": {
+		                    "stdio": true
+		                  },
+		                  "env": {
+		                  "OPENAI_API_KEY": "$(op item get "OpenAI API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
+		                  "REPLICATE_API_TOKEN": "$(op item get "Replicate API Token Dev" --fields "api token" --vault "DevOps" --reveal)"
+		                  "ANTHROPIC_API_KEY": "$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
+		                      }
+		                },
+		        "mulmocast-mcp": {
 		              "command": "npx",
 		                  "args": [
 		                    "mulmoscript-mcp"
@@ -685,18 +729,17 @@ MCP_SERVERS+=$(
 		            "get_current_time"
 		          ]
 		        },
-		            "exa": {
-		                  "comment": "2.0.9 just to get npx to work, 2.0.4 for all tools working",
-		              "command": "npx",
+		            "exa" : {
+		              "type": "npx",
 		              "args": [
-		                    "-y",
-		                    "exa-mcp-server",
-		                    "--tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
+		                "-y",
+		                "exa-mcp-server",
+		                "tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
 		              ],
 		              "env": {
-		                "EXA_API_KEY" : "\${env:EXA_API_KEY}"
-		                "EXA_API_KEY": "$(op item get "Exa API Key Dev" --fields "api key" --vault "DevOps" --reveal)",
+		                  "EXA_API_KEY": "$(op item get "Exa API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 		              }
+
 		            },
 		        "tavily": {
 		          "command": "npx",
@@ -711,6 +754,7 @@ MCP_SERVERS+=$(
 		            "tavily-search"
 		          ]
 		        },
+
 		            "context7": {
 		              "command": "npx",
 		              "args": [
