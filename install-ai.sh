@@ -63,31 +63,32 @@ source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 
 PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
-	aider                 # https://openalternative.co/alternatives/cursor
-	claude                # Anthropic's Claude AI assistant
-	claude-code           # claude coder
-	claude-code-router    # claude coder used with GLM 4.6
-	codex                 # openai cli tool
-	comfyui               # ComfyUI - local audio/video
-	cursor                # pair programming using VScode, takes over the $(code)
-	ffmpeg                # needed by open-webui and whisper
-	gemini-cli            # gemini coder
-	llama.cpp             # underlying server to ollama
-	llm                   # Simon Willison llm system
-	loom                  # screen and demo recording
-	ollama                # ollama replacing with llama.cpp or mlx
-	microsoft-edge        # browser has ai features in it
-	google-chrome         # has google ai features in it
-	mostlygeek/llama-swap # dynamic swap llama.cpp
-	openaai/tap/opencode  # opencode - codex and claude code
-	raycast               # spotlight super charged -- free till Aug 2026
-	tabbyml/tabby/tabby   # tabby serve --device metal --model StarCoder-1B
-	pearai                # powered by Roo Code auto routing by Y-Cominator
-	tika                  # Apache tika content extractor command line
-	void                  # ai coder
-	warp                  # ai-based shell
-	yt-dlp                # Youtube Subtitles downloader
-	zed                   # yet another ai editor
+	aider                   # https://openalternative.co/alternatives/cursor
+	charmbracelet/tap/crush # They tried to hijack opencode, do not use
+	claude                  # Anthropic's Claude AI assistant
+	claude-code             # claude coder
+	claude-code-router      # claude coder used with GLM 4.6
+	codex                   # openai cli tool
+	comfyui                 # ComfyUI - local audio/video
+	cursor                  # pair programming using VScode, takes over the $(code)
+	ffmpeg                  # needed by open-webui and whisper
+	gemini-cli              # gemini coder
+	llama.cpp               # underlying server to ollama
+	llm                     # Simon Willison llm system
+	loom                    # screen and demo recording
+	ollama                  # ollama replacing with llama.cpp or mlx
+	microsoft-edge          # browser has ai features in it
+	google-chrome           # has google ai features in it
+	mostlygeek/llama-swap   # dynamic swap llama.cpp
+	opencode                # opencode not to be confused with charm
+	raycast                 # spotlight super charged -- free till Aug 2026
+	tabbyml/tabby/tabby     # tabby serve --device metal --model StarCoder-1B
+	pearai                  # powered by Roo Code auto routing by Y-Cominator
+	tika                    # Apache tika content extractor command line
+	void                    # ai coder
+	warp                    # ai-based shell
+	yt-dlp                  # Youtube Subtitles downloader
+	zed                     # yet another ai editor
 
 )
 
@@ -501,7 +502,6 @@ log_verbose "Graphiti requires full setup for graphrag, mindsdb applications"
 # Skyvern local isntallation
 # "SKYVERN_API_URL": "http://localhost:8000" if running locally
 # "SKYVERN_API_KEY": "YOUR_SKYVERN_API_KEY" # find the local SKYVERN_API_KEY in the .env file after running `skyvern init`
-
 # https://github.com/mindsdb/mindsdb
 # note you do not need to insert these if you have them set by environment
 # variable
@@ -882,6 +882,8 @@ MCP_LOCATIONS+=(
 	"$HOME/.config/mcp/claude-desktop.json"
 	# Claude Code MCP servers
 	"$HOME/.claude.json"
+	# Claude Desktop MCP config files
+	"$HOME/Library/Application Support/Claude Desktop/claude-desktop.json"
 	# Roo Code, Cline, TNE Compass in VSCode or Code
 	"$HOME/Library/Application Support/{VSCodium,Code}/User/globalStorage/{rooveterinaryinc.roo-cline,tne-ai.tne-code,saoudrizwan.claude-dev}/settings/mcp_settings.json"
 	# LM Studio
@@ -896,24 +898,11 @@ for config in "${MCP_LOCATIONS[@]}"; do
 done
 
 # https://github.com/opencode-ai/opencode
-if ! config_mark "$HOME/.opencode.json"; then
-	config_add "$HOME/.opencode.json" <<-EOF
+# https://github.com/charmbracelet/crush do not use
+if ! config_mark "$HOME/.config/crush/crush.json"; then
+	config_add "$HOME/.config/crush/crush.json" <<-EOF
 		      {
-		        $MCP_SERVERS,
-		        "agents": {
-		            "coder": {
-		              "model": "claude-4.0-sonnet",
-		              "maxTokens": 5000
-		            },
-		            "task": {
-		              "model": "claude-4.0-sonnet",
-		              "maxTokens": 5000
-		            },
-		            "title": {
-		              "model": "claude-4.0-sonnet",
-		              "maxTokens": 80
-		            }
-		          },
+		            "\$schema": "https://charm.land/crush.json",
 		          "lsp": {
 		            "go": {
 		              "disabled": false,
@@ -925,10 +914,36 @@ if ! config_mark "$HOME/.opencode.json"; then
 		              "args": ["--stdio"]
 		            }
 		          },
+		        $MCP_SERVERS
 		      }
 
 	EOF
 fi
+
+# https://github.com/sst/opencode
+# The TUI version of Claude Code
+if ! config_mark "$HOME/.config/opencode/opencode.jsonc"; then
+	config_add "$HOME/.config/opencode/opencode.jsonc" <<-EOF
+		  {
+		    "\$schema": "https://opencode.ai/config.json",
+		    "agent": {
+		      "build": {
+		        "mode": "primary",
+		        "model": "anthropic/claude-sonnet-4.5",
+		        "description": "Full development work using Claude Sonnet 4.5"
+		      },
+		      "plan": {
+		        "mode": "primary",
+		        "model": "anthropic/claude-opus-4.5",
+		        "description": "Planning and analysis using Claude Opus 4.5"
+		      }
+		    },
+		    $MCP_SERVERS
+		  }
+
+	EOF
+fi
+
 # note things like neovim code companion will use the first model
 # that comes out of ollama list and this is the last one pulled, so this
 # pull order has the default at the bottom

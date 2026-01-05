@@ -291,7 +291,6 @@ declare -A OP_API_ITEM+=(
 	[FIRECRAWL_API_KEY]="firecrawl API Key Dev"
 	[GEMINI_API_KEY]="Google Gemini API Key Dev" # used by aider
 	[GITHUB_TOKEN_CLASSIC]="GitHub Personal Access Token Classic"
-	[GOOGLE_API_KEY]="Google Gemini API Key Dev"
 	[GOOGLE_MAPS_API_KEY]="Google Maps API Key Dev"
 	[GROQ_API_KEY]="Groq API Key Dev"
 	[KAGI_API_KEY]="kagi API Key Dev"
@@ -303,6 +302,7 @@ declare -A OP_API_ITEM+=(
 	[MOONSHOT_API_KEY]="Moonshot API Key Dev"
 	[OPENAI_API_KEY]="OpenAI API Key Dev"
 	[OPENROUTER_API_KEY]="OpenRouter API Key Dev"
+	[OPENCODE_API_KEY]="OpenCode API Key Dev"
 	[PERPLEXITY_API_KEY]="Perplexity API Key Dev"
 	[QDRANT_API_KEY]="Qdrant API Key Dev"
 	[REPLICATE_API_KEY]="Replicate API Token Dev"
@@ -359,7 +359,6 @@ declare -A OP_API_FIELD+=(
 	[FIRECRAWL_API_KEY]="api key"
 	[GEMINI_API_KEY]="api key"
 	[GITHUB_TOKEN_CLASSIC]="personal access token"
-	[GOOGLE_AI_API_KEY]="api key"
 	[GOOGLE_MAPS_API_KEY]="api key"
 	[GROQ_API_KEY]="api key"
 	[KAGI_API_KEY]="api key"
@@ -370,6 +369,7 @@ declare -A OP_API_FIELD+=(
 	[MISTRAL_API_KEY]="api key"
 	[MOONSHOT_API_KEY]="api key"
 	[OPENAI_API_KEY]="api key"
+	[OPENCODE_API_KEY]="api key"
 	[OPENROUTER_API_KEY]="key"
 	[PERPLEXITY_API_KEY]="api key"
 	[QDRANT_API_KEY]="api key"
@@ -415,7 +415,6 @@ declare -A OP_API_VAULT=(
 	[FIRECRAWL_API_KEY]="DevOps"
 	[GEMINI_API_KEY]="DevOps"
 	[GITHUB_TOKEN_CLASSIC]="Private"
-	[GOOGLE_AI_API_KEY]="DevOps" # used by zed
 	[GOOGLE_API_KEY]="DevOps"
 	[GOOGLE_MAPS_API_KEY]="DevOps"
 	[GROQ_API_KEY]="DevOps"
@@ -427,6 +426,7 @@ declare -A OP_API_VAULT=(
 	[MISTRAL_API_KEY]="DevOps"
 	[MOONSHOT_API_KEY]="DevOps"
 	[OPENAI_API_KEY]="DevOps"
+	[OPENCODE_API_KEY]="DevOps"
 	[OPENROUTER_API_KEY]="DevOps"
 	[PERPLEXITY_API_KEY]="DevOps"
 	[QDRANT_API_KEY]="DevOps"
@@ -448,6 +448,12 @@ declare -A OP_API_VAULT=(
 	# [DIGITALOCEAN_ACCESS_TOKEN]="Private"
 	# [GITHUB_TOKEN]="DevOps"
 	# [LOCALSTACK_API_KEY]="Private"🤽‍♂️
+
+)
+
+OP_API_KEY_EQUIVALENT+=(
+	[ZHIPU_API_KEY]=Z_AI_API_KEY
+	[GOOGLE_AI_API_KEY]=GEMINI_API_KEY
 
 )
 
@@ -549,6 +555,13 @@ fi
 		EOF
 		)"
 	INSERTEOF
+
+	log_verbose "Adding key equivalents"
+	for op_api_index in "${!OP_API_KEY_EQUIVALENT[@]}"; do
+		config_add "$profile_file" <<-EOF
+			$op_api_index="\"\$${OP_API_KEY_EQUIVALENT[$op_api_index]}\""
+		EOF
+	done
 
 }
 
