@@ -227,7 +227,8 @@ log_verbose "install brew for linux and mac as common installer"
 log_verbose "install gnu with BASH=$BASH"
 "$SCRIPT_DIR/install-gnu.sh"
 
-"$SCRIPT_DIR/install-java.sh"
+# not used anymore
+# "$SCRIPT_DIR/install-java.sh"
 
 # deprecating using asdf so now need a Java install
 # "$SCRIPT_DIR/install-asdf.sh"
