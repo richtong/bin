@@ -151,7 +151,7 @@ if $LIMA; then
 fi
 
 if $APPLE_CONTAINER; then
-	brew_tap mcrich23/formulae
+	tap_install mcrich23/formulae
 	brew_install container container-compose
 	container system start
 fi

@@ -200,7 +200,7 @@ if in_os mac; then
 	mas_install "${MAS[@]}"
 
 	PYTHON_PACKAGE+=(
-		open-webui
+		# open-webui  ## deprecating use of open-webui/ollama, use lm-studio instead
 		# civitai-models-manager # download image generation models use comfy instead
 		"crawl4ai[all]"        # crwl https://tongfamily.com --deep-crawl bfs --max-pages 10
 		"huggingface_hub[cli]" # download huggingface models
@@ -262,7 +262,7 @@ fi
 # "open-interpreter[os]"
 
 declare -A PYTHON_PACKAGE_FLAG+=(
-	["open-webui"]="-p 3.12" # include the required python version
+	# ["open-webui"]="-p 3.12" # include the required python version
 )
 
 for package in "${PYTHON_PACKAGE[@]}"; do
@@ -386,6 +386,11 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 
 	EOF
 fi
+
+log_verbose "OpenClaw setup"
+log_verbose " run claude setup-token and copy the OAUTH token and paste in next"
+claude setup-token
+openclaw onboard --install-daemon
 
 log_verbose "Install Claude code router config assume environment is set with API Keys"
 log_verbose "Install the dashscope transformer"
