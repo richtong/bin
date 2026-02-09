@@ -160,7 +160,9 @@ if in_os mac; then
 	log_verbose "Mac installs"
 
 	PACKAGE+=(
-		qwen-code #  claude with qwen backend
+		openclaw     # openclaw Mac interface
+		openclaw-cli # the cli
+		qwen-code    #  claude with qwen backend
 		# appflowy        # project manager based on ai (don't ever use)
 		# fig - command completion and dotfile manager (bought by Amazon and closed)
 		# gpt4all - lm-studio local runner (lm-studio now does this as well nicer us)
@@ -252,7 +254,7 @@ done
 
 log_verbose " claude-code-router does not reinstall"
 if ! command -v ccr >/dev/null; then
-	npm_install -g @musistudio/claude-code-router
+	brew install claude-code-router
 fi
 
 # No longer required I think

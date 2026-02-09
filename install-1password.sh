@@ -522,7 +522,7 @@ fi
 		# .profile
 		# if you are going to use a shared vault then add this
 		#			--account "$OP_API_ACCOUNT"
-		disable_env="${OP_API_DISABLE[$op_api_index]}"
+		disable_env="${OP_API_DISABLE[$op_api_index]:-}"
 		if [[ -n $disable_env ]]; then
 			config_add <<-EOF
 				if [[ -v $disable_env ]]; then

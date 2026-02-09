@@ -237,6 +237,16 @@ log_verbose "Install git and git tooling"
 package_install git
 # Install secrets before doing a git
 
+if [[ $OSTYPE =~ darwin ]]; then
+	log_verbose "mac-install.sh with ${MAC_FLAGS-no flags}"
+	"$SOURCE_DIR/bin/mac-install.sh" "${MAC_FLAGS-}"
+	# to get the latest mac ports, need to source the new .profile
+	# note make sure that things like :ll
+	source_profile
+	log_verbose "using bash at $(command -v bash)"
+fi
+
+# install-1password requires mas install
 "$SCRIPT_DIR/install-1password.sh"
 
 if $INSTALL_SECRETS; then
@@ -297,6 +307,8 @@ else
 	"$SCRIPT_DIR/install-chezmoi.sh" -i
 fi
 
+# required before install-zsh
+"$SCRIPT_DIR/install-tmux.sh"
 # install this after you stow
 log_verbose "Install Zsh options"
 "$SCRIPT_DIR/install-zsh.sh"
@@ -325,14 +337,6 @@ log_verbose "Install markdown and mkdocs tools"
 # deprecated Sphinx use Markdown
 # "$SCRIPT_DIR/install-sphinx.sh"
 "$SCRIPT_DIR/install-markdown.sh"
-if [[ $OSTYPE =~ darwin ]]; then
-	log_verbose "mac-install.sh with ${MAC_FLAGS-no flags}"
-	"$SOURCE_DIR/bin/mac-install.sh" "${MAC_FLAGS-}"
-	# to get the latest mac ports, need to source the new .profile
-	# note make sure that things like :ll
-	source_profile
-	log_verbose "using bash at $(command -v bash)"
-fi
 
 mkdir -p "$WS_DIR"
 
