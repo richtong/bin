@@ -67,7 +67,7 @@ package_install "${PACKAGE[@]}"
 for shell in bash zsh; do
 	if ! config_mark "$(eval config_profile_nonexportable_$shell)"; then
 		config_add "$(eval config_profile_nonexportable_$shell)" <<-EOF
-			if command -v mise >/dev/null; then eval "$(mise activate $shell)"; fi
+			if command -v mise >/dev/null; then eval "\$(mise activate $shell)"; fi
 		EOF
 	fi
 done
@@ -84,8 +84,11 @@ if ! config_mark "$HOME/.config/mise/config.toml"; then
 		[env]
 
 		[tools]
-		node =[20, 22, 24]
+		node = [20, 22, 24]
 		python = ['3.11', '3.12', '3.13']
+		rust = "latest"
+		go = "latest"
+		java = "openjdk-21"
 		ruff = "latest"
 		uv = "latest"
 
@@ -100,8 +103,8 @@ if ! config_mark "$HOME/.config/mise/config.toml"; then
 	EOF
 fi
 
-log_verbose "Rememober to convert all .tool-versions and .direnv to mise.toml"
+log_verbose "Remember to convert all .tool-versions and .direnv to mise.toml"
 log_verbose "for new directories, mise use node@22 python@3.12; mise set LOCAL_VAR=1"
 log_verbose "update with mise selfupdate; mise up; mise up bump rarely to change versions"
 log_verbose "new versions at mise ls-remote node; mise ls node for all local installs"
-log_verbose "mise prine to remove old tool versions,"
+log_verbose "mise prune to remove old tool versions,"

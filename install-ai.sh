@@ -30,7 +30,7 @@ while getopts "hdvx" opt; do
 				   -d $(! $DEBUGGING || echo "no ")debugging
 				   -v $(! $VERBOSE || echo "not ")verbose
 			           -x $(! $EXTRAS || echo "no ")extras like Comfy etc
-		EOF
+			EOF
 		exit 0
 		;;
 	d)
@@ -58,6 +58,19 @@ shift $((OPTIND - 1))
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
+
+if in_os mac; then
+	log_verbose "Increase macOS process limits for Claude Code and development tools"
+	log_verbose "kern.maxproc is already at macOS compiled-in ceiling (~4000-5000)"
+	log_verbose "ulimit -u soft limit (default ~2666) is the actual bottleneck"
+	# raise soft limit to hard limit in .profile/.zprofile (login shell, no sudo needed)
+	if ! config_mark "$(config_profile)"; then
+		config_add "$(config_profile)" <<-'EOF'
+			# raise process soft limit to hard limit for Claude Code and dev tools
+			ulimit -u "$(ulimit -Hu)" 2>/dev/null
+		EOF
+	fi
+fi
 
 # https://lobehub.com/blog/5-ollama-web-ui-recommendation
 
@@ -144,8 +157,9 @@ VSCODE+=(
 package_install "${PACKAGE[@]}"
 log_verbose "packages installed"
 
-log_verbose "Claude does not autoupdate"
-claude config set -g autoUpdates false
+# no longer needed
+# log_verbose "Claude does not autoupdate"
+# claude config set -g autoUpdates false
 
 log_verbose llm plugins
 llm install "${LLM_PLUGIN[@]}"
@@ -240,14 +254,16 @@ if in_os mac; then
 
 fi
 
-for package in "${UVX_PACKAGE[@]}"; do
+for package in "${UVX_PACKAGE[@]+"${UVX_PACKAGE[@]}"}"; do
 	uv tool install "$package"
 done
 
-log_verbose "Install amplifer"
-amplifier provider use anthropic --model claude-opus-4-5
+if command -v amplifier >/dev/null; then
+	log_verbose "Install amplifer"
+	amplifier provider use anthropic --model claude-opus-4-5
+fi
 
-for package in "${NODE_PACKAGE[@]}"; do
+for package in "${NODE_PACKAGE[@]+"${NODE_PACKAGE[@]}"}"; do
 	log_verbose "npm_install $package"
 	npm_install -g "$package"
 done
@@ -265,13 +281,13 @@ declare -A PYTHON_PACKAGE_FLAG+=(
 	# ["open-webui"]="-p 3.12" # include the required python version
 )
 
-for package in "${PYTHON_PACKAGE[@]}"; do
+for package in "${PYTHON_PACKAGE[@]+"${PYTHON_PACKAGE[@]}"}"; do
 	log_verbose "pipx_install ${PYTHON_PACKAGE_FLAG[$package]:-} $package"
 	# shellcheck disable=SC2086
 	pipx_install ${PYTHON_PACKAGE_FLAG[$package]:-} "$package"
 done
 
-for download in "${DMG_PACKAGE[@]}"; do
+for download in "${DMG_PACKAGE[@]+"${DMG_PACKAGE[@]}"}"; do
 	log_verbose "download_url_open $download"
 	download_url_open "$download"
 done
@@ -345,15 +361,9 @@ if $EXTRAS; then
 # done
 fi
 
-if ! config_mark "$(config_profile_interactive)"; then
-	config_add "$(config_profile_interactive)" <<-EOF
-		if command -v open-webui > /dev/null; then open-webui --install-completion >/dev/null; fi
-	EOF
-fi
-
 log_verbose "tne.ai Orion settings"
 if ! config_mark "$WS_DIR/git/src/.envrc"; then
-	config_add "$WS_DIR/git/src/.envrc" <<-'EOF'
+	config_add "$WS_DIR/git/src/.envrc" <<-'ENVRC'
 		          cat <<'EOF' | op inject
 
 		              [[ -v AWS_ACCESS_KEY_ID ]] || export AWS_ACCESS_KEY_ID="op://<vault>/AWS Access Key/access key id"
@@ -371,8 +381,8 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 		              [[ -v JUPYTERLAB_TOKEN ]] || export JUPYTERLAB_TOKEN="op://<vault>/JupyterLab Local Token Dev/token"
 		              # for ./src/app
 		              [[ -v VITE_DB_HOST ]] || export VITE_DB_HOST="op://<vault>/Supabase App-Whiskey/VITE_DB_HOST"
-		              [[ -v VITE_DB_NAME ]] || export VITE_DB_NAME"="op://<vault>/Supabase App-Whiskey/VITE_DB_NAME"
-		              [[ -v VITE_DB_USER ]] || export VITE_DB_USER"="op://<vault>/Supabase App-Whiskey/VITE_DB_USER"
+		              [[ -v VITE_DB_NAME ]] || export VITE_DB_NAME="op://<vault>/Supabase App-Whiskey/VITE_DB_NAME"
+		              [[ -v VITE_DB_USER ]] || export VITE_DB_USER="op://<vault>/Supabase App-Whiskey/VITE_DB_USER"
 		              [[ -v VITE_DB_PASSWORD ]] || export VITE_DB_PASSWORD="op://<vault>/Supabase App-Whiskey/password"
 		              [[ -v VITE_DB_PORT ]] || export VITE_DB_PORT="op://<vault>/Supabase App-Whiskey/VITE_DB_PORT"
 		              [[ -v VITE_DB_SSL ]] || export VITE_DB_SSL="op://<vault>/Supabase App-Whiskey/VITE_DB_SSL"
@@ -384,7 +394,8 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 		              [[ -v DEFAULT_OPENAI_IMAGE_MODEL ]] || export DEFAULT_OPENAI_IMAGE_MODEL="gpt-image-1"
 		              [[ -v GOOGLE_PROJECT_ID ]] || export GOOGLE_PROJECT_ID="op://<vault>/Google Project ID Dev/project id"
 
-	EOF
+		          EOF
+	ENVRC
 fi
 
 log_verbose "OpenClaw setup"
@@ -440,8 +451,9 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		        "use": [
 		          "dashscope"
 		        ]
-		      },
-		        {
+		      }
+		    },
+		    {
 		      "name": "openrouter",
 		      "api_base_url": "https://openrouter.ai/api/v1/chat/completions",
 		      "api_key": "\$OPENROUTER_API_KEY",
@@ -473,7 +485,7 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		      "api_key": "ollama",
 		      "models": [
 		        "devstral",
-		        "qwen3:qwen3:32b",
+		        "qwen3:32b",
 		        "qwen3:30b-a3b,gemma3_27b",
 		        "cogito:32b"
 		      ]
@@ -486,7 +498,7 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		      "transformer": {
 		        "use": ["gemini"]
 		      }
-		    },
+		    }
 		  ],
 		  "Router": {
 		    "default": "z.ai,glm-4.6",
@@ -495,7 +507,7 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		    "longContext": "z.ai,glm-4.6",
 		    "longContextThreshold": 262000,
 		    "webSearch": "z.ai,glm-4.6",
-		        "image": "gemini,gemini-3-pro",
+		        "image": "gemini,gemini-3-pro"
 		  }
 		}
 
@@ -568,8 +580,8 @@ MCP_SERVERS+=$(
 		                    "stdio": true
 		                  },
 		                  "env": {
-		                  "OPENAI_API_KEY": "$(op item get "OpenAI API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		                  "REPLICATE_API_TOKEN": "$(op item get "Replicate API Token Dev" --fields "api token" --vault "DevOps" --reveal)"
+		                  "OPENAI_API_KEY": "$(op item get "OpenAI API Key Dev" --fields "api key" --vault "DevOps" --reveal)",
+		                  "REPLICATE_API_TOKEN": "$(op item get "Replicate API Token Dev" --fields "api token" --vault "DevOps" --reveal)",
 		                  "ANTHROPIC_API_KEY": "$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 		                      }
 		                },
@@ -582,8 +594,8 @@ MCP_SERVERS+=$(
 		                    "stdio": true
 		                  },
 		                  "env": {
-		                  "OPENAI_API_KEY": "$(op item get "OpenAI API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		                  "REPLICATE_API_TOKEN": "$(op item get "Replicate API Token Dev" --fields "api token" --vault "DevOps" --reveal)"
+		                  "OPENAI_API_KEY": "$(op item get "OpenAI API Key Dev" --fields "api key" --vault "DevOps" --reveal)",
+		                  "REPLICATE_API_TOKEN": "$(op item get "Replicate API Token Dev" --fields "api token" --vault "DevOps" --reveal)",
 		                  "ANTHROPIC_API_KEY": "$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 		                      }
 		                    },
@@ -606,7 +618,7 @@ MCP_SERVERS+=$(
 		        "@browserbasehq/mcp"
 		      ],
 		      "env": {
-		        "BROWSERBASE_API_KEY": "$(op item get "Browserbase API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
+		        "BROWSERBASE_API_KEY": "$(op item get "Browserbase API Key Dev" --fields "api key" --vault "DevOps" --reveal)",
 		        "BROWSERBASE_PROJECT_ID": "$(op item get "Browserbase Project ID Dev" --fields "project id" --vault "DevOps" --reveal)"
 		      },
 		      "alwaysAllow": [
@@ -726,18 +738,8 @@ MCP_SERVERS+=$(
 		            "list_notifications"
 		          ]
 		        },
-		        "time": {
-		          "command": "uvx",
-		          "args": [
-		            "mcp-server-time",
-		            "--local-timezone=America/Los_Angeles"
-		          ],
-		          "alwaysAllow": [
-		            "get_current_time"
-		          ]
-		        },
 		            "exa" : {
-		              "type": "npx",
+		              "command": "npx",
 		              "args": [
 		                "-y",
 		                "exa-mcp-server",
