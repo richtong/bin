@@ -109,7 +109,8 @@ neovim"
 # pynvim for deoplete is a dependency of neovim so just need one installations
 PIP_PACKAGE+=(
 	neovim
-	ruff-lsp   # python format, linting
+	# ruff-lsp deprecated: ruff binary now includes built-in LSP via 'ruff server'
+	# mason installs and manages the ruff binary directly
 	pylatexenc # for lazyvim extras render-markdown to render Latex string
 )
 pip_install "${PIP_PACKAGE[@]}"
