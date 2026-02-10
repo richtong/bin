@@ -388,8 +388,12 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 fi
 
 log_verbose "OpenClaw setup"
-log_verbose " run claude setup-token and copy the OAUTH token and paste in next"
-claude setup-token
+log_verbose "Configure Kimi K2.5 (free) and DashScope (Qwen Coding Plan) as providers"
+# Kimi K2.5 is free on OpenClaw since Jan 2026 - rivals Claude Opus 4.5
+# DashScope Qwen Coding Plan gives 90k requests/month at fixed cost
+# Note: Claude OAuth tokens no longer work with OpenClaw (blocked Jan 2026)
+openclaw models auth login --provider kimi
+openclaw setup dashscope
 openclaw onboard --install-daemon
 
 log_verbose "Install Claude code router config assume environment is set with API Keys"
