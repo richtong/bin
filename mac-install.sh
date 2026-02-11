@@ -114,10 +114,14 @@ MAS+=(
 log_verbose "mas_install ${MAS[*]}"
 mas_install "${MAS[@]}"
 log_verbose "complete Xcode installation in GUI"
-open -a Xcode
+open -a Xcode || log_warning "Could not open Xcode.app"
 xcode_license_accept
 # shellcheck disable=SC2034
-read -n1 -s -r -p $'Press space to continue after install Xcode...\n' key
+if [[ -t 0 ]]; then
+	read -n1 -s -r -p $'Press space to continue after install Xcode...\n' key
+else
+	log_warning "Non-interactive shell, skipping Xcode keypress prompt"
+fi
 # After Mojave, need the commandline tools
 # https://derflounder.wordpress.com/2018/06/10/updated-xcode-command-line-tools-installer-script-now-available/
 # Now check first

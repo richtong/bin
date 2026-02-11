@@ -167,10 +167,16 @@ fi
 
 # https://github.com/thoughtbot/laptop/issues/447
 echo "$SCRIPTNAME: change login shell to homebrew bash" >&2
-if ! grep "$HOMEBREW_PREFIX/bin/bash" /etc/shells; then
+if ! grep -q "$HOMEBREW_PREFIX/bin/bash" /etc/shells; then
 	sudo tee -a /etc/shells >/dev/null <<<"$HOMEBREW_PREFIX/bin/bash"
 fi
-chsh -s "$HOMEBREW_PREFIX/bin/bash"
+# Only run chsh if the login shell is not already set correctly
+current_shell=$(dscl . -read /Users/"$USER" UserShell 2>/dev/null | awk '{print $2}')
+if [[ $current_shell != "$HOMEBREW_PREFIX/bin/bash" ]]; then
+	chsh -s "$HOMEBREW_PREFIX/bin/bash"
+else
+	echo "$SCRIPTNAME: login shell already set to $HOMEBREW_PREFIX/bin/bash"
+fi
 
 echo "$SCRIPTNAME: make sure we can see brew and coreutils on reboot"
 
