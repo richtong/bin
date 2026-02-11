@@ -126,7 +126,7 @@ PLUGIN+=(
 	1password    # opswd wraps the op command so opswd github will put your us
 	alias-finder # if there is an alias for a command it suggests it
 	aliases      # acs shows all alias by group
-	asdf         # asdf - completions and also shims deprecated by asdf direnv
+	mise         # mise - completions for universal version manager
 	# autoenv           # source autoenv/activate.sh deprecated use direnv instread
 	autojump          # autojump - j does a fuzzy search for a directory complements warp
 	aws               #completions
@@ -174,7 +174,7 @@ PLUGIN+=(
 	microk8s  # microk8s adds aliases like ce for enable or mh for helm, mst for m start
 	multipass # multipass - adds mp for multipass and mps for multipass shell
 	npm
-	nvm
+	# nvm removed - use mise for node version management
 	opentofu   # open source terraform
 	pip        # pip - command completion
 	podman     # pbl: podman build

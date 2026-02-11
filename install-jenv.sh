@@ -1,28 +1,24 @@
 #!/usr/bin/env bash
 ##
-## install jenv
+## Install jenv for Java version management
+## DEPRECATED: prefer install-mise.sh for java version management
 ## http://www.jenv.be
+##
 ##@author Rich Tong
 ##@returns 0 on success
 #
-# To enable compatibility with bashdb instead of set -e
-# https://marketplace.visualstudio.com/items?itemName=rogalmic.bash-debug
-# use the trap on ERR
-set -u && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
-# this replace set -e by running exit on any error use for bashdb
-trap 'exit $?' ERR
 OPTIND=1
-VERSION="${VERSION:-7}"
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvr:" opt; do
+while getopts "hdv" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Installs Java environment
+			Installs jenv for Java version management
+			DEPRECATED: use install-mise.sh instead for java version management
 			    usage: $SCRIPTNAME [ flags ]
-			    flags: -d debug, -v verbose, -h help"
-			           -r version number (default: $VERSION)
+			    flags: -d debug, -v verbose, -h help
 		EOF
 		exit 0
 		;;
@@ -31,11 +27,6 @@ while getopts "hdvr:" opt; do
 		;;
 	v)
 		export VERBOSE=true
-		# add the -v which works for many commands
-		export FLAGS+=" -v "
-		;;
-	r)
-		VERSION="$OPTARG"
 		;;
 	*)
 		echo "no -$opt" >&2
@@ -45,8 +36,9 @@ done
 shift $((OPTIND - 1))
 # shellcheck source=./include.sh
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
-
 source_lib lib-config.sh lib-install.sh lib-util.sh
+
+log_warning "jenv is deprecated, prefer install-mise.sh for java version management"
 
 if ! in_os mac; then
 	log_exit "Mac only"
@@ -54,10 +46,9 @@ fi
 
 brew_install jenv
 if ! config_mark; then
-	# this will fail if not yet installed so add check
 	config_add <<-'EOF'
-		    if ! echo "$PATH" | grep -q ".jenv/bin"; then PATH=":$HOME/.jenv/bin:$PATH"; fi
-				eval "$(jenv init -)"
+		if ! echo "$PATH" | grep -q ".jenv/bin"; then PATH="$HOME/.jenv/bin:$PATH"; fi
+		eval "$(jenv init -)"
 	EOF
 fi
 source_profile

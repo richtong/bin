@@ -29,8 +29,8 @@ while getopts "hdvfng:p:m:l:" opt; do
 	h)
 		cat <<-EOF
 			Gets the organization ready for a commit to main by
-			Merge upstream changes from $UPSTREAM_ORG/$UPSTREAM_DEFAULT to origin/$ORIGIN_DEFAULT
-			Rebase current branches to origin/$MAIN and push the changes to origin/$MAIN
+			switching all submodules to their default branch (autodetected)
+			Switches recursively from the bottom up
 			    usage: $SCRIPTNAME [ flags ]
 			    flags: -h help"
 					-d debug $($DEBUGGING && echo "off" || echo "on")

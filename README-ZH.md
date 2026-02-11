@@ -27,6 +27,22 @@ bash grep -i "docker" install-*.sh `
 - **版本管理：** 使用 `asdf` 通过 `.tool-versions` 文件管理工具版本（Node、Python 等）。
 - **目录级环境：** 建议使用 `direnv` 通过 `.envrc` 文件管理每个目录的环境变量。这非常适合从 1Password 加载密钥或激活 Python 虚拟环境。
 
+## 包自定义
+
+安装脚本对包数组（`PACKAGE`、`PYTHON_PACKAGE`、`NODE_PACKAGE` 等）使用 `+=`
+追加运算符。这意味着您可以在运行脚本之前设置数组来注入额外的包：
+
+```bash
+# 安装 markdown 工具以及额外的 brew 包
+PACKAGE=(my-extra-tool) ./install-markdown.sh
+
+# 在脚本默认包之外添加额外的 Python 包
+PYTHON_PACKAGE=(my-py-tool) ./install-markdown.sh
+```
+
+脚本自身的包会追加到您提供的内容之后，因此您的额外包和脚本默认包都会在一次
+运行中安装。
+
 ## 密钥管理
 
 强烈建议避免"静态"存储密钥。本仓库包含一个使用 Veracrypt 和 `stow` 管理加密密钥的自定义框架。详情请参见 [`install-secrets.sh`](./install-secrets.sh) 和 [`PROMPT.md`](./PROMPT.md) 中的文档。

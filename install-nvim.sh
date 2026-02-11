@@ -102,7 +102,7 @@ package_install "${PACKAGE[@]}"
 
 log_verbose "install node and python helpers"
 
-log_warning "If you are using asdf or conda or pipenv then pip install neovim
+log_warning "If you are using mise or conda or pipenv then pip install neovim
 all environments"
 log_warning "if you get python3 not found error in neovim the pip install
 neovim"
@@ -115,14 +115,14 @@ PIP_PACKAGE+=(
 pip_install "${PIP_PACKAGE[@]}"
 
 # needed for not integration
-log_verbose "if you are using asdf then you need to npm install neovim locally"
+log_verbose "if you are using mise then you need to npm install neovim locally"
 NODE_PACKAGE+=(
 	neovim
 )
 # global installation is needed for neovim
 node_install -g "${NODE_PACKAGE[@]}"
 
-log_verbose "if using asdf then you need ruby locally"
+log_verbose "if using mise then you need ruby locally"
 RUBY_PACKAGE+=(
 	neovim
 )

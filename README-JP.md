@@ -29,6 +29,23 @@ bash grep -i "docker" install-*.sh `
 - **バージョン管理：** `.tool-versions`ファイルを介してツールバージョン（Node、Pythonなど）を管理するために`asdf`が使用されます。
 - **ディレクトリレベルの環境：** `.envrc`ファイルを使用してディレクトリごとの環境変数を管理するために`direnv`が推奨されます。これは1Passwordからシークレットをロードしたり、Python仮想環境をアクティベートしたりするのに理想的です。
 
+## パッケージのカスタマイズ
+
+インストールスクリプトは、パッケージ配列（`PACKAGE`、`PYTHON_PACKAGE`、
+`NODE_PACKAGE`など）に`+=`追加演算子を使用しています。これにより、スクリプト
+実行前に配列を設定することで、追加パッケージを注入できます：
+
+```bash
+# markdownツールと追加のbrewパッケージをインストール
+PACKAGE=(my-extra-tool) ./install-markdown.sh
+
+# スクリプトのデフォルトと一緒に追加のPythonパッケージをインストール
+PYTHON_PACKAGE=(my-py-tool) ./install-markdown.sh
+```
+
+スクリプト自身のパッケージは提供されたものに追加されるため、追加分とスクリプト
+のデフォルトの両方が1回の実行でインストールされます。
+
 ## シークレット管理
 
 シークレットを「静的に」保存することは強く推奨されません。このリポジトリには、暗号化されたシークレットを管理するためのVeracryptと`stow`を使用した独自のフレームワークが含まれています。詳細については[`install-secrets.sh`](./install-secrets.sh)と[`PROMPT.md`](./PROMPT.md)のドキュメントを参照してください。

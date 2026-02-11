@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # vim: set noet ts=4 sw=4:
 #
+## Installs Rust using mise for version management
+## Replaces rustup with mise
+#
 ## @author Rich Tong
 ## @returns 0 on success
 #
@@ -12,18 +15,20 @@ VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
+RUST_VERSION="${RUST_VERSION:-latest}"
 OPTIND=1
-while getopts "hdvf" opt; do
+while getopts "hdvfr:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Installs Rust and components
+			Installs Rust using mise for version management
 			usage: $SCRIPTNAME [ flags ]
 			flags:
 				   -h help
 				   -d $($DEBUGGING && echo "no ")debugging
 				   -v $($VERBOSE && echo "not ")verbose
 				   -f $($FORCE && echo "do not ")force install even $SCRIPTNAME exists
+				   -r Rust version for mise (default: $RUST_VERSION)
 
 		EOF
 		exit 0
@@ -43,6 +48,9 @@ while getopts "hdvf" opt; do
 		FORCE="$($FORCE && echo false || echo true)"
 		export FORCE
 		;;
+	r)
+		RUST_VERSION="$OPTARG"
+		;;
 	*)
 		echo "no flag -$opt"
 		;;
@@ -51,26 +59,19 @@ done
 shift $((OPTIND - 1))
 # shellcheck disable=SC1091
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
-source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
+source_lib lib-install.sh lib-util.sh lib-config.sh
 
-if in_os mac; then
-	PACKAGE+=(
-		rustup
-		protobuf # needed by qdrant
-	)
-	if ! config_mark; then
-		config_add <<-'EOF'
-			echo "$PATH" | grep -q "rustup/bin" || PATH="$HOMEBREW/opt/rustup/bin:$PATH"
-		EOF
-	fi
-else
-	# https://phoenixnap.com/kb/install-rust-ubuntu
-	PACKAGE+=(
-		rustc
-	)
-fi
+log_verbose "Ensure mise is installed"
+"$SCRIPT_DIR/install-mise.sh"
+
+log_verbose "Install Rust $RUST_VERSION via mise"
+mise use -g rust@"$RUST_VERSION"
+
+PACKAGE+=(
+	protobuf # needed by qdrant
+)
 
 log_verbose "Install ${PACKAGE[*]}"
 package_install "${PACKAGE[@]}"
 
-rustup component add rustfmt
+log_verbose "rustfmt is included with mise rust installation"

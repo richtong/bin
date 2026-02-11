@@ -27,6 +27,24 @@ El script de instalación principal es `install.sh`, que maneja la configuració
 - **Gestión de Versiones:** Se usa `asdf` para gestionar versiones de herramientas (Node, Python, etc.) a través de archivos `.tool-versions`.
 - **Entornos a Nivel de Directorio:** Se recomienda `direnv` para gestionar variables de entorno por directorio usando archivos `.envrc`. Esto es ideal para cargar secretos desde 1Password o activar entornos virtuales de Python.
 
+## Personalización de Paquetes
+
+Los scripts de instalación usan el operador de adición `+=` para los arrays de
+paquetes (`PACKAGE`, `PYTHON_PACKAGE`, `NODE_PACKAGE`, etc.). Esto permite
+inyectar paquetes adicionales configurando el array antes de ejecutar un script:
+
+```bash
+# Instalar herramientas markdown más un paquete brew adicional
+PACKAGE=(mi-herramienta-extra) ./install-markdown.sh
+
+# Agregar paquetes Python adicionales junto con los predeterminados del script
+PYTHON_PACKAGE=(mi-herramienta-py) ./install-markdown.sh
+```
+
+Los paquetes propios del script se agregan a lo que usted proporcione, de modo
+que tanto sus extras como los predeterminados del script se instalan en una sola
+ejecución.
+
 ## Gestión de Secretos
 
 Se recomienda encarecidamente evitar almacenar secretos "en reposo". Este repositorio incluye un marco personalizado usando Veracrypt y `stow` para gestionar secretos cifrados. Consulte [`install-secrets.sh`](./install-secrets.sh) y la documentación en [`PROMPT.md`](./PROMPT.md) para más detalles.

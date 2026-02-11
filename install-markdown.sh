@@ -61,8 +61,8 @@ source_lib lib-install.sh lib-util.sh
 # doctoc replaced by markdown-toc which hides the toc unless needed
 # doctoc - https://github.com/thlorenz/doctoc summarize all markdown files and
 # creates a table of contents which is useful for standalone README.md
-# but use mkdocs for bigger README is recommented
-# markdownling-cli2 now has brew package so use that
+# but use mkdocs for bigger README is recommended
+# markdownlint-cli2 now has brew package so use that
 # log_verbose "installing doctoc"
 # doctoc
 # NPM+=(
@@ -100,7 +100,7 @@ PYTHON_PACKAGE+=(
 log_verbose "pipx install ${PYTHON_PACKAGE[*]} with $PIPX_PYTHON"
 pipx_install -p "$PIPX_PYTHON" "${PYTHON_PACKAGE[@]}"
 
-# only using markdownllint-cli2 now
+# only using markdownlint-cli2 now
 # https://dev.to/jonasbn/blog-post-markdownlint-24ig
 # log_verbose "Installing markdownlint the ruby version as mdl for compatibility"
 # https://github.com/markdownlint/markdownlint/blob/master/.pre-commit-hooks.yaml

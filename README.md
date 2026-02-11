@@ -39,6 +39,23 @@ The primary installation script is `install.sh`, which handles core setup, while
   ideal for loading secrets from 1Password or activating Python virtual
   environments.
 
+## Package Customization
+
+Install scripts use the `+=` append operator for package arrays (`PACKAGE`,
+`PYTHON_PACKAGE`, `NODE_PACKAGE`, etc.). This means you can inject additional
+packages by setting the array before running a script:
+
+```bash
+# Install markdown tools plus an extra brew package
+PACKAGE=(my-extra-tool) ./install-markdown.sh
+
+# Add extra Python packages alongside the script defaults
+PYTHON_PACKAGE=(my-py-tool) ./install-markdown.sh
+```
+
+The script's own packages are appended to whatever you provide, so both your
+extras and the script defaults get installed in a single run.
+
 ## Secrets Management
 
 It is strongly recommended to avoid storing secrets "at rest." This repository

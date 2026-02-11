@@ -91,9 +91,8 @@ if $CONTROLLER; then
 		log_error 1 "no Unifi.app"
 	fi
 
-	# use asdf instead
-	asdf local java openjdk-18
-	#sudo jenv local 1.8
+	# use mise instead of asdf/jenv
+	mise use java@openjdk-18
 
 	log_verbose "Running UniFi.app requires Oracle Java 1.8 download"
 	# https://ars-codia.raphaelbauer.com/2021/01/running-ubiquiti-unifi-controller-on.html

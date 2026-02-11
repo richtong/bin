@@ -1,49 +1,33 @@
 #!/usr/bin/env bash
 ##
-## install older versions of Java
-## Old version of Java needed by older software, like unifi 4.11.47
-## https://stackoverflow.com/questions/24342886/how-to-install-java-8-on-mac
+## install Java using mise for version management
+## Replaces jenv and asdf with mise
 ##
 ##@author Rich Tong
 ##@returns 0 on success
 #
-# To enable compatibility with bashdb instead of set -e
-# https://marketplace.visualstudio.com/items?itemName=rogalmic.bash-debug
-# use the trap on ERR
-set -u && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
-# this replace set -e by running exit on any error use for bashdb
-trap 'exit $?' ERR
-OPTIND=1
-
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 
-JAVA_VERSION="${JAVA_VERSION:-11}"
-ASDF_JAVA="${ASDF_JAVA:-openjdk}"
-# adoptopenjdk deprecated move to temurin
-# https://github.com/AdoptOpenJDK/homebrew-openjdk
-# HOMEBREW_JAVA="${HOMEBREW_JAVA:-adoptopenjdk}"
-# TAP="${TAP:-"adoptopenjdk/openjdk"}"
-# thisis Intel only
-# HOMEBREW_JAVA="${HOMEBREW_JAVA:-temurin@}"
-# as of June 2025 this installs openjdk by default
-HOMEBREW_JAVA="${HOMEBREW_JAVA:-java@}"
-
-JENV="${JENV:-false}"
+JAVA_VERSION="${JAVA_VERSION:-openjdk-21}"
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvr:j" opt; do
+OPTIND=1
+while getopts "hdvfr:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Installs Java SDK
+			Installs Java SDK using mise for version management
 			    usage: $SCRIPTNAME [ flags ]
-			    flags: -d debug, -v verbose, -h help"
-			           -r version number (default: $JAVA_VERSION)
-			              available versions suffixed 8, 9, 10, and 11
-			           -t tap for all jdks (default: $TAP)
-			                       -j Use jenv and not asdf for java versions (default: $JENV)
+			    flags:
+			           -h help
+			           -d $($DEBUGGING && echo "no ")debugging
+			           -v $($VERBOSE && echo "not ")verbose
+			           -f $($FORCE && echo "do not ")force install
+			           -r Java version for mise (default: $JAVA_VERSION)
+			              examples: openjdk-21, openjdk-17, corretto-21
 		EOF
 		exit 0
 		;;
@@ -58,8 +42,9 @@ while getopts "hdvr:j" opt; do
 		# add the -v which works for many commands
 		if $VERBOSE; then export FLAGS+=" -v "; fi
 		;;
-	j)
-		JENV=true
+	f)
+		FORCE="$($FORCE && echo false || echo true)"
+		export FORCE
 		;;
 	r)
 		JAVA_VERSION="$OPTARG"
@@ -72,63 +57,18 @@ done
 shift $((OPTIND - 1))
 # shellcheck source=./include.sh
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
+source_lib lib-install.sh lib-util.sh lib-config.sh
 
-source_lib lib-install.sh lib-util.sh
+log_verbose "Ensure mise is installed"
+"$SCRIPT_DIR/install-mise.sh"
 
-if ! in_os mac; then
-	log_exit "Mac only"
-fi
-
-if ! "$JENV"; then
-	log_verbose install jenv and add all java versions
-	"$SCRIPT_DIR/install-jenv.sh"
-	log_verbose check to see if jenv already has versions skipping the first line which is always system
-	if [[ $(jenv versions | tail -n +2) == "" ]]; then
-		# note we use find because if there are no files that match
-		# then ls returns the string whereas find returns null and suppress error
-		# messages but find fails on files with spaces and special characters
-		# for d in $(find "/Library/Java/JavaVirtualMachines/*/Contents/Home" -depth 0 2>/dev/null)
-		# so make this bash 4.2 specfic
-		# https://github.com/koalaman/shellcheck/wiki/SC2044
-		shopt -s globstar nullglob
-		for d in "/Library/Java/JavaVirtualMachines/"*"/Contents/Home"; do
-			log_verbose "Adding to jenv: $d"
-			jenv add "$d"
-		done
-	fi
-
-else
-	log_verbose "Use ASDF to manage java version"
-	"$SCRIPT_DIR/install-asdf.sh"
-	asdf install java "$ASDF_JAVA$JAVA_VERSION"
-	asdf global java "$ASDF_JAVA$JAVA_VERSION"
-fi
-
-log_verbose "Bare metal installation of Java but recommend you use jenv or asdf"
-log_verbose "as of June 2019 can no longer install from Oracle"
-#log_verbose and there is a conflict version 8 in homebrew
-#log_verbose conflicts with the same version in adoptopenjdk
-##if [[ $HOMEBREW_JAVA != 8 ]]; then
-if [[ -v TAP ]]; then
-	tap_install "$TAP"
-fi
-#if brew tap | grep -q "$TAP"; then
-#    log_verbose "version 8 is is duplicated in $TAP so remove"
-#    brew untap "$TAP"
-#fi
-
-# now just installs the default version
-log_verbose installing "$HOMEBREW_JAVA"
-brew_install "$HOMEBREW_JAVA"
+log_verbose "Install Java $JAVA_VERSION via mise"
+mise use -g java@"$JAVA_VERSION"
 
 # jbang is like npx installs non permanently and caches
 PACKAGE+=(
 	jbang
 )
 
-if ! config_mark; then
-	log_verbose "brew java is keg only so need to install it"
-	config_add <<-'EOF'
-		if ! echo "$PATH" | grep -q "openjdk/bin"; then PATH=":$HOMEBREW_PREFIX/opt/openjdk/bin:$PATH"; fi
-	EOF
-fi
+log_verbose "Install ${PACKAGE[*]}"
+package_install "${PACKAGE[@]}"

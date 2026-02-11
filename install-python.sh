@@ -3,12 +3,9 @@
 ## The above gets the latest bash on Mac or Ubuntu
 ##
 #
-## Install Python related pieces
-## As of June 2022 only the stable version of Homebrew Python
-## If you need to use a non stable version, then you
-## they are not installed keg-only so you need to add
-## $(brew --prefix)/opt/python@$VERSION/libexec/bin to your path
-## to get the right symlinks
+## Install Python system-wide using Homebrew
+## This installs the system-wide python versions that brew packages depend on
+## For per-project python version management, use mise (see install-mise.sh)
 ##
 ##
 #
@@ -25,19 +22,20 @@ UV="${UV:-true}"
 NEW_PYTHON="${NEW_PYTHON:-@3.12}"
 OLD_PYTHON="${OLD_PYTHON:-@3.11}"
 PYTHON_VERSION="${PYTHON_VERSION:-$NEW_PYTHON}"
-PYENV="${PYENV:-false}"
+# PYENV removed - use mise for per-project python version management
 OPTIND=1
 # which user is the source of secrets
-while getopts "hdvaeoyp:u" opt; do
+while getopts "hdvaeop:u" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Install python and related commands and pip packages system wide
-			using either homebrew or pipx
+			Install system-wide python and related commands and pip packages
+			using homebrew or pipx. This is for the system python that brew
+			packages depend on. For per-project versions use mise.
 
 			Also installs other virtual environments optionally.
 
-			If you are using asdf this will be into the execution, then depending on where the script is running
+			If you are using mise this will be into the execution, then depending on where the script is running
 			it will install the specific shared shim.
 
 			Note that if you install Anaconda, then that python version will mask the Homebrew version
@@ -50,7 +48,6 @@ while getopts "hdvaeoyp:u" opt; do
 			  -a $(! $ANACONDA || echo "no ")anaconda install
 			  -o $(! $POETRY || echo "no ")poetry install
 			  -e $(! $PIPENV || echo "no ")pipenv install
-			  -y $(! $PYENV || echo "no ")pyenv install
 			  -u $(! $UV || echo "no ")uv install
 			  -p install python version (default: ${PYTHON_VERSION:-$OLD_PYTHON})
 		EOF
@@ -76,8 +73,8 @@ while getopts "hdvaeoyp:u" opt; do
 	e)
 		PIPENV="$($PIPENV && echo false || echo true)"
 		;;
-	y)
-		PYENV="$($PYENV && echo false || echo true)"
+	p)
+		PYTHON_VERSION="$OPTARG"
 		;;
 	u)
 		UV="$($UV && echo false || echo true)"
@@ -93,22 +90,15 @@ source_lib lib-util.sh lib-config.sh lib-install.sh
 shift $((OPTIND - 1))
 
 # favor the brew packages vs pip
-# autocomplete will not install in brew so must be in an environment remove it as not used much
 # flake8 and black are replaced by ruff and ruff also does markdownlint so move
 # to install-lint
-# kite  # Kite is Python code completer not used use Codeium
-# black  # formatter (replaced by ruff)
-# flake8  # python linter (replaced by ruff)
-# pydocstyle - no longer maintained use ruff (deprecated)
-# pyyaml             # pyyaml - python yaml parser should be in each environment
-# bandit             # check for security problems deprecated for ruff
 PACKAGE+=(
 
 	mypy       # mypy - python type checking
 	postgresql # postgresql - database
 	redis
 	pipx               # run python cli in venv
-	pkgconfig          # pkgconfig used by asdf
+	pkgconfig          # pkgconfig used by build tools
 	python-argcomplete # argument parser
 	ruff               # fast linter replaces flake8, pydocstyle, black
 	tox                # tox - python test runner for different versions of python
@@ -116,8 +106,7 @@ PACKAGE+=(
 )
 
 if in_os linux; then
-	# https://github.com/asdf-community/asdf-python/issues/119
-	# needed to build python
+	# needed to build python from source
 	APT_PACKAGE+=(
 		make
 		build-essential
@@ -152,11 +141,6 @@ if [[ $PYTHON_VERSION =~ @ ]]; then
 	log_warning "This is keg-only and requires manually linking"
 fi
 
-# add the correct python if not already there
-# you cannot just source it again because this will
-# cause the default paths to be put in before this path
-#source_profile
-#log_verbose "Pre PATH=$PATH"
 if ! config_mark; then
 	config_add <<-EOF
 		command -v brew >/dev/null && if ! echo \$PATH | grep -q "python$PYTHON_VERSION/libexec/bin"; then PATH="\$PATH:\$(brew --prefix)/opt/python$PYTHON_VERSION/libexec/bin"; fi
@@ -170,10 +154,6 @@ fi
 if $PIPENV; then
 	PACKAGE+=(pipenv)
 	log_verbose "use pipenv per project directory pipenv install"
-fi
-if $PYENV; then
-	log_verbose "using pyenv"
-	"$SCRIPT_DIR/install-pyenv.sh"
 fi
 if $ANACONDA; then
 	log_verbose "use anaconda"
@@ -224,7 +204,7 @@ PIPX_PACKAGE+=(
 
 )
 
-log_warning "install-asdf.sh should come first so pipx version is defined"
+log_warning "install-mise.sh should come first so pipx version is defined"
 log_verbose "installing ${PIPX_PACKAGE[*]}"
 pipx install "${PIPX_PACKAGE[@]}"
 
@@ -244,43 +224,25 @@ if [[ $(command -v python) =~ "conda" ]]; then
 	log_warning "And not into the system base environment, usually homebrew"
 	log_warning "you must comment out the conda activation lines in .bash_profile and .zshrc"
 	log_warning "to change the system or homebrew python environments"
-elif [[ $(command -v python) =~ "asdf" ]]; then
-	log_warning "Running in an asdf environment for the script directory"
-	log_warning "pip packages will go into the asdf python environment"
-	log_warning "to install the in the system or homebrew python environment you"
-	log_warning "should installation outside of an asdf environment where an .tool-versions file exists"
+elif [[ $(command -v python) =~ "mise" ]]; then
+	log_warning "Running in a mise environment for the script directory"
+	log_warning "pip packages will go into the mise python environment"
+	log_warning "to install in the system or homebrew python environment you"
+	log_warning "should install outside of a mise environment where a .mise.toml file exists"
 fi
 
 # should not be set as pipx is preferred
 if [[ -n ${PYTHON_PACKAGE[*]} ]]; then
-	# this is no longer needed
-	# if in_os mac; then
-	# https://stackoverflow.com/questions/12744031/how-to-change-values-of-bash-array-elements-without-loop
-	#	log_verbose "In MacOS, use brew not raw pip install into system, use  brew install ${@/#/python-}"
-	# note # means ^ and % means $ because these are already special to bash
-	#		brew_install "${PYTHON_PACKAGE[@]/#/python-}"
-	#else
 	log_verbose "installing python packages ${PYTHON_PACKAGE[*]} in the base system and upgrade dependencies"
 	pip_install --upgrade "${PYTHON_PACKAGE[@]}"
-	# fi
 fi
 
-# we need it to be python and pip to work and not python3 and pip3 only
-# https://docs.brew.sh/Homebrew-and-Python
-# do not hard link this as its not flexible python3 is in Homebrew
-#  so instead of this you shoud alias python=python3
-# echo "\$PATH" | grep -q /opt/python$PYTHON_VERSION/libexec/bin || PATH="\$HOMEBREW_PREFIX/opt/python$PYTHON_VERSION/libexec/bin:\$PATH"
-# https://github.com/pypa/pipx/issues/330
-# completions are supposed to be installed by homebrew for pipx now except for zsh
-# do not alias brew direct link
-# log_verbose "adding to $profile alias python=python3 if python3 exists and python does not"
-# if ! command -v python >/dev/null && command -v python3 >/dev/null; then alias python=python3; fi
 log_verbose "checking profiles"
 for profile in "$(config_profile_nonexportable_zsh)" "$(config_profile_nonexportable_bash)"; do
 	log_verbose "checking $profile"
 	if ! config_mark "$profile"; then
 		config_add "$profile" <<-EOF
-			# uncomment only if not using asdf
+			# register argcomplete for pipx
 			if command -v pipx >/dev/null; then eval "\$(register-python-argcomplete pipx)"; fi
 		EOF
 	fi
