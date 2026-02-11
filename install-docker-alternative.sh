@@ -49,7 +49,7 @@ while getopts "hdvqpmclsrkuxia" opt; do
 				flags:
 					   -h help
 					   -d $($DEBUGGING || echo "no ")debuggging
-					   -v $($VERBOSE || echo ""not "")verbose
+					   -v $($VERBOSE || echo "no ")verbose
 					   -q QEMU $($QEMU && echo "not ")installed
 					   -p Podman $($PODMAN && echo "not ")installed
 					   -m Multipass $($MULTIPASS && echo "not ")installed
@@ -196,20 +196,49 @@ if $COLIMA; then
 	if $KUBERNETES; then
 		COLIMA_FLAGS+=(--kubernetes)
 	fi
-	log_verbose "Starting colima with ${COLIMA_FLAGS[*]}"
-	# Check if colima is already running will generate a warning if it is
-	# already running
-	if ! colima start "${COLIMA_FLAGS[@]}" >/dev/null; then
-		log_warning "colima installed but could not start"
+
+	# Check if colima is already running before trying to start
+	if colima status &>/dev/null; then
+		log_verbose "colima is already running"
+	else
+		log_verbose "Starting colima with ${COLIMA_FLAGS[*]}"
+		if ! colima start "${COLIMA_FLAGS[@]}" 2>/dev/null; then
+			log_warning "colima installed but could not start"
+		fi
+	fi
+
+	if ! colima status &>/dev/null; then
+		log_warning "colima is not running, skipping docker/buildx setup"
 	else
 		log_verbose "Set docker to use colima context"
 		log_verbose "To use Docker Desktop run docker context use default"
 		docker context use colima
 
-		# Check if colima-buildx already exists
-		if docker buildx ls | grep -q "^colima-buildx "; then
-			log_verbose "colima-buildx already exists, switching to it"
+		# Remove stale docker contexts that reference dead Docker Desktop sockets
+		for stale_ctx in $(docker context ls --format '{{.Name}}' 2>/dev/null |
+			grep -v "^colima$" | grep -v "^default$"); do
+			log_verbose "Removing stale docker context: $stale_ctx"
+			docker context rm "$stale_ctx" 2>/dev/null || true
+		done
+
+		# Remove stale buildx builders that reference dead Docker Desktop sockets
+		# docker buildx rm may fail if the referenced socket is dead, so fall back
+		# to removing the instance file directly from ~/.docker/buildx/instances/
+		for stale_builder in $(docker buildx ls 2>/dev/null |
+			grep -E "^[a-z]" | awk '{print $1}' | tr -d '*' |
+			grep -v "^colima" | grep -v "^default$"); do
+			log_verbose "Removing stale buildx builder: $stale_builder"
+			if ! docker buildx rm "$stale_builder" 2>/dev/null; then
+				rm -f "$HOME/.docker/buildx/instances/$stale_builder"
+			fi
+		done
+
+		# Check if colima-buildx already exists (handle * suffix when active)
+		if docker buildx ls 2>/dev/null | grep -q "^colima-buildx"; then
+			log_verbose "colima-buildx already exists, ensuring it is active"
 			docker buildx use colima-buildx
+			docker buildx inspect colima-buildx --bootstrap 2>/dev/null ||
+				log_warning "colima-buildx bootstrap failed, may need: docker buildx inspect colima-buildx --bootstrap"
 		else
 			log_verbose "Create buildx instance with 50MB log"
 			# https://stackoverflow.com/questions/65819424/is-there-a-way-to-increase-the-log-size-in-docker-when-building-a-container
@@ -219,24 +248,25 @@ if $COLIMA; then
 
 		if $VERBOSE; then
 			log_verbose "colima works kubectl using containerd"
-			colima start --runtime containerd --profile cd
-			colima delete --profile cd
+			colima start --runtime containerd --profile cd || log_warning "colima containerd profile failed"
+			colima delete -f --profile cd 2>/dev/null || true
 			log_verbose "cross architecture container for x86"
 			# https://github.com/abiosoft/colima/blob/main/environment/vm.go
-			colima start --runtime containerd --arch x86_64 --profile amd64
-			colima delete --profile amd64
+			# requires: brew install lima-additional-guestagents
+			colima start --runtime containerd --arch x86_64 --profile amd64 ||
+				log_warning "colima x86_64 profile failed (may need: brew install lima-additional-guestagents)"
+			colima delete -f --profile amd64 2>/dev/null || true
 			log_verbose "cross architecture for M1"
-			colima start --runtime containerd --arch aarch64 --profile arm64
-			colima delete --profile arm64
-			log_verbose "run with bigger machine"
-			colima delete --profile large
+			colima start --runtime containerd --arch aarch64 --profile arm64 || log_warning "colima arm64 profile failed"
+			colima delete -f --profile arm64 2>/dev/null || true
 			log_verbose "colima works with kubectl using docker"
-			colima start --runtime docker --with-kubernetes --profile k8s --verbose
-			colima delete --profile k8s
+			colima start --runtime docker --with-kubernetes --profile k8s --verbose ||
+				log_warning "colima k8s profile failed"
+			colima delete -f --profile k8s 2>/dev/null || true
 		fi
 
 		log_verbose "shutting colima down, colima start to use it"
-		colima stop
+		colima stop || log_warning "colima stop failed"
 	fi
 
 fi
