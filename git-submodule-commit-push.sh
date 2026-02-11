@@ -23,11 +23,13 @@ ORIGIN_DEFAULT="${ORIGIN_DEFAULT:-main}"
 REPOS="${REPOS:-""}"
 DEST_REPO_PATH="${DEST_REPO_PATH:-"$PWD"}"
 FORCE_FLAG="${FORCE_FLAG:-false}"
+COMMIT_DIRTY="${COMMIT_DIRTY:-false}"
+COMMIT_MSG="${COMMIT_MSG:-"chore: auto-commit submodule changes"}"
 DRY_RUN="${DRY_RUN:-""}"
 DRY_RUN_ARG="${DRY_RUN_ARG:-""}"
 DRY_RUN_FLAG="${DRY_RUN_FLAG:-false}"
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvfnu:w:l:m:g:r:p:" opt; do
+while getopts "hdvfnau:w:l:m:g:r:p:M:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -41,6 +43,8 @@ while getopts "hdvfnu:w:l:m:g:r:p:" opt; do
 			           -v verbose $($VERBOSE && echo "off" || echo "on")
 			           -f force push (default: $FORCE_FLAG)
 			           -n dry run (default: $DRY_RUN_FLAG)
+			           -a auto-commit dirty submodules before pushing (default: $COMMIT_DIRTY)
+			           -M commit message for dirty submodules (default: $COMMIT_MSG)
 			           -u upstream remote name (default: $UPSTREAM_REMOTE)
 			           -w upstream default branch (default: $UPSTREAM_DEFAULT) [explicit mode]
 			           -l origin remote name (default: $ORIGIN_REMOTE)
@@ -65,6 +69,9 @@ while getopts "hdvfnu:w:l:m:g:r:p:" opt; do
 	f)
 		FORCE_FLAG=true
 		;;
+	a)
+		COMMIT_DIRTY=true
+		;;
 	n)
 		DRY_RUN_FLAG=true
 		DRY_RUN_ARG="-$opt"
@@ -87,6 +94,9 @@ while getopts "hdvfnu:w:l:m:g:r:p:" opt; do
 		;;
 	r)
 		REPOS="$OPTARG"
+		;;
+	M)
+		COMMIT_MSG="$OPTARG"
 		;;
 	p)
 		DEST_REPO_PATH="$OPTARG"
@@ -283,6 +293,15 @@ if [[ -n "$REPOS" ]]; then
 			log_error 2 "$repo is not a git repo"
 		fi
 
+		# Auto-commit dirty working tree if -a flag is set
+		if $COMMIT_DIRTY; then
+			if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+				echo "auto-commit: $repo (dirty)"
+				$DRY_RUN git add -A
+				$DRY_RUN git commit -m "$COMMIT_MSG" || log_verbose "warning: $repo commit failed"
+			fi
+		fi
+
 		rebase_and_push "$ORIGIN_REMOTE" "$UPSTREAM_REMOTE" "$FORCE" \
 			"$ORIGIN_DEFAULT" "$UPSTREAM_DEFAULT"
 
@@ -312,6 +331,37 @@ else
 	# shellcheck disable=SC2086
 	"$SCRIPT_DIR/git-submodule-update.sh" -R $DRY_RUN_ARG -l "$ORIGIN_REMOTE" -p "$DEST_REPO_PATH" ||
 		log_verbose "warning: update script had failures"
+
+	# Step 2.5: Auto-commit dirty submodules (if -a flag is set).
+	# This goes before push so local changes are committed and can be pushed.
+	# Only commits in submodules that have a dirty working tree (modified or
+	# untracked files). Skips submodules that are clean.
+	# Uses NON-recursive foreach: --recursive fatals on broken nested
+	# submodules (e.g., app-blue/web) and stops producing output.
+	# Non-recursive is correct here: git add -A inside each direct submodule
+	# already captures nested submodule pointer changes.
+	if $COMMIT_DIRTY; then
+		log_verbose "step 2.5: auto-committing dirty submodules"
+		dirty_count=0
+		while IFS= read -r submod_path; do
+			if ! pushd "$submod_path" >/dev/null 2>&1; then
+				log_verbose "warning: cannot enter $submod_path, skipping"
+				continue
+			fi
+			local_name="$(basename "$submod_path")"
+			# Check if working tree is dirty (modified, staged, or untracked files)
+			if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+				echo "auto-commit: $local_name (dirty)"
+				$DRY_RUN git add -A
+				$DRY_RUN git commit -m "$COMMIT_MSG" || log_verbose "warning: $local_name commit failed (maybe nothing to commit)"
+				((dirty_count++)) || true
+			fi
+			popd >/dev/null || true
+		done < <(git submodule foreach --quiet 'pwd' 2>/dev/null)
+		echo "--- auto-committed $dirty_count dirty submodule(s) ---"
+	else
+		log_verbose "skipping dirty submodule commit (pass -a to enable)"
+	fi
 
 	# Step 3: Upstream rebase + push for each submodule.
 	# After update.sh, submodules should be on default branch with latest pulled.
@@ -368,14 +418,22 @@ if [[ -z "$parent_branch" ]]; then
 	$DRY_RUN git switch "$parent_default" || log_warning "cannot switch parent to $parent_default"
 fi
 
-if ! git diff --quiet 2>/dev/null; then
+# Commit changes in parent repo: submodule reference updates, and optionally
+# any dirty files in the parent working tree (if -a flag).
+if $COMMIT_DIRTY && [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+	log_verbose "auto-committing all changes in parent repo (dirty + submodule refs)"
+	$DRY_RUN git add -A
+	$DRY_RUN git commit -m "$COMMIT_MSG" || log_verbose "warning: parent commit failed"
+	$DRY_RUN git pull --rebase || true
+	$DRY_RUN git push
+elif ! git diff --quiet 2>/dev/null; then
 	log_verbose "committing updated submodule references"
 	$DRY_RUN git add -u
 	$DRY_RUN git commit -m "chore: update submodule references"
 	$DRY_RUN git pull --rebase || true
 	$DRY_RUN git push
 else
-	log_verbose "no submodule changes to commit"
+	log_verbose "no changes to commit"
 fi
 
 popd >/dev/null || true
