@@ -113,15 +113,41 @@ MAS+=(
 )
 log_verbose "mas_install ${MAS[*]}"
 mas_install "${MAS[@]}"
-log_verbose "complete Xcode installation in GUI"
-open -a Xcode || log_warning "Could not open Xcode.app"
-xcode_license_accept
-# shellcheck disable=SC2034
-if [[ -t 0 ]]; then
-	read -n1 -s -r -p $'Press space to continue after install Xcode...\n' key
+
+# Check if Xcode is already fully set up before doing interactive steps
+# xcode-select -p shows the active developer directory
+# xcodebuild -version succeeds only if Xcode.app is selected and licensed
+if xcode-select -p 2>/dev/null | grep -q Xcode.app &&
+	xcodebuild -version &>/dev/null; then
+	log_verbose "Xcode already installed, selected, and licensed"
 else
-	log_warning "Non-interactive shell, skipping Xcode keypress prompt"
+	# If Xcode.app exists but xcode-select points to CommandLineTools, fix it
+	if [[ -d /Applications/Xcode.app ]] &&
+		! xcode-select -p 2>/dev/null | grep -q Xcode.app; then
+		log_verbose "Switching xcode-select to Xcode.app"
+		if ! sudo xcode-select -s /Applications/Xcode.app/Contents/Developer 2>/dev/null; then
+			log_warning "Could not switch xcode-select (needs sudo), run manually:"
+			log_warning "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
+		fi
+	fi
+	# Accept the license if needed (may require sudo)
+	if ! xcodebuild -version &>/dev/null; then
+		log_verbose "complete Xcode installation in GUI"
+		open -a Xcode || log_warning "Could not open Xcode.app"
+		if ! xcode_license_accept 2>/dev/null; then
+			log_warning "Could not accept Xcode license (needs sudo), run manually:"
+			log_warning "  sudo xcodebuild -license accept"
+		fi
+		# Only prompt for keypress in interactive shells
+		# shellcheck disable=SC2034
+		if [[ -t 0 ]]; then
+			read -n1 -s -r -p $'Press space to continue after install Xcode...\n' key
+		else
+			log_warning "Non-interactive shell, skipping Xcode keypress prompt"
+		fi
+	fi
 fi
+
 # After Mojave, need the commandline tools
 # https://derflounder.wordpress.com/2018/06/10/updated-xcode-command-line-tools-installer-script-now-available/
 # Now check first
@@ -334,9 +360,14 @@ fi
 #fi
 
 log_verbose Enable ssh so you can get into this machine
-if ! sudo launchctl list | grep -q sshd; then
-	sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist
-	log_warning "sshd enabled, turn off in System Preferences/Sharing/Remote Login if you don't need it"
+# Check if sshd is already running (launchctl list works without sudo for checking)
+if ! launchctl list 2>/dev/null | grep -q sshd; then
+	if sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist 2>/dev/null; then
+		log_warning "sshd enabled, turn off in System Preferences/Sharing/Remote Login if you don't need it"
+	else
+		log_warning "Could not enable sshd (needs sudo), run manually:"
+		log_warning "  sudo launchctl load -w /System/Library/LaunchDaemons/ssh.plist"
+	fi
 fi
 
 if $VMWARE; then

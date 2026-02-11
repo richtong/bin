@@ -49,9 +49,9 @@ while getopts "hdvfr:e:oc:nsk:x" opt; do
 				   -d $($DEBUGGING && echo "no ")debugging
 				   -v $($VERBOSE && echo "not ")verbose
 				   -f $($FORCE && echo "do not ")force install even is 1Password exists
-				   -n $(DIRENV_PROFILE && echo "no ")install variables in direnv (slow but secure)
+				   -n $($DIRENV_PROFILE && echo "no ")install variables in direnv (slow but secure)
 				   -e install into .envrc for direnv if DIRENV is set (default: $DIRENV_PATH)
-				   -s $(SHELL_PROFILE && echo "no ")install variables in shell (recommended)
+				   -s $($SHELL_PROFILE && echo "no ")install variables in shell (recommended)
 
 				   -r 1Password version number (default: $VERSION)
 
@@ -451,7 +451,7 @@ declare -A OP_API_VAULT=(
 
 )
 
-OP_API_KEY_EQUIVALENT+=(
+declare -A OP_API_KEY_EQUIVALENT+=(
 	[ZHIPU_API_KEY]=Z_AI_API_KEY
 	[GOOGLE_AI_API_KEY]=GEMINI_API_KEY
 
@@ -622,7 +622,10 @@ fi
 
 # https://developer.1password.com/docs/cli/get-started/#step-2-turn-on-the-1password-desktop-app-integration
 log_verbose "login to 1Password"
-op signin
+if ! op signin 2>/dev/null; then
+	log_warning "op signin failed (may need interactive 1Password approval)"
+	log_warning "  Run manually: op signin"
+fi
 
 log_verbose "Add .ssh/config settings for 1Password"
 # need the forward agent so the 1Password goes there
