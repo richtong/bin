@@ -195,6 +195,64 @@ rebase_and_push() {
 	util_git_cmd $warn_flag $DRY_RUN_ARG "${cmds[@]}"
 }
 
+# =========================================================
+# auto_commit_depth_first: recursively commit dirty submodules
+# from leaves upward. Uses non-recursive foreach at each level
+# to avoid fataling on broken nested submodules.
+#
+# usage: auto_commit_depth_first <dir> [depth]
+# =========================================================
+auto_commit_depth_first() {
+	local dir="$1"
+	local depth="${2:-0}"
+	local indent=""
+	for ((i = 0; i < depth; i++)); do indent+="  "; done
+
+	# First, recurse into children (depth-first: leaves before parents).
+	# Non-recursive foreach at each level skips broken .gitmodules entries
+	# gracefully — only that child is skipped, not the whole tree.
+	while IFS= read -r child_path; do
+		[[ -z "$child_path" ]] && continue
+		auto_commit_depth_first "$child_path" $((depth + 1))
+	done < <(cd "$dir" && git submodule foreach --quiet 'pwd' 2>/dev/null)
+
+	# Now handle this directory (children are already committed)
+	if ! pushd "$dir" >/dev/null 2>&1; then
+		log_verbose "${indent}warning: cannot enter $dir, skipping"
+		return
+	fi
+	local name
+	name="$(basename "$dir")"
+
+	# Detached HEAD guard: switch to default branch so commits land
+	# on a real branch and can be pushed later.
+	local current_branch
+	current_branch=$(git branch --show-current)
+	if [[ -z "$current_branch" ]]; then
+		local def_branch
+		def_branch=$(git_default_branch "$ORIGIN_REMOTE")
+		log_verbose "${indent}$name: detached HEAD, switching to $def_branch"
+		# shellcheck disable=SC2086
+		$DRY_RUN git switch "$def_branch" || {
+			log_verbose "${indent}warning: $name cannot switch to $def_branch, skipping"
+			popd >/dev/null || true
+			return
+		}
+	fi
+
+	# Commit if working tree is dirty (modified, staged, or untracked)
+	if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+		echo "${indent}auto-commit: $name (dirty, depth=$depth)"
+		# shellcheck disable=SC2086
+		$DRY_RUN git add -A
+		# shellcheck disable=SC2086
+		$DRY_RUN git commit -m "$COMMIT_MSG" ||
+			log_verbose "${indent}warning: $name commit failed"
+		((dirty_count++)) || true
+	fi
+	popd >/dev/null || true
+}
+
 if ! pushd "$DEST_REPO_PATH" >/dev/null; then
 	log_error 1 "no $DEST_REPO_PATH"
 fi
@@ -333,45 +391,16 @@ else
 		log_verbose "warning: update script had failures"
 
 	# Step 2.5: Auto-commit dirty submodules (if -a flag is set).
-	# This goes before push so local changes are committed and can be pushed.
-	# Only commits in submodules that have a dirty working tree (modified or
-	# untracked files). Skips submodules that are clean.
-	# Uses NON-recursive foreach: --recursive fatals on broken nested
-	# submodules (e.g., app-blue/web) and stops producing output.
-	# Non-recursive is correct here: git add -A inside each direct submodule
-	# already captures nested submodule pointer changes.
+	# Depth-first: recurses into nested submodules and commits from
+	# leaves upward, so parent submodules see new commits from children
+	# when they run git add -A. Uses non-recursive foreach at each
+	# level to skip broken .gitmodules entries gracefully.
 	if $COMMIT_DIRTY; then
-		log_verbose "step 2.5: auto-committing dirty submodules"
+		log_verbose "step 2.5: auto-committing dirty submodules (depth-first)"
 		dirty_count=0
 		while IFS= read -r submod_path; do
-			if ! pushd "$submod_path" >/dev/null 2>&1; then
-				log_verbose "warning: cannot enter $submod_path, skipping"
-				continue
-			fi
-			local_name="$(basename "$submod_path")"
-
-			# Guard: if in detached HEAD, switch to default branch first.
-			# Without this, commits land on a detached HEAD (orphaned) and
-			# push fails with "You are not currently on a branch."
-			current_branch=$(git branch --show-current)
-			if [[ -z "$current_branch" ]]; then
-				submod_default=$(git_default_branch "$ORIGIN_REMOTE")
-				log_verbose "$local_name: detached HEAD, switching to $submod_default"
-				$DRY_RUN git switch "$submod_default" || {
-					log_verbose "warning: $local_name cannot switch to $submod_default, skipping"
-					popd >/dev/null || true
-					continue
-				}
-			fi
-
-			# Check if working tree is dirty (modified, staged, or untracked files)
-			if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
-				echo "auto-commit: $local_name (dirty)"
-				$DRY_RUN git add -A
-				$DRY_RUN git commit -m "$COMMIT_MSG" || log_verbose "warning: $local_name commit failed (maybe nothing to commit)"
-				((dirty_count++)) || true
-			fi
-			popd >/dev/null || true
+			[[ -z "$submod_path" ]] && continue
+			auto_commit_depth_first "$submod_path" 1
 		done < <(git submodule foreach --quiet 'pwd' 2>/dev/null)
 		echo "--- auto-committed $dirty_count dirty submodule(s) ---"
 	else
