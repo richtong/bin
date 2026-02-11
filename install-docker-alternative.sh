@@ -60,7 +60,7 @@ while getopts "hdvqpmclsrkuxia" opt; do
 					   -r Rancher Desktop $($RANCHER && echo "not ")installed
 					   -u UTM Virtual Machine $($UTM && echo "not ")installed
 					   -x krunvm MicroVMs from OCI images $($KRUNVM && echo "not ")installed
-					   -a Apple Containers $(APPLE_CONTAINERS && echo "not ")installed
+					   -a Apple Containers $($APPLE_CONTAINER && echo "not ")installed
 		EOF
 		exit 0
 		;;
@@ -97,7 +97,7 @@ while getopts "hdvqpmclsrkuxia" opt; do
 		RANCHER="$($RANCHER && echo false || echo true)"
 		;;
 	k)
-		KUBERNETES="$(KUBERNETES && echo false || echo true)"
+		KUBERNETES="$($KUBERNETES && echo false || echo true)"
 		;;
 	u)
 		UTM="$($UTM && echo false || echo true)"
@@ -120,7 +120,12 @@ shift $((OPTIND - 1))
 # shellcheck disable=SC1091
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
-source_lib lib-install.sh lib-util.sh lib-config.sh
+source_lib lib-install.sh lib-util.sh lib-config.sh lib-mac.sh
+
+if $QEMU; then
+	log_verbose "Installing QEMU for cross-architecture emulation"
+	package_install qemu
+fi
 
 if $LIMA; then
 	log_verbose "Installing Lima"
