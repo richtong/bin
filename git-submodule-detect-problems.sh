@@ -78,6 +78,26 @@ shift $((OPTIND - 1))
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 source_lib lib-git.sh lib-util.sh
 
+# If DEST_REPO_PATH has no .gitmodules, walk up to find the nearest
+# parent that does. This lets you run the script from any subdirectory
+# (e.g., src/bin) and it will find src/.gitmodules automatically.
+if [[ ! -f "$DEST_REPO_PATH/.gitmodules" ]]; then
+	search_dir="$(cd "$DEST_REPO_PATH" && pwd -P)"
+	found=false
+	while [[ "$search_dir" != "/" ]]; do
+		if [[ -f "$search_dir/.gitmodules" ]]; then
+			DEST_REPO_PATH="$search_dir"
+			found=true
+			break
+		fi
+		search_dir="$(dirname "$search_dir")"
+	done
+	if ! $found; then
+		echo "error: no .gitmodules found in $DEST_REPO_PATH or any parent directory"
+		exit 1
+	fi
+fi
+
 if ! pushd "$DEST_REPO_PATH" >/dev/null; then
 	log_error 1 "no $DEST_REPO_PATH"
 fi
