@@ -92,11 +92,20 @@ if ! git_repo; then
 	log_error 2 "$DEST_REPO_PATH is not a git repo"
 fi
 
-CMDS+=(
-	"\$'default=\$(git remote set-head $ORIGIN_REMOTE -a |
-			awk \'{print \$NF}\') && echo \$default &&
-		[[ -n \$default ]] && git switch \$default'"
-)
+# Switch each submodule to its default branch using git_default_branch
+while IFS= read -r submod_path; do
+	if ! pushd "$submod_path" >/dev/null; then
+		log_verbose "warning: cannot enter $submod_path, skipping"
+		continue
+	fi
+	default=$(git_default_branch "$ORIGIN_REMOTE")
+	echo "$(basename "$submod_path"): switching to $default"
+	if $DRY_RUN; then
+		echo "git switch $default"
+	else
+		git switch "$default" || log_verbose "warning: $(basename "$submod_path") switch failed"
+	fi
+	popd >/dev/null || true
+done < <(git submodule foreach --recursive --quiet 'pwd' 2>/dev/null)
 
-# shellcheck disable=SC2086
-util_git_cmd -s $DRY_RUN_ARG "${CMDS[@]}"
+popd >/dev/null || true

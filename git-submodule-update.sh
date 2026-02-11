@@ -16,25 +16,27 @@ DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 OPTIND=1
 ORIGIN_REMOTE="${ORIGIN_REMOTE:-origin}"
-DEST_REPO_SRC="${DEST_REPO_SRC:-"$WS_DIR/git/src"}"
+DEST_REPO_PATH="${DEST_REPO_PATH:-"$PWD"}"
 DEST_REPO=(bin lib app sys user)
 FORCE_FLAG="${FORCE_FLAG:-false}"
+REBASE_FLAG="${REBASE_FLAG:-false}"
 DRY_RUN="${DRY_RUN:-""}"
 DRY_RUN_ARG="${DRY_RUN_ARG:-""}"
 DRY_RUN_FLAG="${DRY_RUN_FLAG:-false}"
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvnp:l:f" opt; do
+while getopts "hdvnRp:l:f" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Add submodules, update them to track their default branch and set commit to latest
+			Update submodules to track their default branch and set commit to latest
 				    usage: $SCRIPTNAME [ flags ] [ repos... ]
 				    flags: -h help"
 				-d debug $($DEBUGGING && echo "off" || echo "on")
 				-v verbose $($VERBOSE && echo "off" || echo "on")
 				-n dry run (default: $DRY_RUN_FLAG)
+				-R use git pull --rebase instead of --ff-only (default: $REBASE_FLAG)
 				-l Origin remote name (default: $ORIGIN_REMOTE)
-				-p The location of the mono repo (default: $DEST_REPO_SRC)
+				-p Path to the repo (default: $DEST_REPO_PATH)
 		EOF
 		exit 0
 		;;
@@ -52,6 +54,9 @@ while getopts "hdvnp:l:f" opt; do
 	f)
 		FORCE_FLAG=true
 		;;
+	R)
+		REBASE_FLAG=true
+		;;
 	n)
 		DRY_RUN_FLAG=true
 		DRY_RUN_ARG="-$opt"
@@ -60,7 +65,7 @@ while getopts "hdvnp:l:f" opt; do
 		ORIGIN_REMOTE="$OPTARG"
 		;;
 	p)
-		DEST_REPO_SRC="$OPTARG"
+		DEST_REPO_PATH="$OPTARG"
 		;;
 	*)
 		echo "not flag -$opt"
@@ -85,8 +90,12 @@ log_verbose "DRY_RUN is $DRY_RUN"
 FORCE=""
 if $FORCE_FLAG; then
 	# shellcheck disable=SC2034
-	# only appear unused but is used in the eval
 	FORCE="-f"
+fi
+
+PULL_STRATEGY="--ff-only"
+if $REBASE_FLAG; then
+	PULL_STRATEGY="--rebase"
 fi
 
 # https://stackoverflow.com/questions/1979167/git-submodule-update
@@ -116,32 +125,34 @@ fi
 # if the submodule was created by with git submodule --set-branch then
 # we can use the --remote to pull from the main branch
 # Note that we are still running in detached mode so need to git switch
-CMDS=(
-	'git submodule update --init --recursive --remote'
-)
-#  old command which does a fetch pull and push
-# '"git fetch -p --all && git pull --ff-only && git push"'
-# shellcheck disable=SC2016
-FOREACH=(
-	'git switch `git rev-parse --abbrev-ref origin/HEAD | cut -d / -f 2`'
-	'git pull --ff-only'
-)
-
-if ! pushd "$DEST_REPO_SRC" >/dev/null; then
-	log_error 1 "no $DEST_REPO_SRC"
+if ! pushd "$DEST_REPO_PATH" >/dev/null; then
+	log_error 1 "no $DEST_REPO_PATH"
 fi
 log_verbose "in $PWD"
 if ! git_repo; then
 	log_error 2 "$PWD is not a git repo"
 fi
 
+# Update submodules to latest remote commit.
+# Allow partial failure (e.g., broken nested submodules) so the switch
+# loop below always runs for the submodules that did succeed.
+log_verbose "updating submodules from remote"
 # shellcheck disable=SC2086
-log_verbose running util_git_cmd $DRY_RUN_ARG "${CMDS[@]}" "${DEST_REPO[@]}"
-# shellcheck disable=SC2086
-util_git_cmd $DRY_RUN_ARG "${CMDS[@]}" "${DEST_REPO[@]}"
+$DRY_RUN git submodule update --init --recursive --remote ||
+	log_warning "some submodules failed to update (continuing with switch loop)"
 
-log_verbose "run foreach against all repos"
-for cmd in "${FOREACH[@]}"; do
+# Switch each submodule to its default branch and pull
+log_verbose "switching submodules to default branch and pulling"
+while IFS= read -r submod_path; do
+	if ! pushd "$submod_path" >/dev/null; then
+		log_verbose "warning: cannot enter $submod_path, skipping"
+		continue
+	fi
+	default=$(git_default_branch "$ORIGIN_REMOTE")
+	log_verbose "$(basename "$submod_path"): switch to $default"
 	# shellcheck disable=SC2086
-	util_git_cmd -s $DRY_RUN_ARG "$cmd"
-done
+	$DRY_RUN git switch "$default" || log_verbose "warning: switch failed"
+	# shellcheck disable=SC2086
+	$DRY_RUN git pull $PULL_STRATEGY || log_verbose "warning: pull failed"
+	popd >/dev/null || true
+done < <(git submodule foreach --recursive --quiet 'pwd' 2>/dev/null)

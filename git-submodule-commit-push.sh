@@ -105,11 +105,85 @@ log_verbose "DRY_RUN is $DRY_RUN"
 
 FORCE=""
 if $FORCE_FLAG; then
-	# shellcheck disable=SC2034
-	# appears unused but is used in eval (explicit mode) and
-	# injected via quoting trick (recursive mode)
 	FORCE="-f"
 fi
+
+# =========================================================
+# rebase_and_push: shared rebase chain for one repo.
+# Must be called from inside the repo directory.
+# Accepts optional -w flag (passed to util_git_cmd) for
+# warn-on-failure instead of exit-on-failure.
+#
+# usage: rebase_and_push [-w] origin_remote upstream_remote force \
+#            [origin_default] [upstream_default]
+# =========================================================
+rebase_and_push() {
+	local warn_flag=""
+	if [[ "${1:-}" == "-w" ]]; then
+		warn_flag="-w"
+		shift
+	fi
+	local origin_remote="$1"
+	local upstream_remote="$2"
+	local force="$3"
+	local origin_default="${4:-}"
+	local upstream_default="${5:-}"
+	local name dev_branch has_upstream
+
+	name="$(basename "$PWD")"
+
+	# Autodetect origin default branch if not overridden
+	if [[ -z "$origin_default" ]]; then
+		origin_default=$(git_default_branch "$origin_remote")
+	fi
+
+	# Check for upstream remote and autodetect its default branch
+	has_upstream=false
+	if git remote | grep -q "^${upstream_remote}$"; then
+		has_upstream=true
+		if [[ -z "$upstream_default" ]]; then
+			upstream_default=$(git_default_branch "$upstream_remote")
+		fi
+	fi
+
+	# Handle detached HEAD: switch to default branch
+	dev_branch=$(git branch --show-current)
+	if [[ -z "$dev_branch" ]]; then
+		echo "$name: detached HEAD, switching to $origin_default"
+		git switch "$origin_default"
+		dev_branch="$origin_default"
+	fi
+
+	log_verbose "repo=$name branch=$dev_branch default=$origin_default"
+
+	# Build command array — variables expanded now, single-quoted for eval safety
+	local cmds=(
+		"git fetch --all -p"
+		"git pull --rebase"
+		"git push"
+		"git switch '$origin_default'"
+		"git pull --rebase"
+	)
+
+	if $has_upstream && [[ -n "$upstream_default" ]]; then
+		cmds+=("git rebase '$upstream_remote/$upstream_default'")
+	fi
+
+	cmds+=(
+		"git push $force"
+		"git switch '$dev_branch'"
+		"git rebase '$origin_default'"
+		"git push $force"
+		"git push '$origin_remote' '$dev_branch:$origin_default'"
+	)
+
+	if $has_upstream && [[ -n "$upstream_default" ]]; then
+		cmds+=("git push '$upstream_remote' '$dev_branch:$upstream_default'")
+	fi
+
+	# shellcheck disable=SC2086
+	util_git_cmd $warn_flag $DRY_RUN_ARG "${cmds[@]}"
+}
 
 if ! pushd "$DEST_REPO_PATH" >/dev/null; then
 	log_error 1 "no $DEST_REPO_PATH"
@@ -201,7 +275,6 @@ if [[ -n "$REPOS" ]]; then
 	log_verbose "upstream default=$UPSTREAM_DEFAULT origin default=$ORIGIN_DEFAULT"
 
 	for repo in $REPOS; do
-
 		if ! pushd "$repo" >/dev/null; then
 			log_error 1 "$repo does not exist"
 		fi
@@ -209,50 +282,9 @@ if [[ -n "$REPOS" ]]; then
 		if ! git_repo; then
 			log_error 2 "$repo is not a git repo"
 		fi
-		dev_branch="$(git branch --show-current)"
-		log_verbose "repo=$repo current_branch=$dev_branch"
 
-		# Each command is a single string passed individually to util_git_cmd
-		# to avoid the $* concatenation bug
-		# shellcheck disable=SC2016
-		cmds=(
-			'git fetch --all -p'
-			'git pull --rebase'
-			'git push'
-			'git switch "$ORIGIN_DEFAULT"'
-			'git pull --rebase'
-		)
-
-		# Only rebase from upstream if the remote exists
-		if git remote | grep -q "^${UPSTREAM_REMOTE}$"; then
-			# shellcheck disable=SC2016
-			cmds+=(
-				'git rebase "$UPSTREAM_REMOTE/$UPSTREAM_DEFAULT"'
-			)
-		fi
-
-		# shellcheck disable=SC2016
-		cmds+=(
-			'git push $FORCE'
-			'git switch "$dev_branch"'
-			'git rebase "$ORIGIN_DEFAULT"'
-			'git push $FORCE'
-			'git push "$ORIGIN_REMOTE" "$dev_branch:$ORIGIN_DEFAULT"'
-		)
-
-		# Only push to upstream if the remote exists
-		if git remote | grep -q "^${UPSTREAM_REMOTE}$"; then
-			# shellcheck disable=SC2016
-			cmds+=(
-				'git push "$UPSTREAM_REMOTE" "$dev_branch:$UPSTREAM_DEFAULT"'
-			)
-		fi
-
-		for cmd in "${cmds[@]}"; do
-			log_verbose "Running: $cmd"
-			# shellcheck disable=SC2086
-			util_git_cmd $DRY_RUN_ARG "$cmd"
-		done
+		rebase_and_push "$ORIGIN_REMOTE" "$UPSTREAM_REMOTE" "$FORCE" \
+			"$ORIGIN_DEFAULT" "$UPSTREAM_DEFAULT"
 
 		if ! popd >/dev/null; then
 			log_error 3 "could not popd"
@@ -260,61 +292,90 @@ if [[ -n "$REPOS" ]]; then
 	done
 else
 	# =========================================================
-	# RECURSIVE MODE: git submodule foreach --recursive
-	# Branches are autodetected dynamically inside the foreach
-	# subshell. -w/-m flags are ignored in this mode.
+	# RECURSIVE MODE: delegates to other scripts, then pushes.
+	# 1. set-branch.sh  → configure .gitmodules tracking
+	# 2. update.sh -R   → init + sync + switch default + pull --rebase
+	# 3. foreach         → upstream rebase + push (unique to commit-push)
 	# =========================================================
 	log_verbose "recursive mode: all submodules"
 
-	# Step 1: Independent setup commands - each runs as a separate foreach.
-	# Call git submodule foreach directly (not via util_git_cmd -s) so that
-	# broken submodules (missing .gitmodules URL) don't fatally abort the
-	# script — util_git_cmd calls log_error→exit on any failure.
-	log_verbose "step 1: fetch and set-branch in each submodule"
-	$DRY_RUN git submodule foreach --recursive 'git fetch --all -p' ||
-		log_verbose "warning: some submodules failed fetch (broken .gitmodules?)"
-
-	# Auto-detect and set the default branch for each submodule
+	# Step 1: Set default branch tracking via the dedicated script.
+	log_verbose "step 1: set default branch tracking for submodules"
 	# shellcheck disable=SC2086
-	$DRY_RUN git submodule foreach --recursive '
-		default=$(git remote set-head '"$ORIGIN_REMOTE"' -a 2>/dev/null |
-			awk '"'"'{print $NF}'"'"') &&
-		echo "set-branch: $name -> $default" &&
-		[[ -n "$default" ]] &&
-		cd "$toplevel" &&
-		git submodule set-branch -b "$default" -- "$sm_path"' ||
-		log_verbose "warning: some submodules failed set-branch"
+	"$SCRIPT_DIR/git-submodule-set-branch.sh" $DRY_RUN_ARG -l "$ORIGIN_REMOTE" -p "$DEST_REPO_PATH" ||
+		log_verbose "warning: set-branch script had failures"
 
-	# Step 2: Rebase chain - must be a single foreach command because
-	# commands share state (dev_branch, origin_default variables).
-	# Detect branches dynamically inside foreach since we can't pass
-	# bash variables into the foreach subshell.
-	# Use the single-quote-break-out-double-quote trick for bash variables:
-	#   '...foreach code...' "$BASH_VAR" '...more foreach code...'
-	log_verbose "step 2: rebase chain in each submodule (bottom-up)"
+	# Step 2: Init, sync, switch to default, and pull via update script.
+	# The -R flag uses --rebase instead of --ff-only so local commits
+	# are replayed on top of remote changes (needed before pushing).
+	log_verbose "step 2: update submodules (init + switch + pull --rebase)"
 	# shellcheck disable=SC2086
-	$DRY_RUN git submodule foreach --recursive '
-		dev_branch=$(git branch --show-current) &&
-		origin_default=$(git rev-parse --abbrev-ref '"$ORIGIN_REMOTE"'/HEAD | cut -d/ -f2) &&
-		echo "submodule: $name branch: $dev_branch default: $origin_default" &&
-		git pull --rebase &&
-		git push &&
-		git switch "$origin_default" &&
-		git pull --rebase &&
-		if git remote | grep -q "^'"$UPSTREAM_REMOTE"'$"; then
-			upstream_default=$(git rev-parse --abbrev-ref '"$UPSTREAM_REMOTE"'/HEAD | cut -d/ -f2) &&
-			git rebase "'"$UPSTREAM_REMOTE"'/$upstream_default"
-		; fi &&
-		git push '"$FORCE"' &&
-		git switch "$dev_branch" &&
-		git rebase "$origin_default" &&
-		git push '"$FORCE"' &&
-		git push "'"$ORIGIN_REMOTE"'" "$dev_branch:$origin_default" &&
-		if git remote | grep -q "^'"$UPSTREAM_REMOTE"'$"; then
-			upstream_default=$(git rev-parse --abbrev-ref '"$UPSTREAM_REMOTE"'/HEAD | cut -d/ -f2) &&
-			git push "'"$UPSTREAM_REMOTE"'" "$dev_branch:$upstream_default"
-		; fi' ||
-		log_verbose "warning: some submodules failed rebase chain"
+	"$SCRIPT_DIR/git-submodule-update.sh" -R $DRY_RUN_ARG -l "$ORIGIN_REMOTE" -p "$DEST_REPO_PATH" ||
+		log_verbose "warning: update script had failures"
+
+	# Step 3: Upstream rebase + push for each submodule.
+	# After update.sh, submodules should be on default branch with latest pulled.
+	# If update.sh failed partway (e.g., broken nested submodule), some may still
+	# be in detached HEAD — handle that here before pushing.
+	log_verbose "step 3: upstream rebase and push for each submodule"
+	while IFS= read -r submod_path; do
+		if ! pushd "$submod_path" >/dev/null; then
+			log_verbose "warning: cannot enter $submod_path, skipping"
+			continue
+		fi
+		local_name="$(basename "$submod_path")"
+		origin_default=$(git_default_branch "$ORIGIN_REMOTE")
+
+		# Guard: if still in detached HEAD, switch to default first
+		current_branch=$(git branch --show-current)
+		if [[ -z "$current_branch" ]]; then
+			log_verbose "$local_name: detached HEAD, switching to $origin_default"
+			$DRY_RUN git switch "$origin_default" || {
+				log_verbose "warning: $local_name cannot switch to $origin_default, skipping"
+				popd >/dev/null || true
+				continue
+			}
+		fi
+
+		# Upstream rebase if upstream remote exists
+		if git remote | grep -q "^${UPSTREAM_REMOTE}$"; then
+			upstream_default=$(git_default_branch "$UPSTREAM_REMOTE")
+			log_verbose "$local_name: rebasing onto $UPSTREAM_REMOTE/$upstream_default"
+			$DRY_RUN git rebase "$UPSTREAM_REMOTE/$upstream_default" ||
+				log_verbose "warning: $local_name upstream rebase failed"
+			$DRY_RUN git push "$UPSTREAM_REMOTE" "$origin_default:$upstream_default" $FORCE ||
+				log_verbose "warning: $local_name push to upstream failed"
+		fi
+
+		# Push to origin
+		log_verbose "$local_name: pushing to $ORIGIN_REMOTE"
+		# shellcheck disable=SC2086
+		$DRY_RUN git push $FORCE ||
+			log_verbose "warning: $local_name push to origin failed"
+
+		popd >/dev/null || true
+	done < <(git submodule foreach --recursive --quiet 'pwd' 2>/dev/null)
+fi
+
+# Commit and push updated submodule references in parent repo.
+# The parent repo may itself be a submodule (e.g., app is a submodule of src),
+# so it could be in detached HEAD from a prior `git submodule update`.
+log_verbose "checking for submodule reference changes..."
+parent_branch=$(git branch --show-current)
+if [[ -z "$parent_branch" ]]; then
+	parent_default=$(git_default_branch "$ORIGIN_REMOTE")
+	log_verbose "parent repo in detached HEAD, switching to $parent_default"
+	$DRY_RUN git switch "$parent_default" || log_warning "cannot switch parent to $parent_default"
+fi
+
+if ! git diff --quiet 2>/dev/null; then
+	log_verbose "committing updated submodule references"
+	$DRY_RUN git add -u
+	$DRY_RUN git commit -m "chore: update submodule references"
+	$DRY_RUN git pull --rebase || true
+	$DRY_RUN git push
+else
+	log_verbose "no submodule changes to commit"
 fi
 
 popd >/dev/null || true

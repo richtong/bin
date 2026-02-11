@@ -101,8 +101,8 @@ for repo in $REPOS; do
 done
 
 log_verbose "add remote default"
-"$SCRIPT_DIR/git-submodules-set-branch.sh"
+"$SCRIPT_DIR/git-submodule-set-branch.sh"
 log_verbose "switch to remote default branches"
-"$SCRIPT_DIR/git-submodules-switch-default.sh"
+"$SCRIPT_DIR/git-submodule-switch-default.sh"
 log_verbose "get latest from default branches"
-"$SCRIPT_DIR/git-submodules-update.sh"
+"$SCRIPT_DIR/git-submodule-update.sh"
