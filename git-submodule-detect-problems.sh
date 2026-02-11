@@ -26,13 +26,13 @@ while getopts "hdvnil:p:" opt; do
 			Scan submodules for problems and auto-fix what we can.
 
 			Auto-fixes (applied immediately unless -n):
+			  STALE     → remove .gitmodules entry, index, .git/modules/
 			  DETACHED  → git switch <default branch>
 
 			Opt-in fixes (require -i flag):
 			  EMPTY     → git submodule update --init <path>
 
 			Manual fixes (reported with instructions):
-			  STALE     → .gitmodules entry with no directory on disk
 			  NOREMOTE  → submodule has no configured remotes
 			  CONFLICT  → submodule has unmerged files
 
@@ -108,8 +108,8 @@ fi
 
 # =========================================================
 # Problem categories:
-#   STALE    - .gitmodules path doesn't exist on disk     (manual fix)
-#   EMPTY    - path exists but not initialized            (auto-fix)
+#   STALE    - .gitmodules path doesn't exist on disk     (auto-fix)
+#   EMPTY    - path exists but not initialized            (opt-in -i)
 #   NOREMOTE - submodule has no configured remote         (manual fix)
 #   DETACHED - submodule is in detached HEAD              (auto-fix)
 #   CONFLICT - submodule has merge conflicts              (manual fix)
@@ -119,7 +119,7 @@ declare -a FIXED=()
 
 # =========================================================
 # scan_repo: check .gitmodules in a given directory for problems.
-# Auto-fixes DETACHED and EMPTY in-place. Recurses into healthy children.
+# Auto-fixes STALE and DETACHED in-place. Recurses into healthy children.
 #
 # usage: scan_repo <dir> [depth]
 # =========================================================
@@ -149,10 +149,36 @@ scan_repo() {
 
 		# ---------------------------------------------------------
 		# Check 1: Does the path exist on disk?
+		# Auto-fix: remove stale entry from .gitmodules, index, and .git/modules/
 		# ---------------------------------------------------------
 		if [[ ! -d "$full_path" ]]; then
-			echo "${indent}STALE: $display_path (declared in .gitmodules but missing on disk)"
-			PROBLEMS+=("STALE: $display_path")
+			# Find the [submodule "<name>"] section that has this path
+			local sm_section
+			sm_section=$(git config -f "$gitmodules" --get-regexp '^submodule\..*\.path$' \
+				| awk -v p="$sm_path" '$2 == p {sub(/\.path$/, "", $1); print $1}')
+			if $DRY_RUN_FLAG; then
+				echo "${indent}STALE: $display_path (would remove from .gitmodules, index, .git/modules/)"
+				PROBLEMS+=("STALE: $display_path")
+			elif [[ -n "$sm_section" ]]; then
+				echo "${indent}STALE: $display_path → fixing: removing stale entry"
+				# 1. Remove the section from .gitmodules
+				git config -f "$gitmodules" --remove-section "$sm_section" 2>/dev/null || true
+				# 2. Remove from .git/config if present
+				(cd "$dir" && git config --remove-section "$sm_section" 2>/dev/null || true)
+				# 3. Remove from the index if cached
+				(cd "$dir" && git rm --cached "$sm_path" 2>/dev/null || true)
+				# 4. Remove .git/modules/<sm_path> if it exists
+				local git_dir
+				git_dir=$(cd "$dir" && git rev-parse --git-dir 2>/dev/null)
+				if [[ -n "$git_dir" && -d "$dir/$git_dir/modules/$sm_path" ]]; then
+					rm -rf "$dir/$git_dir/modules/$sm_path"
+				fi
+				echo "${indent}  FIXED"
+				FIXED+=("STALE: $display_path")
+			else
+				echo "${indent}STALE: $display_path (cannot find section in .gitmodules)"
+				PROBLEMS+=("STALE: $display_path")
+			fi
 			continue
 		fi
 
@@ -289,9 +315,8 @@ echo "  CONFLICT (merge conflict):$conflict"
 echo ""
 echo "Manual fixes needed:"
 if ((stale > 0)); then
-	echo "  STALE: Remove the stale entry from .gitmodules and .git/modules/:"
-	echo "    git rm --cached <path>  # then edit .gitmodules to remove the [submodule] section"
-	echo "    rm -rf .git/modules/<path>"
+	echo "  STALE: Auto-fix failed for $stale entries (section not found in .gitmodules)"
+	echo "    Manually remove: git rm --cached <path> && edit .gitmodules"
 fi
 if ((empty > 0)); then
 	echo "  EMPTY: Initialize with -i flag, or manually:"
