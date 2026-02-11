@@ -164,10 +164,14 @@ if in_os mac; then
 	#    log_verbose install docker and uninstall docker-edge if needed
 	#    cask_swap docker docker-edge
 	fi
-	cask_install --force docker
-	log_warning "docker now installed by homebrew open it up and fill it in before continuing"
+	# As of June 2025 Homebrew renamed the cask from "docker" to "docker-desktop"
+	# to avoid name conflict with the "docker" formula (CLI-only)
+	# https://github.com/Homebrew/brew/issues/17560
+	cask_install --force docker-desktop
+	log_warning "Docker Desktop now installed by homebrew open it up and fill it in before continuing"
 	log_warning "it is best to login from the Docker.app"
-	open -a Docker.app
+	# use || true so set -e does not kill the script before the fallback below
+	open -a Docker.app || log_warning "Could not open Docker.app, continuing"
 	util_press_key
 
 	if ! command -v docker >/dev/null || ! vergte "$(version_extract "$(docker -v)")" "$version_needed"; then
