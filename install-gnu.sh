@@ -76,7 +76,8 @@ PACKAGE+=(
 	gnutls
 	gzip
 	man-db
-	pgrep
+	# pgrep - do not install, Homebrew pgrep ignores -P flag breaking Claude Code
+	# see https://shivankaul.com/blog/claude-code-process-exhaustion
 	screen
 	watch
 	wget
