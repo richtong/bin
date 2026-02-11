@@ -2,8 +2,9 @@
 ## vim: set noet ts=4 sw=4:
 ##
 ## Scan a repo's submodules (recursively) for problems that would break
-## other git-submodule-* scripts. Auto-fixes easy problems (detached HEAD,
-## uninitialized submodules). Reports unfixable issues with instructions
+## other git-submodule-* scripts. Auto-fixes easy problems (stale entries,
+## detached HEAD, uninitialized submodules), then calls commit-push to
+## commit and push the fixes. Reports unfixable issues with instructions
 ## and exits non-zero if any remain.
 ##
 ##@author Rich Tong
@@ -23,7 +24,8 @@ while getopts "hdvnil:p:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Scan submodules for problems and auto-fix what we can.
+			Scan submodules for problems, auto-fix what we can, then
+			commit-push the fixes via git-submodule-commit-push.sh.
 
 			Auto-fixes (applied immediately unless -n):
 			  STALE     → remove .gitmodules entry, index, .git/modules/
@@ -31,6 +33,8 @@ while getopts "hdvnil:p:" opt; do
 
 			Opt-in fixes (require -i flag):
 			  EMPTY     → git submodule update --init <path>
+
+			After fixes, calls commit-push to commit and push all changes.
 
 			Manual fixes (reported with instructions):
 			  NOREMOTE  → submodule has no configured remotes
@@ -296,9 +300,25 @@ for p in "${PROBLEMS[@]+"${PROBLEMS[@]}"}"; do
 done
 
 total=${#PROBLEMS[@]}
+# =========================================================
+# If any fixes were applied, commit and push via commit-push
+# =========================================================
+if ((fixed_total > 0)) && ! $DRY_RUN_FLAG; then
+	echo ""
+	echo "=== Committing and pushing fixes via git-submodule-commit-push.sh ==="
+	local_dry_run=""
+	commit_push_script="$SCRIPT_DIR/git-submodule-commit-push.sh"
+	if [[ -x "$commit_push_script" ]]; then
+		"$commit_push_script" -a -M "fix: auto-fix submodule problems (stale, detached)" -p "$DEST_REPO_PATH"
+	else
+		echo "warning: $commit_push_script not found, skipping commit-push"
+		echo "  Run manually: git-submodule-commit-push.sh -a -p $DEST_REPO_PATH"
+	fi
+fi
+
 if [[ "$total" -eq 0 ]]; then
 	if ((fixed_total > 0)); then
-		echo "All problems were auto-fixed."
+		echo "All problems were auto-fixed and committed."
 	else
 		echo "No problems found. All submodules are healthy."
 	fi
