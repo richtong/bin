@@ -17,8 +17,9 @@ OPTIND=1
 ORIGIN_REMOTE="${ORIGIN_REMOTE:-origin}"
 DEST_REPO_PATH="${DEST_REPO_PATH:-"$PWD"}"
 DRY_RUN_FLAG="${DRY_RUN_FLAG:-false}"
+INIT_EMPTY_FLAG="${INIT_EMPTY_FLAG:-false}"
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvnl:p:" opt; do
+while getopts "hdvnil:p:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -26,6 +27,8 @@ while getopts "hdvnl:p:" opt; do
 
 			Auto-fixes (applied immediately unless -n):
 			  DETACHED  → git switch <default branch>
+
+			Opt-in fixes (require -i flag):
 			  EMPTY     → git submodule update --init <path>
 
 			Manual fixes (reported with instructions):
@@ -38,6 +41,7 @@ while getopts "hdvnl:p:" opt; do
 			           -d debug $($DEBUGGING && echo "off" || echo "on")
 			           -v verbose $($VERBOSE && echo "off" || echo "on")
 			           -n dry run — show fixes without applying (default: $DRY_RUN_FLAG)
+			           -i initialize empty submodules (clones from remote, default: $INIT_EMPTY_FLAG)
 			           -l origin remote name (default: $ORIGIN_REMOTE)
 			           -p path to the repo (default: $DEST_REPO_PATH)
 		EOF
@@ -54,6 +58,9 @@ while getopts "hdvnl:p:" opt; do
 		;;
 	n)
 		DRY_RUN_FLAG=true
+		;;
+	i)
+		INIT_EMPTY_FLAG=true
 		;;
 	l)
 		ORIGIN_REMOTE="$OPTARG"
@@ -131,10 +138,13 @@ scan_repo() {
 
 		# ---------------------------------------------------------
 		# Check 2: Is it initialized (has .git)?
-		# Auto-fix: git submodule update --init from the parent dir
+		# Only auto-fix with -i flag (clones from remote, can be slow/large).
 		# ---------------------------------------------------------
 		if [[ ! -e "$full_path/.git" ]]; then
-			if $DRY_RUN_FLAG; then
+			if ! $INIT_EMPTY_FLAG; then
+				echo "${indent}EMPTY: $display_path (not initialized — pass -i to clone)"
+				PROBLEMS+=("EMPTY: $display_path")
+			elif $DRY_RUN_FLAG; then
 				echo "${indent}EMPTY: $display_path (would run: git submodule update --init -- $sm_path)"
 				PROBLEMS+=("EMPTY: $display_path")
 			else
@@ -264,8 +274,9 @@ if ((stale > 0)); then
 	echo "    rm -rf .git/modules/<path>"
 fi
 if ((empty > 0)); then
-	echo "  EMPTY: Init failed (remote may not exist). Remove or fix the URL:"
-	echo "    git submodule update --init <path>  # retry"
+	echo "  EMPTY: Initialize with -i flag, or manually:"
+	echo "    $SCRIPTNAME -i -p $DEST_REPO_PATH  # auto-init all empty submodules"
+	echo "    git submodule update --init <path>  # init one at a time"
 	echo "    # or remove: git rm <path> && edit .gitmodules"
 fi
 if ((noremote > 0)); then
