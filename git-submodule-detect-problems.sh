@@ -2,11 +2,12 @@
 ## vim: set noet ts=4 sw=4:
 ##
 ## Scan a repo's submodules (recursively) for problems that would break
-## other git-submodule-* scripts. Reports all issues and exits non-zero
-## if any are found, so the user can fix them before running commit-push.
+## other git-submodule-* scripts. Auto-fixes easy problems (detached HEAD,
+## uninitialized submodules). Reports unfixable issues with instructions
+## and exits non-zero if any remain.
 ##
 ##@author Rich Tong
-##@returns 0 if no problems found, 1 if problems detected
+##@returns 0 if all clean (or all fixed), 1 if unfixed problems remain
 #
 set -ueo pipefail && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
 SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
@@ -15,19 +16,28 @@ VERBOSE="${VERBOSE:-false}"
 OPTIND=1
 ORIGIN_REMOTE="${ORIGIN_REMOTE:-origin}"
 DEST_REPO_PATH="${DEST_REPO_PATH:-"$PWD"}"
+DRY_RUN_FLAG="${DRY_RUN_FLAG:-false}"
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvl:p:" opt; do
+while getopts "hdvnl:p:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Scan submodules for broken .gitmodules entries, missing paths,
-			uninitialized repos, and other problems that break recursive
-			git operations.
+			Scan submodules for problems and auto-fix what we can.
+
+			Auto-fixes (applied immediately unless -n):
+			  DETACHED  → git switch <default branch>
+			  EMPTY     → git submodule update --init <path>
+
+			Manual fixes (reported with instructions):
+			  STALE     → .gitmodules entry with no directory on disk
+			  NOREMOTE  → submodule has no configured remotes
+			  CONFLICT  → submodule has unmerged files
 
 			    usage: $SCRIPTNAME [ flags ]
 			    flags: -h help
 			           -d debug $($DEBUGGING && echo "off" || echo "on")
 			           -v verbose $($VERBOSE && echo "off" || echo "on")
+			           -n dry run — show fixes without applying (default: $DRY_RUN_FLAG)
 			           -l origin remote name (default: $ORIGIN_REMOTE)
 			           -p path to the repo (default: $DEST_REPO_PATH)
 		EOF
@@ -41,6 +51,9 @@ while getopts "hdvl:p:" opt; do
 		VERBOSE="$($VERBOSE && echo false || echo true)"
 		export VERBOSE
 		if $VERBOSE; then export FLAGS+=" -v "; fi
+		;;
+	n)
+		DRY_RUN_FLAG=true
 		;;
 	l)
 		ORIGIN_REMOTE="$OPTARG"
@@ -67,18 +80,19 @@ if ! git_repo; then
 fi
 
 # =========================================================
-# Problem categories tracked:
-#   STALE    - .gitmodules declares a path that doesn't exist on disk
-#   EMPTY    - path exists but has no .git (not initialized / clone failed)
-#   NOREMOTE - submodule has no configured remote
-#   DETACHED - submodule is in detached HEAD
-#   CONFLICT - submodule has merge conflicts
+# Problem categories:
+#   STALE    - .gitmodules path doesn't exist on disk     (manual fix)
+#   EMPTY    - path exists but not initialized            (auto-fix)
+#   NOREMOTE - submodule has no configured remote         (manual fix)
+#   DETACHED - submodule is in detached HEAD              (auto-fix)
+#   CONFLICT - submodule has merge conflicts              (manual fix)
 # =========================================================
 declare -a PROBLEMS=()
+declare -a FIXED=()
 
 # =========================================================
-# scan_repo: check .gitmodules in a given directory for problems,
-# then recurse into each healthy child.
+# scan_repo: check .gitmodules in a given directory for problems.
+# Auto-fixes DETACHED and EMPTY in-place. Recurses into healthy children.
 #
 # usage: scan_repo <dir> [depth]
 # =========================================================
@@ -105,43 +119,79 @@ scan_repo() {
 
 		local full_path="$dir/$sm_path"
 		local display_path="${full_path#"$DEST_REPO_PATH"/}"
-		local name
-		name="$(basename "$sm_path")"
 
+		# ---------------------------------------------------------
 		# Check 1: Does the path exist on disk?
+		# ---------------------------------------------------------
 		if [[ ! -d "$full_path" ]]; then
 			echo "${indent}STALE: $display_path (declared in .gitmodules but missing on disk)"
 			PROBLEMS+=("STALE: $display_path")
 			continue
 		fi
 
-		# Check 2: Is it a valid git repo (has .git file or directory)?
+		# ---------------------------------------------------------
+		# Check 2: Is it initialized (has .git)?
+		# Auto-fix: git submodule update --init from the parent dir
+		# ---------------------------------------------------------
 		if [[ ! -e "$full_path/.git" ]]; then
-			echo "${indent}EMPTY: $display_path (directory exists but not initialized)"
-			PROBLEMS+=("EMPTY: $display_path")
-			continue
+			if $DRY_RUN_FLAG; then
+				echo "${indent}EMPTY: $display_path (would run: git submodule update --init -- $sm_path)"
+				PROBLEMS+=("EMPTY: $display_path")
+			else
+				echo "${indent}EMPTY: $display_path → fixing: git submodule update --init -- $sm_path"
+				if (cd "$dir" && git submodule update --init -- "$sm_path" 2>&1); then
+					echo "${indent}  FIXED"
+					FIXED+=("EMPTY: $display_path")
+				else
+					echo "${indent}  FAILED (remote may not exist)"
+					PROBLEMS+=("EMPTY: $display_path")
+				fi
+			fi
+			# If still not initialized after fix attempt, skip recursion
+			if [[ ! -e "$full_path/.git" ]]; then
+				continue
+			fi
 		fi
 
+		# ---------------------------------------------------------
 		# Check 3: Does the submodule have a remote configured?
+		# ---------------------------------------------------------
 		if ! (cd "$full_path" && git remote 2>/dev/null | grep -q .); then
 			echo "${indent}NOREMOTE: $display_path (no remotes configured)"
 			PROBLEMS+=("NOREMOTE: $display_path")
 			continue
 		fi
 
+		# ---------------------------------------------------------
 		# Check 4: Is it in detached HEAD?
+		# Auto-fix: git switch <default branch>
+		# ---------------------------------------------------------
 		local branch
 		branch=$(cd "$full_path" && git branch --show-current 2>/dev/null)
 		if [[ -z "$branch" ]]; then
-			local head_sha
+			local head_sha def_branch
 			head_sha=$(cd "$full_path" && git rev-parse --short HEAD 2>/dev/null || echo "???")
-			echo "${indent}DETACHED: $display_path (at $head_sha, not on a branch)"
-			PROBLEMS+=("DETACHED: $display_path")
+			def_branch=$(cd "$full_path" && git_default_branch "$ORIGIN_REMOTE")
+			if $DRY_RUN_FLAG; then
+				echo "${indent}DETACHED: $display_path (at $head_sha, would run: git switch $def_branch)"
+				PROBLEMS+=("DETACHED: $display_path")
+			else
+				echo "${indent}DETACHED: $display_path (at $head_sha) → fixing: git switch $def_branch"
+				if (cd "$full_path" && git switch "$def_branch" 2>&1); then
+					echo "${indent}  FIXED"
+					FIXED+=("DETACHED: $display_path")
+				else
+					echo "${indent}  FAILED (branch $def_branch may not exist locally)"
+					PROBLEMS+=("DETACHED: $display_path")
+				fi
+			fi
 		else
 			log_verbose "${indent}  ok: $display_path ($branch)"
 		fi
 
+		# ---------------------------------------------------------
 		# Check 5: Merge conflicts?
+		# ---------------------------------------------------------
 		local conflicts
 		conflicts=$(cd "$full_path" && git diff --name-only --diff-filter=U 2>/dev/null || true)
 		if [[ -n "$conflicts" ]]; then
@@ -157,6 +207,9 @@ scan_repo() {
 
 echo "=== Scanning submodules for problems ==="
 echo "Repo: $DEST_REPO_PATH"
+if $DRY_RUN_FLAG; then
+	echo "Mode: DRY RUN (no changes will be made)"
+fi
 echo ""
 
 scan_repo "$DEST_REPO_PATH" 0
@@ -164,7 +217,17 @@ scan_repo "$DEST_REPO_PATH" 0
 echo ""
 echo "==========================================="
 
-# Summarize by category
+# Summarize fixed
+fixed_total=${#FIXED[@]}
+if ((fixed_total > 0)); then
+	echo "Auto-fixed: $fixed_total"
+	for f in "${FIXED[@]}"; do
+		echo "  $f"
+	done
+	echo ""
+fi
+
+# Summarize remaining problems by category
 stale=0 empty=0 noremote=0 detached=0 conflict=0
 for p in "${PROBLEMS[@]+"${PROBLEMS[@]}"}"; do
 	case "$p" in
@@ -178,40 +241,46 @@ done
 
 total=${#PROBLEMS[@]}
 if [[ "$total" -eq 0 ]]; then
-	echo "No problems found. All submodules are healthy."
+	if ((fixed_total > 0)); then
+		echo "All problems were auto-fixed."
+	else
+		echo "No problems found. All submodules are healthy."
+	fi
 	popd >/dev/null || true
 	exit 0
 fi
 
-echo "Problems found: $total"
+echo "Remaining problems: $total"
 echo "  STALE (missing path):     $stale"
 echo "  EMPTY (not initialized):  $empty"
 echo "  NOREMOTE (no remotes):    $noremote"
 echo "  DETACHED (detached HEAD): $detached"
 echo "  CONFLICT (merge conflict):$conflict"
 echo ""
-echo "How to fix:"
+echo "Manual fixes needed:"
 if ((stale > 0)); then
 	echo "  STALE: Remove the stale entry from .gitmodules and .git/modules/:"
-	echo "    git rm --cached <path>  # then edit .gitmodules to remove the section"
+	echo "    git rm --cached <path>  # then edit .gitmodules to remove the [submodule] section"
+	echo "    rm -rf .git/modules/<path>"
 fi
 if ((empty > 0)); then
-	echo "  EMPTY: Initialize the submodule:"
-	echo "    git submodule update --init <path>"
+	echo "  EMPTY: Init failed (remote may not exist). Remove or fix the URL:"
+	echo "    git submodule update --init <path>  # retry"
+	echo "    # or remove: git rm <path> && edit .gitmodules"
 fi
 if ((noremote > 0)); then
 	echo "  NOREMOTE: Add a remote to the submodule:"
 	echo "    cd <path> && git remote add origin <url>"
 fi
 if ((detached > 0)); then
-	echo "  DETACHED: Switch to a branch (commit-push -a handles this automatically):"
-	echo "    cd <path> && git switch main"
+	echo "  DETACHED: Switch failed. Create the branch or fetch first:"
+	echo "    cd <path> && git fetch origin && git switch main"
 fi
 if ((conflict > 0)); then
 	echo "  CONFLICT: Resolve merge conflicts in the submodule:"
-	echo "    cd <path> && git mergetool"
+	echo "    cd <path> && git mergetool  # or manually resolve and git add"
 fi
 echo ""
-echo "Fix these issues, then re-run your git-submodule-* scripts."
+echo "Fix these issues, then re-run: $SCRIPTNAME -p $DEST_REPO_PATH"
 popd >/dev/null || true
 exit 1
