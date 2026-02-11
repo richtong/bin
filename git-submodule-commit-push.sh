@@ -349,6 +349,21 @@ else
 				continue
 			fi
 			local_name="$(basename "$submod_path")"
+
+			# Guard: if in detached HEAD, switch to default branch first.
+			# Without this, commits land on a detached HEAD (orphaned) and
+			# push fails with "You are not currently on a branch."
+			current_branch=$(git branch --show-current)
+			if [[ -z "$current_branch" ]]; then
+				submod_default=$(git_default_branch "$ORIGIN_REMOTE")
+				log_verbose "$local_name: detached HEAD, switching to $submod_default"
+				$DRY_RUN git switch "$submod_default" || {
+					log_verbose "warning: $local_name cannot switch to $submod_default, skipping"
+					popd >/dev/null || true
+					continue
+				}
+			fi
+
 			# Check if working tree is dirty (modified, staged, or untracked files)
 			if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
 				echo "auto-commit: $local_name (dirty)"
