@@ -38,8 +38,11 @@ while getopts "hdvnil:p:" opt; do
 
 			After fixes, calls commit-push to commit and push all changes.
 
+			Auto-fix (requires gh CLI + admin access):
+			  ARCHIVED  → unarchive if fork with live parent
+
 			Reported (manual action needed):
-			  ARCHIVED  → remote repo is archived (read-only on GitHub)
+			  ARCHIVED  → non-fork or parent also dead
 			  NOREMOTE  → submodule has no configured remotes
 			  CONFLICT  → submodule has unmerged files
 
@@ -120,7 +123,7 @@ fi
 #   STALE     - .gitmodules path doesn't exist on disk     (auto-fix)
 #   EMPTY     - path exists but not initialized            (opt-in -i)
 #   NOREMOTE  - submodule has no configured remote         (manual fix)
-#   ARCHIVED  - remote repo is archived on GitHub          (report only)
+#   ARCHIVED  - remote repo is archived on GitHub          (auto-fix forks)
 #   DETACHED  - submodule is in detached HEAD              (auto-fix)
 #   CONFLICT  - submodule has merge conflicts              (manual fix)
 # =========================================================
@@ -314,7 +317,8 @@ scan_repo() {
 
 		# ---------------------------------------------------------
 		# Check 3b: Is the remote repo archived on GitHub?
-		# Report only — user decides whether to remove.
+		# Auto-fix: if it's a fork and the parent is alive, unarchive it.
+		# Otherwise report for manual removal.
 		# ---------------------------------------------------------
 		if $HAS_GH; then
 			local remote_url
@@ -322,11 +326,43 @@ scan_repo() {
 			if [[ "$remote_url" =~ github\.com[:/]([^/]+/[^/.]+) ]]; then
 				local gh_repo="${BASH_REMATCH[1]}"
 				gh_repo="${gh_repo%.git}"
-				local is_archived
-				is_archived=$(gh api "repos/$gh_repo" --jq '.archived' 2>/dev/null || echo "unknown")
+				# Single API call, tab-separated: archived\tfork\tparent_name\tparent_archived
+				local gh_info
+				gh_info=$(gh api "repos/$gh_repo" --jq '[
+					.archived,
+					.fork,
+					(.parent.full_name // ""),
+					(.parent.archived // false)
+				] | @tsv' 2>/dev/null || echo "unknown	false		false")
+				local is_archived is_fork parent_name parent_archived
+				IFS=$'\t' read -r is_archived is_fork parent_name parent_archived <<< "$gh_info"
 				if [[ "$is_archived" == "true" ]]; then
-					echo "${indent}ARCHIVED: $display_path ($gh_repo is archived, read-only)"
-					PROBLEMS+=("ARCHIVED: $display_path")
+					# Auto-fix: fork with a live parent → unarchive
+					if [[ "$is_fork" == "true" && -n "$parent_name" && "$parent_archived" != "true" ]]; then
+						if $DRY_RUN_FLAG; then
+							echo "${indent}ARCHIVED: $display_path ($gh_repo is archived fork of $parent_name, would unarchive)"
+							PROBLEMS+=("ARCHIVED: $display_path")
+						else
+							echo "${indent}ARCHIVED: $display_path ($gh_repo is archived fork of $parent_name) → fixing: unarchiving"
+							if gh api "repos/$gh_repo" -X PATCH -f archived=false --silent 2>/dev/null; then
+								echo "${indent}  FIXED"
+								FIXED+=("ARCHIVED: $display_path")
+							else
+								echo "${indent}  FAILED (may lack admin permissions)"
+								PROBLEMS+=("ARCHIVED: $display_path")
+							fi
+						fi
+					else
+						# Not a fork or parent is also dead → report only
+						local extra=""
+						if [[ "$is_fork" == "true" && "$parent_archived" == "true" ]]; then
+							extra=" (fork of $parent_name, also archived)"
+						elif [[ "$is_fork" == "true" && -z "$parent_name" ]]; then
+							extra=" (fork, parent deleted)"
+						fi
+						echo "${indent}ARCHIVED: $display_path ($gh_repo is archived${extra})"
+						PROBLEMS+=("ARCHIVED: $display_path")
+					fi
 				fi
 			fi
 		fi
@@ -470,8 +506,9 @@ if ((noremote > 0)); then
 	echo "    cd <path> && git remote add origin <url>"
 fi
 if ((archived > 0)); then
-	echo "  ARCHIVED: These repos are archived on GitHub (read-only)."
+	echo "  ARCHIVED: These repos are archived on GitHub (not forks, or parent also dead)."
 	echo "    Consider removing: git rm <path> && edit .gitmodules"
+	echo "    Or unarchive manually: gh api repos/<owner>/<repo> -X PATCH -f archived=false"
 fi
 if ((detached > 0)); then
 	echo "  DETACHED: Switch failed. Create the branch or fetch first:"
