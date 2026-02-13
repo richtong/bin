@@ -47,13 +47,15 @@ source_lib lib-util.sh lib-install.sh
 
 if in_os mac; then
 
-	log_verbose "brew --cask install tailscale to get UI"
-	package_install tailscale
-
-	log_verbose "Determine current"
-	ACTIVE="${ACTIVE:-"$(ifconfig -lu | xargs -n1 -d {} | ifconfig {} | grep active)"}"
-	log_verbose "Enable 100.100.100.100 for Magic DNS on current ethernet connection"
-	networksetup -setdns "$ACTIVE" 100.100.100.100
+	# tailscale-app (cask) includes menu bar UI; MagicDNS is automatic
+	# cask requires sudo for pkg installer (kernel extension)
+	if [[ -d /Applications/Tailscale.app ]]; then
+		log_verbose "Tailscale.app already installed (App Store or cask)"
+	elif ! cask_install tailscale-app; then
+		log_warning "tailscale-app cask needs sudo, falling back to CLI formula"
+		log_warning "for GUI: brew install --cask tailscale-app (with sudo)"
+		package_install tailscale
+	fi
 
 elif in_os linux; then
 

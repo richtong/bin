@@ -36,7 +36,8 @@ while getopts "hdvnil:p:" opt; do
 			Opt-in fixes (require -i flag):
 			  EMPTY     → git submodule update --init <path>
 
-			After fixes, calls commit-push to commit and push all changes.
+			After fixes, the caller is responsible for committing and pushing.
+			(git-submodule-commit-push.sh calls this as Step 0.)
 
 			Auto-fix (requires gh CLI + admin access):
 			  ARCHIVED  → unarchive if fork with live parent
@@ -188,11 +189,15 @@ check_orphan_gitlinks() {
 		local display_path="${dir#"$DEST_REPO_PATH"/}/$gitlink_path"
 		[[ "$dir" == "$DEST_REPO_PATH" ]] && display_path="$gitlink_path"
 		if $DRY_RUN_FLAG; then
-			echo "${indent}NOMAPPING: $display_path (would run: git rm --cached $gitlink_path)"
+			echo "${indent}NOMAPPING: $display_path (would run: git update-index --force-remove $gitlink_path)"
 			PROBLEMS+=("NOMAPPING: $display_path")
 		else
-			echo "${indent}NOMAPPING: $display_path → fixing: git rm --cached $gitlink_path"
-			if (cd "$dir" && git rm --cached "$gitlink_path" 2>/dev/null); then
+			echo "${indent}NOMAPPING: $display_path → fixing: git update-index --force-remove $gitlink_path"
+			# Use update-index instead of git rm --cached because git rm
+			# refuses to proceed if .gitmodules has unstaged changes.
+			# update-index bypasses that safety check (safe here since
+			# NOMAPPING means there's no .gitmodules entry to clean up).
+			if (cd "$dir" && git update-index --force-remove "$gitlink_path" 2>/dev/null); then
 				echo "${indent}  FIXED"
 				FIXED+=("NOMAPPING: $display_path")
 			else
@@ -448,25 +453,14 @@ for p in "${PROBLEMS[@]+"${PROBLEMS[@]}"}"; do
 done
 
 total=${#PROBLEMS[@]}
-# =========================================================
-# If any fixes were applied, commit and push via commit-push
-# =========================================================
-if ((fixed_total > 0)) && ! $DRY_RUN_FLAG; then
-	echo ""
-	echo "=== Committing and pushing fixes via git-submodule-commit-push.sh ==="
-	local_dry_run=""
-	commit_push_script="$SCRIPT_DIR/git-submodule-commit-push.sh"
-	if [[ -x "$commit_push_script" ]]; then
-		"$commit_push_script" -a -M "fix: auto-fix submodule problems (stale, detached)" -p "$DEST_REPO_PATH"
-	else
-		echo "warning: $commit_push_script not found, skipping commit-push"
-		echo "  Run manually: git-submodule-commit-push.sh -a -p $DEST_REPO_PATH"
-	fi
-fi
+# Note: this script only fixes problems — it does NOT commit or push.
+# git-submodule-commit-push.sh calls this as Step 0 and handles
+# committing the fixes itself. This avoids circular dependencies.
+log_verbose "detect-and-fix does not commit; caller handles commit+push"
 
 if [[ "$total" -eq 0 ]]; then
 	if ((fixed_total > 0)); then
-		echo "All problems were auto-fixed and committed."
+		echo "All problems were auto-fixed (not yet committed)."
 	else
 		echo "No problems found. All submodules are healthy."
 	fi
@@ -486,7 +480,7 @@ if ((conflict > 0)); then echo "  CONFLICT (merge conflict):   $conflict"; fi
 echo ""
 echo "Manual fixes needed:"
 if ((nomapping > 0)); then
-	echo "  NOMAPPING: git rm --cached failed; manually remove the gitlink"
+	echo "  NOMAPPING: git update-index --force-remove failed; manually remove the gitlink"
 fi
 if ((nourl > 0)); then
 	echo "  NOURL: Auto-fix failed; manually edit .gitmodules to remove the section"

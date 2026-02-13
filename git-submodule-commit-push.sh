@@ -253,6 +253,62 @@ auto_commit_depth_first() {
 	popd >/dev/null || true
 }
 
+# =========================================================
+# recommit_refs_depth_first: after Step 3 rebases submodules
+# top-down, child SHAs change but parent indexes are stale.
+# This bottom-up pass re-commits submodule reference changes
+# and pushes them so every level records the correct SHAs.
+#
+# Only stages tracked files (git add -u), not untracked.
+#
+# usage: recommit_refs_depth_first <dir> [depth]
+# =========================================================
+recommit_refs_depth_first() {
+	local dir="$1"
+	local depth="${2:-0}"
+	local indent=""
+	for ((i = 0; i < depth; i++)); do indent+="  "; done
+
+	# Recurse into children first (depth-first: leaves before parents)
+	while IFS= read -r child_path; do
+		[[ -z "$child_path" ]] && continue
+		recommit_refs_depth_first "$child_path" $((depth + 1))
+	done < <(cd "$dir" && git submodule foreach --quiet 'pwd' 2>/dev/null)
+
+	# Now handle this directory (children are already re-committed)
+	if ! pushd "$dir" >/dev/null 2>&1; then
+		log_verbose "${indent}warning: cannot enter $dir, skipping"
+		return
+	fi
+	local name
+	name="$(basename "$dir")"
+
+	# Stage only submodule entries whose refs changed — NOT regular
+	# tracked files. This preserves uncommitted work when -a is not set.
+	local sm_refs_changed=false
+	local sm
+	while IFS= read -r sm; do
+		[[ -z "$sm" ]] && continue
+		if ! git diff --quiet -- "$sm" 2>/dev/null; then
+			sm_refs_changed=true
+			# shellcheck disable=SC2086
+			$DRY_RUN git add "$sm"
+		fi
+	done < <(git submodule foreach --quiet 'echo "$sm_path"' 2>/dev/null)
+
+	if $sm_refs_changed; then
+		echo "${indent}re-commit refs: $name (depth=$depth)"
+		# shellcheck disable=SC2086
+		$DRY_RUN git commit -m "chore: update submodule references" ||
+			log_verbose "${indent}warning: $name ref commit failed"
+		# shellcheck disable=SC2086
+		$DRY_RUN git push $FORCE ||
+			log_verbose "${indent}warning: $name ref push failed"
+		((recommit_count++)) || true
+	fi
+	popd >/dev/null || true
+}
+
 if ! pushd "$DEST_REPO_PATH" >/dev/null; then
 	log_error 1 "no $DEST_REPO_PATH"
 fi
@@ -266,72 +322,21 @@ log_verbose "upstream remote=$UPSTREAM_REMOTE"
 log_verbose "origin remote=$ORIGIN_REMOTE"
 
 # =========================================================
-# Pre-check: scan submodule status and report issues
-# Parses git submodule status prefix codes:
-#   (space) = clean    - = not initialized
-#   +       = out of sync with index    U = merge conflict
-# Also captures fatal: messages from broken .gitmodules
+# Step 0: Auto-fix submodule problems (NOMAPPING, NOURL,
+# STALE, DETACHED) via detect-and-fix before proceeding.
+# detect-and-fix only fixes — it does not commit or push.
+# The fixes are committed by our workflow below.
 # =========================================================
-log_verbose "scanning submodule health..."
-SUBMODULE_STATUS=$(git submodule status --recursive 2>&1) || true
-
-NOT_INIT=()
-OUT_OF_SYNC=()
-MERGE_CONFLICT=()
-BROKEN=()
-
-while IFS= read -r line; do
-	case "$line" in
-	fatal:*)
-		BROKEN+=("$line")
-		;;
-	-*)
-		path=$(echo "$line" | awk '{print $2}')
-		NOT_INIT+=("$path")
-		;;
-	+*)
-		path=$(echo "$line" | awk '{print $2}')
-		OUT_OF_SYNC+=("$path")
-		;;
-	U*)
-		path=$(echo "$line" | awk '{print $2}')
-		MERGE_CONFLICT+=("$path")
-		;;
-	esac
-done <<<"$SUBMODULE_STATUS"
-
-# Always report broken and merge conflicts (these block work)
-if ((${#BROKEN[@]} > 0)); then
-	echo "=== BROKEN SUBMODULES (${#BROKEN[@]}) - will be skipped ==="
-	for msg in "${BROKEN[@]}"; do
-		echo "  $msg"
-	done
+detect_fix_script="$SCRIPT_DIR/git-submodule-detect-and-fix.sh"
+if [[ -x "$detect_fix_script" ]]; then
+	log_verbose "step 0: auto-fix submodule problems via detect-and-fix"
+	# shellcheck disable=SC2086
+	"$detect_fix_script" $DRY_RUN_ARG -l "$ORIGIN_REMOTE" -p "$DEST_REPO_PATH" || {
+		log_verbose "warning: detect-and-fix reported unfixed problems (continuing anyway)"
+	}
+else
+	log_verbose "warning: $detect_fix_script not found, skipping auto-fix"
 fi
-
-if ((${#MERGE_CONFLICT[@]} > 0)); then
-	echo "=== MERGE CONFLICTS (${#MERGE_CONFLICT[@]}) - resolve before running ==="
-	for path in "${MERGE_CONFLICT[@]}"; do
-		echo "  $path"
-	done
-fi
-
-# Report not-initialized (common in large repos with optional submodules)
-if ((${#NOT_INIT[@]} > 0)); then
-	echo "=== NOT INITIALIZED (${#NOT_INIT[@]} submodules) ==="
-	for path in "${NOT_INIT[@]}"; do
-		echo "  $path"
-	done
-fi
-
-# Out of sync is normal during dev — verbose only
-if ((${#OUT_OF_SYNC[@]} > 0)); then
-	log_verbose "=== OUT OF SYNC (${#OUT_OF_SYNC[@]} submodules) ==="
-	for path in "${OUT_OF_SYNC[@]}"; do
-		log_verbose "  $path"
-	done
-fi
-
-echo "--- submodule health: ${#BROKEN[@]} broken, ${#MERGE_CONFLICT[@]} conflicts, ${#NOT_INIT[@]} not-init, ${#OUT_OF_SYNC[@]} out-of-sync ---"
 
 if [[ -n "$REPOS" ]]; then
 	# =========================================================
@@ -449,12 +454,27 @@ else
 
 		popd >/dev/null || true
 	done < <(git submodule foreach --recursive --quiet 'pwd' 2>/dev/null)
+
+	# Step 3.5: Re-commit submodule ref changes caused by Step 3.
+	# Step 3 iterates top-down (git submodule foreach --recursive order),
+	# so rebasing a child changes its SHA AFTER its parent was already
+	# processed. This bottom-up pass captures those stale refs at every
+	# level — not just the top-level parent.
+	log_verbose "step 3.5: re-commit stale submodule refs (bottom-up)"
+	recommit_count=0
+	while IFS= read -r submod_path; do
+		[[ -z "$submod_path" ]] && continue
+		recommit_refs_depth_first "$submod_path" 1
+	done < <(git submodule foreach --quiet 'pwd' 2>/dev/null)
+	if ((recommit_count > 0)); then
+		echo "--- re-committed refs in $recommit_count submodule(s) ---"
+	fi
 fi
 
 # Commit and push updated submodule references in parent repo.
 # The parent repo may itself be a submodule (e.g., app is a submodule of src),
 # so it could be in detached HEAD from a prior `git submodule update`.
-log_verbose "checking for submodule reference changes..."
+log_verbose "checking for submodule reference changes in parent..."
 parent_branch=$(git branch --show-current)
 if [[ -z "$parent_branch" ]]; then
 	parent_default=$(git_default_branch "$ORIGIN_REMOTE")

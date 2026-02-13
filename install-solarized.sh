@@ -13,7 +13,7 @@ SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
 MAC_GIT_ORG="${MAC_GIT_ORG:-"tomislav"}"
 MAC_REPO="${MAC_REPO:-"osx-terminal.app-colors-solarized"}"
 XFCE_GIT_ORG="${XFCE_GIT_ORG:-"sgerrand"}"
-XFCE_REPO="{XFCE_REPO:-xfce4-terminal-colors-solarized}"
+XFCE_REPO="${XFCE_REPO:-xfce4-terminal-colors-solarized}"
 GNOME_GIT_ORG="${GNOME_GIT_ORG:-"Anthony25"}"
 GNOME_REPO="${GNOME_REPO:-"gnome-terminal-colors-solarized"}"
 DIRCOLORS_GIT_ORG="${DIRCOLORS_GIT_ORG:-"seebi"}"
@@ -76,17 +76,17 @@ if [[ $OSTYPE =~ darwin ]]; then
 	# .bashrc and with iterm2 it just calls bashrc so put it there
 	#
 	if ! config_mark "$(config_profile_nonexportable)"; then
-		log_verbose "Adding .dircolors to $PROFILE"
+		log_verbose "Adding .dircolors to $(config_profile_nonexportable)"
 		log_verbose note on Mac assumes gnu path is loaded first
 		config_add "$(config_profile_nonexportable)" <<-'EOF'
-			                if command -v gdircolors >/dev/null; then
-			                    if [[ -r "$HOME/.dircolors" ]]; then eval "$(gdircolors -b "$HOME/.dircolors")"
-			                                                    else eval "$(gdircolors -b)"; fi
-			                    alias ls='ls --color=auto'
-			                    alias grep='grep --color=auto'
-			                    alias fgrep='fgrep --color=auto'
-			                    alias egrep='egrep --color=auto'
-			                fi
+			if command -v gdircolors >/dev/null; then
+			    if [[ -r "$HOME/.dircolors" ]]; then eval "$(gdircolors -b "$HOME/.dircolors")"
+			                                    else eval "$(gdircolors -b)"; fi
+			    alias ls='ls --color=auto'
+			    alias grep='grep --color=auto'
+			    alias fgrep='fgrep --color=auto'
+			    alias egrep='egrep --color=auto'
+			fi
 		EOF
 	fi
 	# do not exit as we will install dircolors for everyone at the end
@@ -160,7 +160,7 @@ log_verbose for all systems install solarized directory colors
 REPO_PATH="$(git_install_or_update "$DIRCOLORS_REPO" "$DIRCOLORS_GIT_ORG")"
 log_verbose checking for ~/.dircolors
 if [[ ! -e "$HOME/.dircolors" ]]; then
-	ln -rs "$REPO_PATH/dircolors.ansi-universal" "$HOME/.dircolors"
+	ln -s "$REPO_PATH/dircolors.ansi-universal" "$HOME/.dircolors"
 	log_verbose "source $HOME/.bashrc to enable dircolors for ls or"
 	log_verbose "restart the shell"
 fi

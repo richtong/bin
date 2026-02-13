@@ -453,6 +453,23 @@ Installs Gazebo and OpenDroneMap. ### `install-gitter.sh`
 
 Installs the Gitter instant messaging tool.
 
+### `install-google-cloud-sdk.sh`
+
+Installs the Google Cloud SDK and core components (`kubectl`,
+`gke-gcloud-auth-plugin`), providing CLI management of GCP resources similar to
+how the AWS CLI manages AWS. Optionally installs
+[GAM](https://github.com/GAM-team/GAM) (Google Workspace Admin Manager) for
+managing Google Workspace users, groups, and organizational units from the
+command line.
+
+```bash
+# Install Google Cloud SDK only (default)
+./install-google-cloud-sdk.sh
+
+# Also install GAM for Google Workspace administration
+./install-google-cloud-sdk.sh -g
+```
+
 ### `install-google-chrome.sh`
 
 Installs Google Chrome and Chrome Remote Desktop.

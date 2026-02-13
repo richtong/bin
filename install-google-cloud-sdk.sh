@@ -23,19 +23,21 @@ DEBUGGING="${DEBUGGING:-false}"
 PACKAGES="${PACKAGES:-"gkgcloud-auth-plugin"}"
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
+INSTALL_GAM="${INSTALL_GAM:-false}"
 INSTALL_DIR="${INSTALL_DIR:-"$HOME/.local/bin"}"
 PROJECT="${PROJECT:-netdrones}"
 # this replace set -e by running exit on any error use for bashdb
 trap 'exit $?' ERR
 OPTIND=1
 export FLAGS="${FLAGS:-""}"
-while getopts "hdv" opt; do
+while getopts "hdvg" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
 			Installs Google Cloud and components
 			    usage: $SCRIPTNAME [ flags ] additional_components (default: $PACKAGES)
-			    flags: -d debug, -v verbose, -h help"
+			    flags: -d debug, -g install GAM (Google Workspace Admin), -h help
+			           -v verbose
 		EOF
 		exit 0
 		;;
@@ -49,6 +51,9 @@ while getopts "hdv" opt; do
 		export VERBOSE
 		# add the -v which works for many commands
 		if $VERBOSE; then export FLAGS+=" -v "; fi
+		;;
+	g)
+		INSTALL_GAM="$($INSTALL_GAM && echo false || echo true)"
 		;;
 	*)
 		echo "no -$opt" >&2
@@ -168,12 +173,14 @@ fi
 log_verbose "Turn off analytics reporting"
 gcloud config set disable_usage_reporting false
 
-log_verbose "install Google Workspace Admin Manager"
-bash <(curl -s -S -L https://gam-shortn.appspot.com/gam-install)
+if $INSTALL_GAM; then
+	log_verbose "install Google Workspace Admin Manager"
+	bash <(curl -s -S -L https://gam-shortn.appspot.com/gam-install)
 
-if ! config_mark; then
-	log_verbose "configure the profile"
-	config_add <<-'EOF'
-		echo "$PATH" | grep -q "bin/gam7" || PATH="$HOME/bin/gam7:$PATH"
-	EOF
+	if ! config_mark; then
+		log_verbose "configure the profile"
+		config_add <<-'EOF'
+			echo "$PATH" | grep -q "bin/gam7" || PATH="$HOME/bin/gam7:$PATH"
+		EOF
+	fi
 fi

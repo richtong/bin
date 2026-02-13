@@ -100,40 +100,22 @@ PACKAGE+=(
 
 package_install "${PACKAGE[@]}"
 
-log_verbose "install node and python helpers"
+log_verbose "neovim python provider (pynvim) is deprecated, most LazyVim plugins are Lua"
+log_verbose "if you need it: uv tool install pynvim"
+log_verbose "ruff-lsp is deprecated, ruff has built-in LSP since v0.5.3"
 
-log_warning "If you are using mise or conda or pipenv then pip install neovim
-all environments"
-log_warning "if you get python3 not found error in neovim the pip install
-neovim"
-# pynvim for deoplete is a dependency of neovim so just need one installations
-PIP_PACKAGE+=(
-	neovim
-	ruff-lsp   # python format, linting
-	pylatexenc # for lazyvim extras render-markdown to render Latex string
-)
-pip_install "${PIP_PACKAGE[@]}"
-
-# needed for not integration
-log_verbose "if you are using mise then you need to npm install neovim locally"
-NODE_PACKAGE+=(
-	neovim
-)
-# global installation is needed for neovim
-node_install -g "${NODE_PACKAGE[@]}"
-
-log_verbose "if using mise then you need ruby locally"
-RUBY_PACKAGE+=(
-	neovim
-)
-gem_install "${RUBY_PACKAGE[@]}"
+# node provider for neovim (rarely needed with modern Lua plugins)
+log_verbose "install neovim node provider"
+if command -v npm >/dev/null; then
+	npm install -g neovim 2>/dev/null || log_warning "npm install neovim failed"
+fi
 
 log_verbose "tiktoken for copilot-chat neovim plugin"
-luarocks install tiktoken_core
+luarocks install tiktoken_core 2>/dev/null || log_warning "luarocks tiktoken_core failed"
 
-log_verbose "if you are using Latex, then install the biblml"
-if command -v latex >/dev/null; then
-	sudo tlmgr install latexmk
+log_verbose "latexmk for LazyVim vimtex (installed by install-latex.sh)"
+if ! command -v latexmk >/dev/null; then
+	"$SCRIPT_DIR/install-latex.sh" || log_warning "install-latex.sh failed, run it manually for vimtex support"
 fi
 
 # log_verbose "install IDE tools done by install.sh"

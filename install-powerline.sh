@@ -59,10 +59,10 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 source_lib lib-install.sh lib-util.sh lib-config.sh
 
-log_verbose "install powerline-go and powerline-status packages"
-pip_install powerline-status powerline-gitstatus
-
-package_install powerline-go svn
+# powerline-go is a Go binary (no Python needed) installed via brew
+# powerline-status (Python) is only needed for legacy -l flag path
+# svn was needed for old homebrew/cask-fonts tap, fonts are in main tap since June 2022
+package_install powerline-go
 
 if in_os mac; then
 	FONT=(
@@ -179,12 +179,30 @@ if ! $INSTALL_POWERLINE; then
 	log_exit "success installing vim-airline and powerline-go"
 fi
 
-log_warning "powerline-status does not work with python 3.9"
+log_warning "legacy powerline-status: does not work with python 3.9, prefer powerline-go"
 log_verbose "Installing Powerline and Vim addon"
 
-log_verbose "installing powerline control scripts"
-location="$(pip show powerline-status | grep Location | awk '{print $2}')"/powerline
-log_verbose "powerline completion script at $location"
+# PEP 668 (Python 3.12+) blocks system pip installs, use uv tool instead
+# powerline-gitstatus is injected into the same uv environment as powerline-status
+log_verbose "installing powerline-status and powerline-gitstatus via uv"
+if ! command -v uv >/dev/null; then
+	log_warning "uv not found, install with: brew install uv"
+	log_exit 1 "uv required for powerline-status installation"
+fi
+# --with injects powerline-gitstatus into the same venv as powerline-status
+uv tool install powerline-status --with powerline-gitstatus 2>/dev/null ||
+	log_warning "powerline-status install failed"
+
+# find powerline package location in uv tools venv
+# (pip show fails under PEP 668, and system python can't see uv tool packages)
+log_verbose "locating powerline control scripts"
+uv_tool_dir="$(uv tool dir 2>/dev/null)"
+# shellcheck disable=SC2086
+location="$(echo "$uv_tool_dir"/powerline-status/lib/python*/site-packages/powerline)"
+if [[ ! -d $location ]]; then
+	log_error 2 "cannot find powerline package in uv tools at $uv_tool_dir"
+fi
+log_verbose "powerline at $location"
 
 powerline="$location/bindings/bash/powerline.sh"
 if [[ ! -e $powerline ]]; then

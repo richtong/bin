@@ -17,7 +17,7 @@ REPO_EMAIL="${REPO_EMAIL:-"$REPO_USER@$REPO_DOMAIN"}"
 
 USER_ORG="${USER_ORG:-tongfamily}"
 
-DOCKER_INSTALL="${DOCKER_INSTALL:-docker}"
+DOCKER_INSTALL="${DOCKER_INSTALL:-none}"
 DOCKER_LOGIN="${DOCKER_LOGIN:-true}"
 DOCKER_USER="${DOCKER_USER:-richt}"
 DOCKER_TOKEN_URI="${DOCKER_TOKEN_URI:-"op://<vault>/Docker Container Registry - $DOCKER_USER/token"}"
@@ -75,7 +75,7 @@ while getopts "a:b:c:def:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
 				-y $(! $SSH_USE_KEYCHAIN && echo "Keychain" || echo "1Password") for ssh keys
 
 			Login to a container registries docker.io and another registry
-				   -D docker installation [ docker | colima ] (default: $DOCKER_INSTALL)
+				   -D docker installation [ docker | colima | none ] (default: $DOCKER_INSTALL)
 				   -k login to all docker container registries (default: $DOCKER_LOGIN)
 				   -r dockeR.io user name (default: $DOCKER_USER)
 				   -b other container registry url address (default: $OTHER_DOCKER_REGISTRY)
@@ -261,20 +261,26 @@ else
 	log_verbose "Make sure to enable 1Password"
 fi
 
-# Install kubernetes as docker desktop is only a single node
-#"$SCRIPT_DIR/install-kubernetes.sh"
-# Needed for docker for kubernetes minikube
-# "$SCRIPT_DIR/install-xhyve.sh"
-# docker or colima installation
-if [[ $DOCKER_INSTALL =~ docker ]]; then
+# docker or colima installation (default: none to save RAM)
+case "$DOCKER_INSTALL" in
+docker)
+	log_verbose "Installing Docker Desktop"
 	if ! "$BIN_DIR/install-docker.sh"; then
 		log_exit 0 "need to logout and return to get into the docker group"
 	fi
-fi
-"$BIN_DIR/install-docker-alternative.sh" -c
-
-log_verbose "Multiple login to all container registries with -a"
-"$BIN_DIR/login-container-registry.sh"
+	log_verbose "Multiple login to all container registries with -a"
+	"$BIN_DIR/login-container-registry.sh"
+	;;
+colima)
+	log_verbose "Installing Colima (lightweight Docker alternative)"
+	"$BIN_DIR/install-docker-alternative.sh" -c
+	log_verbose "Multiple login to all container registries with -a"
+	"$BIN_DIR/login-container-registry.sh"
+	;;
+*)
+	log_verbose "Skipping docker installation (use -D docker or -D colima to install)"
+	;;
+esac
 
 # install-git-tools needs python
 log_verbose "installing python"
@@ -423,8 +429,10 @@ log_verbose "complete argcomplete parse"
 log_verbose "installing development and devops systems"
 "$SCRIPT_DIR/install-node.sh"
 "$SCRIPT_DIR/install-google-cloud-sdk.sh"
-"$SCRIPT_DIR/install-jupyter.sh"
+# Jupyter not used, use claude instead
+# "$SCRIPT_DIR/install-jupyter.sh"
 "$SCRIPT_DIR/install-google-chrome.sh"
+"$SCRIPT_DIR/install-vscode.sh"
 
 "$SCRIPT_DIR/install-ssh.sh"
 log_verbose Also allow ssh into this machine so you can switch to using consoler
@@ -479,7 +487,7 @@ run_if "$SCRIPT_DIR/$USER_ORG-install.sh"
 # Assumes that personal.git is at the same level as src
 log_verbose Chain to your personal installs
 # https://stackoverflow.com/questions/255898/how-to-iterate-over-arguments-in-a-bash-script
-run_if "$SOURCE_DIR/user/$REPO_USER/bin/user-install.sh" "$@"
+run_if "$SOURCE_DIR/user/$USER/bin/user-install.sh" "$@"
 
 # not sure this is needed
 # log_verbose "Now chain to .rc"

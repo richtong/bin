@@ -51,9 +51,24 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh
 
 if in_os mac; then
-	log_verbose "Rectange shortcuts are CTRL-OPTION-{uijk} for quadrants"
 	package_install rectangle
-	log_warning "If using dotfiles, then symlink ~/Library/Preferences/com.knollsoft.Rectangle.plist"
+
+	# Configure Rectangle sixth-window shortcuts: Ctrl+Alt+{5,6,7,8,9,0}
+	# plist key names from Rectangle WindowAction.swift enum cases
+	# modifierFlags 786432 = Control (262144) + Option (524288)
+	if ! plist_mark com.knollsoft.Rectangle; then
+		log_verbose "setting Rectangle sixth-window shortcuts"
+		plist_add com.knollsoft.Rectangle <<-EOF
+			topLeftSixth -dict keyCode 23 modifierFlags 786432
+			topCenterSixth -dict keyCode 22 modifierFlags 786432
+			topRightSixth -dict keyCode 26 modifierFlags 786432
+			bottomLeftSixth -dict keyCode 28 modifierFlags 786432
+			bottomCenterSixth -dict keyCode 25 modifierFlags 786432
+			bottomRightSixth -dict keyCode 29 modifierFlags 786432
+		EOF
+	else
+		log_verbose "Rectangle already configured, skipping"
+	fi
 elif in_os linux && ! in_os docker; then
 	echo "linux desktop environment=$(desktop_environment)"
 	# if the two listed are not good enough try i3

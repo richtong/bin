@@ -265,8 +265,8 @@ if $COLIMA; then
 			colima delete -f --profile k8s 2>/dev/null || true
 		fi
 
-		log_verbose "shutting colima down, colima start to use it"
-		colima stop || log_warning "colima stop failed"
+		log_verbose "Enable colima to start on login"
+		brew services start colima 2>/dev/null || log_warning "could not enable colima service"
 	fi
 
 fi
