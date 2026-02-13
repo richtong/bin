@@ -244,7 +244,8 @@ auto_commit_depth_first() {
 	if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
 		echo "${indent}auto-commit: $name (dirty, depth=$depth)"
 		# shellcheck disable=SC2086
-		$DRY_RUN git add -A
+		# Use -u (not -A) to avoid re-adding orphan gitlinks removed by detect-and-fix
+		$DRY_RUN git add -u
 		# shellcheck disable=SC2086
 		$DRY_RUN git commit -m "$COMMIT_MSG" ||
 			log_verbose "${indent}warning: $name commit failed"
@@ -360,7 +361,8 @@ if [[ -n "$REPOS" ]]; then
 		if $COMMIT_DIRTY; then
 			if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
 				echo "auto-commit: $repo (dirty)"
-				$DRY_RUN git add -A
+				# Use -u (not -A) to avoid re-adding orphan gitlinks removed by detect-and-fix
+				$DRY_RUN git add -u
 				$DRY_RUN git commit -m "$COMMIT_MSG" || log_verbose "warning: $repo commit failed"
 			fi
 		fi
@@ -398,7 +400,7 @@ else
 	# Step 2.5: Auto-commit dirty submodules (if -a flag is set).
 	# Depth-first: recurses into nested submodules and commits from
 	# leaves upward, so parent submodules see new commits from children
-	# when they run git add -A. Uses non-recursive foreach at each
+	# when they run git add -u. Uses non-recursive foreach at each
 	# level to skip broken .gitmodules entries gracefully.
 	if $COMMIT_DIRTY; then
 		log_verbose "step 2.5: auto-committing dirty submodules (depth-first)"
@@ -486,7 +488,8 @@ fi
 # any dirty files in the parent working tree (if -a flag).
 if $COMMIT_DIRTY && [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
 	log_verbose "auto-committing all changes in parent repo (dirty + submodule refs)"
-	$DRY_RUN git add -A
+	# Use -u (not -A) to avoid re-adding orphan gitlinks removed by detect-and-fix
+	$DRY_RUN git add -u
 	$DRY_RUN git commit -m "$COMMIT_MSG" || log_verbose "warning: parent commit failed"
 	$DRY_RUN git pull --rebase || true
 	$DRY_RUN git push
