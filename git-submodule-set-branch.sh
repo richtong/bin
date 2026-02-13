@@ -126,11 +126,9 @@ while IFS=$'\t' read -r abs_path toplevel sm_path; do
 	fi
 done < <(git submodule foreach --recursive --quiet 'printf "%s\t%s\t%s\n" "$(pwd)" "$toplevel" "$sm_path"' 2>/dev/null)
 
-# Update submodules to track the branches we just set.
-# Allow partial failure (broken nested submodules should not block).
-log_verbose "updating submodules to track set branches"
-# shellcheck disable=SC2086
-$DRY_RUN git submodule update --init --recursive --remote ||
-	log_warning "some submodules failed to update"
-
-log_verbose "done — review .gitmodules and commit the changes"
+# Note: we intentionally do NOT run `git submodule update` here.
+# set-branch only configures .gitmodules tracking entries.
+# The caller (e.g., commit-push.sh) runs update.sh separately,
+# which avoids duplicating the expensive --init --recursive --remote
+# call and its fatal errors for inaccessible repos.
+log_verbose "done — .gitmodules updated, caller handles checkout"

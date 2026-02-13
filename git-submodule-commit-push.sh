@@ -377,11 +377,33 @@ if [[ -n "$REPOS" ]]; then
 else
 	# =========================================================
 	# RECURSIVE MODE: delegates to other scripts, then pushes.
-	# 1. set-branch.sh  → configure .gitmodules tracking
-	# 2. update.sh -R   → init + sync + switch default + pull --rebase
-	# 3. foreach         → upstream rebase + push (unique to commit-push)
+	# 0.5 auto-commit   → commit dirty submodules BEFORE update
+	# 1.  set-branch.sh → configure .gitmodules tracking
+	# 2.  update.sh -R  → init + sync + switch default + pull --rebase
+	# 3.  foreach        → upstream rebase + push (unique to commit-push)
+	# 3.5 re-commit refs → bottom-up ref propagation after push
 	# =========================================================
 	log_verbose "recursive mode: all submodules"
+
+	# Step 0.5: Auto-commit dirty submodules BEFORE update (if -a flag).
+	# Must run before Steps 1-2 because git submodule update --init
+	# --recursive refuses to checkout over uncommitted changes, causing
+	# fatal errors for every dirty submodule.
+	# Depth-first: recurses into nested submodules and commits from
+	# leaves upward, so parent submodules see new commits from children
+	# when they run git add -u. Uses non-recursive foreach at each
+	# level to skip broken .gitmodules entries gracefully.
+	if $COMMIT_DIRTY; then
+		log_verbose "step 0.5: auto-committing dirty submodules (depth-first, before update)"
+		dirty_count=0
+		while IFS= read -r submod_path; do
+			[[ -z "$submod_path" ]] && continue
+			auto_commit_depth_first "$submod_path" 1
+		done < <(git submodule foreach --quiet 'pwd' 2>/dev/null)
+		echo "--- auto-committed $dirty_count dirty submodule(s) ---"
+	else
+		log_verbose "skipping dirty submodule commit (pass -a to enable)"
+	fi
 
 	# Step 1: Set default branch tracking via the dedicated script.
 	log_verbose "step 1: set default branch tracking for submodules"
@@ -396,23 +418,6 @@ else
 	# shellcheck disable=SC2086
 	"$SCRIPT_DIR/git-submodule-update.sh" -R $DRY_RUN_ARG -l "$ORIGIN_REMOTE" -p "$DEST_REPO_PATH" ||
 		log_verbose "warning: update script had failures"
-
-	# Step 2.5: Auto-commit dirty submodules (if -a flag is set).
-	# Depth-first: recurses into nested submodules and commits from
-	# leaves upward, so parent submodules see new commits from children
-	# when they run git add -u. Uses non-recursive foreach at each
-	# level to skip broken .gitmodules entries gracefully.
-	if $COMMIT_DIRTY; then
-		log_verbose "step 2.5: auto-committing dirty submodules (depth-first)"
-		dirty_count=0
-		while IFS= read -r submod_path; do
-			[[ -z "$submod_path" ]] && continue
-			auto_commit_depth_first "$submod_path" 1
-		done < <(git submodule foreach --quiet 'pwd' 2>/dev/null)
-		echo "--- auto-committed $dirty_count dirty submodule(s) ---"
-	else
-		log_verbose "skipping dirty submodule commit (pass -a to enable)"
-	fi
 
 	# Step 3: Upstream rebase + push for each submodule.
 	# After update.sh, submodules should be on default branch with latest pulled.
