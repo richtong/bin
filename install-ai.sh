@@ -179,8 +179,8 @@ if in_os mac; then
 	log_verbose "Mac installs"
 
 	PACKAGE+=(
-		openclaw     # openclaw Mac interface
-		openclaw-cli # the cli
+		# openclaw     # moved to install-openclaw.sh
+		# openclaw-cli # moved to install-openclaw.sh
 		qwen-code    #  claude with qwen backend
 		# appflowy        # project manager based on ai (don't ever use)
 		# fig - command completion and dotfile manager (bought by Amazon and closed)
@@ -403,10 +403,10 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 	ENVRC
 fi
 
-log_verbose "OpenClaw setup"
+log_verbose "OpenClaw setup moved to install-openclaw.sh"
 log_verbose " run claude setup-token and copy the OAUTH token and paste in next"
 claude setup-token
-openclaw onboard --install-daemon
+# openclaw onboard moved to install-openclaw.sh
 
 log_verbose "Install Claude code router config assume environment is set with API Keys"
 log_verbose "Install the dashscope transformer"
@@ -969,6 +969,9 @@ fi
 
 # log_verbose "install comfyUI and models"
 # "$BIN_DIR/install-comfyui.sh"
+
+log_verbose "install OpenClaw bridge with Claude Code"
+"$BIN_DIR/install-openclaw.sh"
 
 log_verbose "install Jupyter so open-webui can run code there"
 "$BIN_DIR/install-jupyter.sh"
