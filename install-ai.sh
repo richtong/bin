@@ -30,7 +30,7 @@ while getopts "hdvx" opt; do
 				   -d $(! $DEBUGGING || echo "no ")debugging
 				   -v $(! $VERBOSE || echo "not ")verbose
 			           -x $(! $EXTRAS || echo "no ")extras like Comfy etc
-			EOF
+		EOF
 		exit 0
 		;;
 	d)
@@ -76,32 +76,32 @@ fi
 
 PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
-	aider                   # https://openalternative.co/alternatives/cursor
-	charmbracelet/tap/crush # They tried to hijack opencode, do not use
-	claude                  # Anthropic's Claude AI assistant
-	claude-code             # claude coder
-	claude-code-router      # claude coder used with GLM 4.6
-	codex                   # openai cli tool
-	comfyui                 # ComfyUI - local audio/video
-	cursor                  # pair programming using VScode, takes over the $(code)
-	ffmpeg                  # needed by open-webui and whisper
-	gemini-cli              # gemini coder
-	llama.cpp               # underlying server to ollama
-	llm                     # Simon Willison llm system
-	loom                    # screen and demo recording
-	ollama                  # ollama replacing with llama.cpp or mlx
-	microsoft-edge          # browser has ai features in it
-	google-chrome           # has google ai features in it
-	mostlygeek/llama-swap   # dynamic swap llama.cpp
-	opencode                # opencode not to be confused with charm
-	raycast                 # spotlight super charged -- free till Aug 2026
-	tabbyml/tabby/tabby     # tabby serve --device metal --model StarCoder-1B
-	pearai                  # powered by Roo Code auto routing by Y-Cominator
-	tika                    # Apache tika content extractor command line
-	void                    # ai coder
-	warp                    # ai-based shell
-	yt-dlp                  # Youtube Subtitles downloader
-	zed                     # yet another ai editor
+	# aider                   # https://openalternative.co/alternatives/cursor
+	# charmbracelet/tap/crush # They tried to hijack opencode, do not use
+	claude             # Anthropic's Claude AI assistant
+	claude-code        # claude coder
+	claude-code-router # claude coder used with GLM 4.6
+	codex              # openai cli tool
+	# comfyui                 # ComfyUI - local audio/video
+	# cursor                  # pair programming using VScode, takes over the $(code)
+	ffmpeg     # needed by open-webui and whisper
+	gemini-cli # gemini coder
+	llama.cpp  # underlying server to ollama
+	# llm                     # Simon Willison llm system
+	loom                  # screen and demo recording
+	ollama                # ollama replacing with llama.cpp or mlx
+	microsoft-edge        # browser has ai features in it
+	google-chrome         # has google ai features in it
+	mostlygeek/llama-swap # dynamic swap llama.cpp
+	opencode              # opencode not to be confused with charm
+	# raycast                 # spotlight super charged -- free till Aug 2026
+	# tabbyml/tabby/tabby     # tabby serve --device metal --model StarCoder-1B
+	# pearai                  # powered by Roo Code auto routing by Y-Cominator
+	# tika                    # Apache tika content extractor command line
+	# void                    # ai coder
+	# warp                    # ai-based shell
+	yt-dlp # Youtube Subtitles downloader
+	# zed                     # yet another ai editor
 
 )
 

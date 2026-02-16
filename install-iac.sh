@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 ## vim: set noet ts=4 sw=4:
 ##
-## Install Terraform and Packer
+## Install Infrastructure as Code tools (OpenTofu and Packer)
 ##
-## Including AWS and GGloud providers
-## https://learn.hashicorp.com/terraform/getting-started/install.html
+## https://opentofu.org/docs/intro/install/
 ##@author Rich Tong
 ##@returns 0 on success
 #
@@ -21,7 +20,7 @@ while getopts "hdv" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Installs Terraform
+			Installs Infrastructure as Code tools (OpenTofu, Packer)
 			    usage: $SCRIPTNAME [ flags ]
 			                -h help
 			               -d $(! $DEBUGGING || echo "no ")debugging
@@ -50,17 +49,14 @@ shift $((OPTIND - 1))
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 source_lib lib-mac.sh lib-util.sh lib-install.sh lib-config.sh
 
-package_install terraform packer
+package_install opentofu packer
 
-#if ! terraform -install-autocomplete; then
-#    log_verbose autocomplete already installed
-#fi
 # note that completions are exported to subshells so they can all be in profile
 # note command completions are bash idea not .profile
 # so goes into .bash_profile for macos and .bashrc for ubuntu
 if ! config_mark "$(config_profile_for_bash)"; then
 	config_add "$(config_profile_for_bash)" <<-'EOF'
-		command -v terraform >/dev/null && complete -C "$(brew --prefix)/terraform" terraform
+		command -v tofu >/dev/null && complete -C "$(command -v tofu)" tofu
 	EOF
 fi
 

@@ -62,17 +62,36 @@ PACKAGE+=(
 log_verbose "Install ${PACKAGE[*]}"
 package_install "${PACKAGE[@]}"
 
+# Auth check: env var, 1Password plugin, saved config, or interactive init
+# In bash scripts, the zsh alias 'doctl -> op plugin run -- doctl' is not
+# available, so we need to route through op explicitly when using 1Password.
+USE_OP=false
 if [[ ! -v DIGITALOCEAN_ACCESS_TOKEN ]]; then
-	if command -v op >/dev/null; then
-		if ! op plugin init doctl; then
-			log_verbose "No DIGITALOCEAN_ACCESS_TOKEN add one"
-			doctl auth init
-		fi
+	if command -v op >/dev/null && op plugin run -- doctl account get >/dev/null 2>&1; then
+		log_verbose "doctl authenticated via 1Password plugin"
+		USE_OP=true
+	elif doctl account get >/dev/null 2>&1; then
+		log_verbose "doctl already authenticated via saved config"
+	elif [[ -t 0 ]]; then
+		log_verbose "No authentication found, running doctl auth init"
+		doctl auth init
+	else
+		log_warning "doctl not authenticated and not in interactive terminal"
+		log_warning "Set DIGITALOCEAN_ACCESS_TOKEN or run 'doctl auth init' manually"
 	fi
 fi
 
+# Wrapper to route doctl through 1Password plugin when needed
+run_doctl() {
+	if $USE_OP; then
+		op plugin run -- doctl "$@"
+	else
+		doctl "$@"
+	fi
+}
+
 # https://docs.digitalocean.com/reference/doctl/how-to/install/
-doctl serverless install
+run_doctl serverless install
 
 # https://github.com/digitalocean/doctl?tab=readme-ov-file#enabling-shell-auto-completion
 log_verbose "if in MacOS, then completion installed automatically"

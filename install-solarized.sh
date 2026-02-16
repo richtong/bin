@@ -16,7 +16,7 @@ XFCE_GIT_ORG="${XFCE_GIT_ORG:-"sgerrand"}"
 XFCE_REPO="${XFCE_REPO:-xfce4-terminal-colors-solarized}"
 GNOME_GIT_ORG="${GNOME_GIT_ORG:-"Anthony25"}"
 GNOME_REPO="${GNOME_REPO:-"gnome-terminal-colors-solarized"}"
-DIRCOLORS_GIT_ORG="${DIRCOLORS_GIT_ORG:-"seebi"}"
+DIRCOLORS_GIT_ORG="${DIRCOLORS_GIT_ORG:-"tne-ai"}"
 DIRCOLORS_REPO="${DIRCOLORS_REPO:-"dircolors-solarized"}"
 OPTIND=1
 while getopts "hdvw:" opt; do

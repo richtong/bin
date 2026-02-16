@@ -187,7 +187,7 @@ PLUGIN+=(
 	ssh        # host completion from ..ssh/config
 	# sudo       # ESC twice to add sudo to previous command (too annoying)
 	tailscale # completions
-	terraform # terraform - tfa for apply, tfv for validate...
+	# terraform removed - migrated to opentofu (listed above)
 	themes
 	thefuck    # ESC twice to correct command (conflicts with sudo plugin do not use together)
 	tmux       #  ts for tmus attach -t, tl: tmux list-sessions
