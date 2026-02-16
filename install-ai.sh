@@ -13,13 +13,14 @@ set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 CIVITAI_CLI_CONFIG_DIR="${CIVITAI_CLI_CONFIG_DIR:-"$HOME/.config/civit-cli-manager"}"
 COMFYUI_USER_DIR="${COMFYUI_USER_DIR:-"$HOME/ComfyUI"}"
 EXTRAS="${EXTRAS:-false}"
+FORCE="${FORCE:-false}"
 
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 OPTIND=1
 export FLAGS="${FLAGS:-""}"
-while getopts "hdvx" opt; do
+while getopts "hdvxf" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -30,6 +31,7 @@ while getopts "hdvx" opt; do
 				   -d $(! $DEBUGGING || echo "no ")debugging
 				   -v $(! $VERBOSE || echo "not ")verbose
 			           -x $(! $EXTRAS || echo "no ")extras like Comfy etc
+			           -f $(! $FORCE || echo "no ")force update of JSON config files
 		EOF
 		exit 0
 		;;
@@ -46,6 +48,9 @@ while getopts "hdvx" opt; do
 		;;
 	x)
 		EXTRAS="$($EXTRAS && echo false || echo true)"
+		;;
+	f)
+		FORCE="$($FORCE && echo false || echo true)"
 		;;
 	*)
 		echo "no flag -$opt"
@@ -410,7 +415,9 @@ ccr-dashscope
 mkdir -p "$HOME/.claude-code-router"
 # https://www.reddit.com/r/LocalLLaMA/comments/1lbd2jy/what_llm_is_everyone_using_in_june_2025/
 # https://github.com/Kilo-Org/kilocode/issues/2490#issuecomment-3333675899
-if ! config_mark "$HOME/.claude-code-router/config.json"; then
+# ccr accepts JSONC (JSON with // comments) so use "//" as config_mark prefix
+$FORCE && rm -f "$HOME/.claude-code-router/config.json"
+if ! config_mark "$HOME/.claude-code-router/config.json" "//"; then
 	log_verbose "We blow away the dashscope config but it does the transformer installation"
 	config_add "$HOME/.claude-code-router/config.json" <<-"EOF"
 
@@ -426,42 +433,34 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		    }
 		  ],
 		  "Providers": [
-		            {
-		            "name": "z.ai",
-		            "api_base_url": "https://api.z.ai/api/anthropic/v1/messages",
-		                "api_key": "$Z_AI_API_KEY",
-		                "models": [
-		                  "glm-4.6",
-		                  "glm-4.5-air"
-		                ],
-		                "transformer": {
-		                  "use": [
-		                    "Anthropic"
-		                    ]
-		                  }
-		          },
-		            {
+		    {
+		      "name": "z.ai",
+		      "api_base_url": "https://api.z.ai/api/anthropic/v1/messages",
+		      "api_key": "$Z_AI_API_KEY",
+		      "models": ["glm-5", "glm-4.7", "glm-4.7-flash"],
+		      "transformer": {
+		        "use": ["Anthropic"]
+		      }
+		    },
+		    {
 		      "name": "dashscope",
 		      "api_base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
 		      "api_key": "$DASHSCOPE_API_KEY",
-		      "models": [
-		        "qwen3-coder-plus"
-		      ],
+		      "models": ["qwen3-coder-plus", "qwen3-coder-flash"],
 		      "transformer": {
-		        "use": [
-		          "dashscope"
-		        ]
+		        "use": ["dashscope"]
 		      }
 		    },
 		    {
 		      "name": "openrouter",
 		      "api_base_url": "https://openrouter.ai/api/v1/chat/completions",
-		      "api_key": "\$OPENROUTER_API_KEY",
+		      "api_key": "$OPENROUTER_API_KEY",
 		      "models": [
-		        "qwen/qwen3-coder:online",
-		        "moonshot/kimi-k2:online",
-		        "qwen/qwen3-coder:free",
-		        "moonshot/kimi-k2:free"
+		        "qwen/qwen3-coder-next",
+		        "moonshotai/kimi-k2.5",
+		        "deepseek/deepseek-v3.2",
+		        "qwen/qwen3-coder-next:free",
+		        "deepseek/deepseek-v3.2:free"
 		      ],
 		      "transformer": {
 		        "use": ["openrouter"]
@@ -485,8 +484,8 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		      "api_key": "ollama",
 		      "models": [
 		        "devstral",
-		        "qwen3:32b",
-		        "qwen3:30b-a3b,gemma3_27b",
+		        "qwen3-coder-next",
+		        "glm4.7",
 		        "cogito:32b"
 		      ]
 		    },
@@ -494,20 +493,20 @@ if ! config_mark "$HOME/.claude-code-router/config.json"; then
 		      "name": "gemini",
 		      "api_base_url": "https://generativelanguage.googleapis.com/v1beta/models/",
 		      "api_key": "$GEMINI_API_KEY",
-		      "models": ["gemini-2.5-flash", "gemini-3-pro"],
+		      "models": ["gemini-3-flash-preview", "gemini-3-pro-preview"],
 		      "transformer": {
 		        "use": ["gemini"]
 		      }
 		    }
 		  ],
 		  "Router": {
-		    "default": "z.ai,glm-4.6",
-		    "background": "z.ai,glm-4.6",
-		    "think": "z.ai,glm-4.6",
-		    "longContext": "z.ai,glm-4.6",
+		    "default": "z.ai,glm-5",
+		    "background": "z.ai,glm-4.7-flash",
+		    "think": "z.ai,glm-5",
+		    "longContext": "z.ai,glm-5",
 		    "longContextThreshold": 262000,
-		    "webSearch": "z.ai,glm-4.6",
-		        "image": "gemini,gemini-3-pro"
+		    "webSearch": "z.ai,glm-5",
+		    "image": "gemini,gemini-3-pro-preview"
 		  }
 		}
 
@@ -899,6 +898,7 @@ MCP_LOCATIONS+=(
 	"$HOME/.lmstudio/mcp.json"
 )
 for config in "${MCP_LOCATIONS[@]}"; do
+	$FORCE && rm -f "$config"
 	if ! config_mark "$config" "{ _comment: " "},"; then
 		config_add "$config" <<-EOF
 			    $MCP_SERVERS
@@ -908,6 +908,7 @@ done
 
 # https://github.com/opencode-ai/opencode
 # https://github.com/charmbracelet/crush do not use
+$FORCE && rm -f "$HOME/.config/crush/crush.json"
 if ! config_mark "$HOME/.config/crush/crush.json"; then
 	config_add "$HOME/.config/crush/crush.json" <<-EOF
 		      {
@@ -931,6 +932,7 @@ fi
 
 # https://github.com/sst/opencode
 # The TUI version of Claude Code
+$FORCE && rm -f "$HOME/.config/opencode/opencode.jsonc"
 if ! config_mark "$HOME/.config/opencode/opencode.jsonc"; then
 	config_add "$HOME/.config/opencode/opencode.jsonc" <<-EOF
 		  {
