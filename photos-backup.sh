@@ -84,6 +84,7 @@ fi
 # overwrite: if file already exists, it will over write it
 # ramdb: auto detected now for network drives
 # shellcheck disable=SC2068
+# --cleanup: deletes photos that were delted in iPHones
 COMMAND=(osxphotos export "$BACKUP_DIR" "${FLAGS[@]}"
 	--force-update
 	--touch-file
@@ -93,7 +94,6 @@ COMMAND=(osxphotos export "$BACKUP_DIR" "${FLAGS[@]}"
 	--preview-if-missing
 	--use-photokit
 	--exiftool
-	--cleanup
 	--retry 3
 	--strip
 	--report osxphotos-export-report.csv

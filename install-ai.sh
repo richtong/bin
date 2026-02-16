@@ -68,13 +68,35 @@ if in_os mac; then
 	log_verbose "Increase macOS process limits for Claude Code and development tools"
 	log_verbose "kern.maxproc is already at macOS compiled-in ceiling (~4000-5000)"
 	log_verbose "ulimit -u soft limit (default ~2666) is the actual bottleneck"
-	# raise soft limit to hard limit in .profile/.zprofile (login shell, no sudo needed)
-	if ! config_mark "$(config_profile)"; then
-		config_add "$(config_profile)" <<-'EOF'
+	# ulimit is per-process and not exportable, so set in each shell's rc file
+	# cannot use login profile (.zprofile/.profile) as ulimit -H is unreliable there
+	if ! config_mark "$(config_profile_nonexportable_zsh)"; then
+		config_add "$(config_profile_nonexportable_zsh)" <<-'EOF'
 			# raise process soft limit to hard limit for Claude Code and dev tools
 			ulimit -u "$(ulimit -Hu)" 2>/dev/null
 		EOF
 	fi
+	if ! config_mark "$(config_profile_nonexportable_bash)"; then
+		config_add "$(config_profile_nonexportable_bash)" <<-'EOF'
+			# raise process soft limit to hard limit for Claude Code and dev tools
+			ulimit -u "$(ulimit -Hu)" 2>/dev/null
+		EOF
+	fi
+fi
+
+# https://code.claude.com/docs/en/agent-teams
+# https://code.claude.com/docs/en/settings
+log_verbose "Enable Claude Code experimental agent teams in login profile"
+if ! config_mark "$(config_profile)" "# " "" "Claude Code experimental"; then
+	config_add "$(config_profile)" <<-'EOF'
+		# Claude Code experimental agent teams (research preview)
+		# https://code.claude.com/docs/en/agent-teams
+		export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
+		# Lazy-load MCP tool schemas on demand instead of at startup
+		# Recovers 30-100k+ tokens of context window
+		# https://paddo.dev/blog/claude-code-hidden-mcp-flag/
+		export ENABLE_EXPERIMENTAL_MCP_CLI=true
+	EOF
 fi
 
 # https://lobehub.com/blog/5-ollama-web-ui-recommendation
@@ -259,6 +281,8 @@ if in_os mac; then
 
 fi
 
+# guard: UVX_PACKAGE only populated inside "if in_os mac", unset on non-Mac
+# ${arr[@]+"${arr[@]}"} avoids "unbound variable" error under set -u
 for package in "${UVX_PACKAGE[@]+"${UVX_PACKAGE[@]}"}"; do
 	uv tool install "$package"
 done
@@ -268,6 +292,7 @@ if command -v amplifier >/dev/null; then
 	amplifier provider use anthropic --model claude-opus-4-5
 fi
 
+# guard: NODE_PACKAGE only populated inside "if in_os mac", unset on non-Mac
 for package in "${NODE_PACKAGE[@]+"${NODE_PACKAGE[@]}"}"; do
 	log_verbose "npm_install $package"
 	npm_install -g "$package"
@@ -286,12 +311,14 @@ declare -A PYTHON_PACKAGE_FLAG+=(
 	# ["open-webui"]="-p 3.12" # include the required python version
 )
 
+# guard: PYTHON_PACKAGE only populated inside "if in_os mac", unset on non-Mac
 for package in "${PYTHON_PACKAGE[@]+"${PYTHON_PACKAGE[@]}"}"; do
 	log_verbose "pipx_install ${PYTHON_PACKAGE_FLAG[$package]:-} $package"
 	# shellcheck disable=SC2086
 	pipx_install ${PYTHON_PACKAGE_FLAG[$package]:-} "$package"
 done
 
+# guard: DMG_PACKAGE only populated inside "if in_os mac", unset on non-Mac
 for download in "${DMG_PACKAGE[@]+"${DMG_PACKAGE[@]}"}"; do
 	log_verbose "download_url_open $download"
 	download_url_open "$download"
@@ -575,6 +602,7 @@ MCP_SERVERS+=$(
 		                  "args" : [
 		                    "mulmocast-vision"
 		                  ],
+		                  "disabled": true,
 		                  "transport": {
 		                    "stdio": true
 		                  },
@@ -589,6 +617,7 @@ MCP_SERVERS+=$(
 		                  "args": [
 		                    "mulmoscript-mcp"
 		                  ],
+		                  "disabled": true,
 		                  "transport": {
 		                    "stdio": true
 		                  },
@@ -603,6 +632,7 @@ MCP_SERVERS+=$(
 		                      "args": [
 		                        "tne-ci-mcp@latest"
 		                      ],
+		                      "disabled": true,
 		                      "env": {
 		                        "AWS_PROFILE": "default"
 		                      },
@@ -616,6 +646,7 @@ MCP_SERVERS+=$(
 		        "-y",
 		        "@browserbasehq/mcp"
 		      ],
+		      "disabled": true,
 		      "env": {
 		        "BROWSERBASE_API_KEY": "$(op item get "Browserbase API Key Dev" --fields "api key" --vault "DevOps" --reveal)",
 		        "BROWSERBASE_PROJECT_ID": "$(op item get "Browserbase Project ID Dev" --fields "project id" --vault "DevOps" --reveal)"
@@ -642,7 +673,7 @@ MCP_SERVERS+=$(
 		        "--storage-path",
 		        "/Users/rich/.arxiv-mcp-server/papers"
 		      ],
-		      "disabled": false,
+		      "disabled": true,
 		      "alwaysAllow": [
 		        "search_papers",
 		        "download_paper",
@@ -656,6 +687,7 @@ MCP_SERVERS+=$(
 		        "-y",
 		        "@modelcontextprotocol/server-brave-search"
 		      ],
+		      "disabled": true,
 		      "env": {
 		        "BRAVE_API_KEY": "$(op item get "Brave API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 		      },
@@ -677,7 +709,7 @@ MCP_SERVERS+=$(
 		        "@modelcontextprotocol/server-memory"
 		      ],
 		      "env": {},
-		      "disabled": false,
+		      "disabled": true,
 		      "alwaysAllow": [
 		        "memory_read",
 		        "memory_write",
@@ -692,7 +724,7 @@ MCP_SERVERS+=$(
 		        "--local-timezone=America/Los_Angeles"
 		      ],
 		      "env": {},
-		      "disabled": false,
+		      "disabled": true,
 		      "alwaysAllow": [
 		        "get_current_time",
 		        "get_timezone"
@@ -707,7 +739,7 @@ MCP_SERVERS+=$(
 		      "env": {
 		        "FIRECRAWL_API_KEY": "$(op item get "FireCrawl API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 		      },
-		      "disabled": false,
+		      "disabled": true,
 		      "alwaysAllow": [
 		        "firecrawl_map",
 		        "firecrawl_crawl",
@@ -727,6 +759,7 @@ MCP_SERVERS+=$(
 		          "args": [
 		            "stdio"
 		          ],
+		          "disabled": true,
 		          "env": {
 		            "GITHUB_PERSONAL_ACCESS_TOKEN": "$(op item get "GitHub Personal Access Token Dev" --fields "token" --vault "DevOps" --reveal)"
 		          },
@@ -744,6 +777,7 @@ MCP_SERVERS+=$(
 		                "exa-mcp-server",
 		                "tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
 		              ],
+		              "disabled": true,
 		              "env": {
 		                  "EXA_API_KEY": "$(op item get "Exa API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 		              }
@@ -755,6 +789,7 @@ MCP_SERVERS+=$(
 		            "-y",
 		            "tavily-mcp@0.2.3"
 		          ],
+		          "disabled": true,
 		          "env": {
 		            "TAVILY_API_KEY": "$(op item get "Tavily API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 		          },
@@ -772,7 +807,7 @@ MCP_SERVERS+=$(
 		              "env": {
 		                "DEFAULT_MINIMUM_TOKENS": ""
 		              },
-		              "disabled": false,
+		              "disabled": true,
 		              "alwaysAllow": [
 		                "resolve-library-id",
 		                "get-library-docs"
@@ -784,7 +819,7 @@ MCP_SERVERS+=$(
 		                  "-y",
 		                  "@modelcontextprotocol/server-sequential-thinking"
 		                ],
-		                "disabled": false,
+		                "disabled": true,
 		                "alwaysAllow": [
 		                  "sequentialthinking"
 		                ]
@@ -796,6 +831,7 @@ MCP_SERVERS+=$(
 		            "-y",
 		            "@modelcontextprotocol/server-google-maps"
 		          ],
+		          "disabled": true,
 		          "env": {
 		            "GOOGLE_MAPS_API_KEY": "$(op item get "Google Maps API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 		          },
@@ -813,7 +849,8 @@ MCP_SERVERS+=$(
 		              "command": "uvx",
 		              "args": [
 		                "comfy-ui-mcp-server"
-		              ]
+		              ],
+		              "disabled": true
 		                  },
 		                "fal-flux-kontext-max": {
 		                  "command": "npx",
@@ -821,6 +858,7 @@ MCP_SERVERS+=$(
 		                    "-y",
 		                    "https://github.com/PierrunoYT/fal-flux-kontext-max-mcp-server.git"
 		                  ],
+		                  "disabled": true,
 		                  "env": {
 		                    "FAL_KEY": "$(op item get 'FAL Key Dev' --fields 'api key' --vault 'DevOps' --reveal)"
 		                  }
@@ -829,9 +867,11 @@ MCP_SERVERS+=$(
 		                        "command": "npx",
 		                        "args": [
 		                          "@playwright/mcp@latest"
-		                        ]
+		                        ],
+		                        "disabled": true
 		                    },
 		                      "skyvern": {
+		                          "disabled": true,
 		                          "env": {
 		                            "SKYVERN_BASE_URL": "https://api.skyvern.com",
 		                            "SKYVERN_API_KEY_ENV": "\${env:SKYVERN_API_KEY}",
@@ -853,6 +893,7 @@ MCP_SERVERS+=$(
 		                              "@anaisbetts/mcp-installer",
 		                              "@anaisbetts/mcp-youtube"
 		                            ],
+		                            "disabled": true,
 		                            "alwaysAllow": [
 		                              "install_repo_mcp_server",
 		                              "install_local_mcp_server"
@@ -865,6 +906,7 @@ MCP_SERVERS+=$(
 		        "-y",
 		        "@z_ai/mcp-server"
 		      ],
+		      "disabled": true,
 		      "env": {
 		        "Z_AI_API_KEY": "$(op item get 'Z.ai API Key Dev' --fields 'api key' --vault 'DevOps' --reveal)",
 		        "Z_AI_MODE": "ZAI"
@@ -873,6 +915,7 @@ MCP_SERVERS+=$(
 		    "web-search-prime": {
 		      "type": "http",
 		      "url": "https://api.z.ai/api/mcp/web_search_prime/mcp",
+		      "disabled": true,
 		      "headers": {
 		        "Authorization": "Bearer $(op item get 'Z.ai API Key Dev' --fields 'api key' --vault 'DevOps' --reveal)"
 		      }
@@ -888,8 +931,7 @@ MCP_LOCATIONS+=(
 	"$HOME/.gemini/settings.json"
 	# OpenWebUI MCPO server converts MCP to an OpenAI API Comaptible Server
 	"$HOME/.config/mcp/claude-desktop.json"
-	# Claude Code MCP servers
-	"$HOME/.claude.json"
+	# Claude Code MCP servers are installed via "claude mcp add-json" below
 	# Claude Desktop MCP config files
 	"$HOME/Library/Application Support/Claude Desktop/claude-desktop.json"
 	# Roo Code, Cline, TNE Compass in VSCode or Code
@@ -905,6 +947,116 @@ for config in "${MCP_LOCATIONS[@]}"; do
 		EOF
 	fi
 done
+
+# Install MCP servers into Claude Code via "claude mcp add"
+# Servers are enabled on install (no --disabled flag in CLI)
+# Env vars use ${VAR} references resolved at runtime by Claude Code
+# CLAUDECODE= unsets the nested-session guard so we can call claude from here
+log_warning "MCP servers installed ENABLED. Set ENABLE_EXPERIMENTAL_MCP_CLI=true"
+log_warning "in .profile to lazy-load schemas and save 30-100k+ tokens of context"
+log_verbose "Installing MCP servers into Claude Code (user scope)"
+
+# shellcheck disable=SC2016
+{
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'OPENAI_API_KEY=${OPENAI_API_KEY}' \
+	-e 'REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}' \
+	-e 'ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}' \
+	mulmocast-vision -- npx mulmocast-vision
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'OPENAI_API_KEY=${OPENAI_API_KEY}' \
+	-e 'REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}' \
+	-e 'ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}' \
+	mulmocast-mcp -- npx mulmoscript-mcp
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'AWS_PROFILE=default' \
+	tne-ci -- npx tne-ci-mcp@latest
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'BROWSERBASE_API_KEY=${BROWSERBASE_API_KEY}' \
+	-e 'BROWSERBASE_PROJECT_ID=${BROWSERBASE_PROJECT_ID}' \
+	browserbase -- npx -y @browserbasehq/mcp
+
+CLAUDECODE= claude mcp add -s user \
+	arxiv -- uvx arxiv-mcp-server --storage-path "$HOME/.arxiv-mcp-server/papers"
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'BRAVE_API_KEY=${BRAVE_API_KEY}' \
+	brave-search -- npx -y @modelcontextprotocol/server-brave-search
+
+CLAUDECODE= claude mcp add -s user \
+	cli-mcp-server -- uvx cli-mcp-server
+
+CLAUDECODE= claude mcp add -s user \
+	memory -- npx -y @modelcontextprotocol/server-memory
+
+CLAUDECODE= claude mcp add -s user \
+	time -- uvx mcp-server-time --local-timezone=America/Los_Angeles
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}' \
+	firecrawl -- npx -y firecrawl-mcp
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'GITHUB_PERSONAL_ACCESS_TOKEN=${GITHUB_PERSONAL_ACCESS_TOKEN}' \
+	github -- /opt/homebrew/bin/github-mcp-server stdio
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'EXA_API_KEY=${EXA_API_KEY}' \
+	exa -- npx -y exa-mcp-server \
+	"tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'TAVILY_API_KEY=${TAVILY_API_KEY}' \
+	tavily -- npx -y tavily-mcp@0.2.3
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'DEFAULT_MINIMUM_TOKENS=' \
+	context7 -- npx -y @upstash/context7-mcp
+
+CLAUDECODE= claude mcp add -s user \
+	sequentialthinking -- npx -y @modelcontextprotocol/server-sequential-thinking
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY}' \
+	google-maps -- npx -y @modelcontextprotocol/server-google-maps
+
+CLAUDECODE= claude mcp add -s user \
+	comfy-ui-mcp-server -- uvx comfy-ui-mcp-server
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'FAL_KEY=${FAL_KEY}' \
+	fal-flux-kontext-max -- npx -y \
+	"https://github.com/PierrunoYT/fal-flux-kontext-max-mcp-server.git"
+
+CLAUDECODE= claude mcp add -s user \
+	playwright -- npx @playwright/mcp@latest
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'SKYVERN_BASE_URL=https://api.skyvern.com' \
+	-e 'SKYVERN_API_KEY=${SKYVERN_API_KEY}' \
+	skyvern -- PATH_TO_PYTHON -m skyvern run mcp
+
+CLAUDECODE= claude mcp add -s user \
+	youtube -- npx -y @anaisbetts/mcp-installer @anaisbetts/mcp-youtube
+
+CLAUDECODE= claude mcp add -s user \
+	-e 'Z_AI_API_KEY=${Z_AI_API_KEY}' \
+	-e 'Z_AI_MODE=ZAI' \
+	zai-mcp-server -- npx -y @z_ai/mcp-server
+
+CLAUDECODE= claude mcp add -s user -t http \
+	-H "Authorization: Bearer \${Z_AI_API_KEY}" \
+	web-search-prime https://api.z.ai/api/mcp/web_search_prime/mcp
+
+}
+
+log_warning "All MCP servers installed ENABLED — disable unused ones to save context"
+log_verbose "List servers: claude mcp list"
+log_verbose "Remove server: claude mcp remove <name>"
 
 # https://github.com/opencode-ai/opencode
 # https://github.com/charmbracelet/crush do not use

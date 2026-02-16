@@ -99,3 +99,21 @@ REPO_PATH="$(git_install_or_update "https://github.com/mbadolato/iTerm2-Color-Sc
 log_verbose "Install customer iterm2 colors"
 log_verbose "REPO_PATH: $REPO_PATH"
 "$REPO_PATH/tools/import-scheme.sh" Cyberdyne Nord
+
+# https://github.com/mkusaka/it2
+# https://iterm2.com/python-api/
+# it2 lets Claude Code and other AI agents manage iTerm2 terminals
+# programmatically: create sessions, send commands, monitor output, etc.
+log_verbose "Enable iTerm2 Python API for Claude to manage terminals"
+defaults write com.googlecode.iterm2 EnableAPIServer -bool true
+log_verbose "iTerm2 Python API enabled (restart iTerm2 to take effect)"
+
+log_verbose "Install it2 CLI for AI agents to control iTerm2 sessions"
+UVX_PACKAGE+=(
+	it2 # iTerm2 Python API CLI for Claude to manage terminals
+)
+
+# guard: ${arr[@]+"${arr[@]}"} avoids "unbound variable" under set -u if array unset
+for package in "${UVX_PACKAGE[@]+"${UVX_PACKAGE[@]}"}"; do
+	uv tool install "$package"
+done
