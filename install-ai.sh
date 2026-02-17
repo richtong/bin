@@ -431,15 +431,37 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 fi
 
 log_verbose "OpenClaw setup moved to install-openclaw.sh"
-log_verbose " run claude setup-token and copy the OAUTH token and paste in next"
-claude setup-token
+# claude setup-token is interactive (prompts for OAuth token paste)
+# skip in non-interactive/batch mode, run manually: claude setup-token
+if [[ -t 0 ]]; then
+	log_verbose " run claude setup-token and copy the OAUTH token and paste in next"
+	claude setup-token
+else
+	log_verbose "Skipping claude setup-token (non-interactive). Run manually: claude setup-token"
+fi
 # openclaw onboard moved to install-openclaw.sh
 
 log_verbose "Install Claude code router config assume environment is set with API Keys"
-log_verbose "Install the dashscope transformer"
-ccr-dashscope
+log_verbose "Install the dashscope transformer (inline, ccr-dashscope is interactive)"
+mkdir -p "$HOME/.claude-code-router/plugins"
+cat > "$HOME/.claude-code-router/plugins/dashscope-transformer.js" <<'TRANSFORMER'
+class DashScopeTransformer {
+  name = "dashscope";
 
-mkdir -p "$HOME/.claude-code-router"
+  constructor(options) {
+    this.max_tokens = options.max_tokens || 8192;
+    this.enable_thinking = options.enable_thinking || false;
+  }
+
+  async transformRequestIn(request, provider) {
+    request.max_tokens = this.max_tokens;
+    request.enable_thinking = this.enable_thinking;
+    return request;
+  }
+}
+
+module.exports = DashScopeTransformer;
+TRANSFORMER
 # https://www.reddit.com/r/LocalLLaMA/comments/1lbd2jy/what_llm_is_everyone_using_in_june_2025/
 # https://github.com/Kilo-Org/kilocode/issues/2490#issuecomment-3333675899
 # ccr accepts JSONC (JSON with // comments) so use "//" as config_mark prefix
