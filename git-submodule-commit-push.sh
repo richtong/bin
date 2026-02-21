@@ -196,6 +196,37 @@ rebase_and_push() {
 }
 
 # =========================================================
+# add_all_safe: stage everything (git add -A) then remove any
+# orphan gitlinks that were re-staged. This captures new/untracked
+# files that git add -u misses, while still preventing orphan
+# gitlinks (mode 160000, no .gitmodules entry) from sneaking back
+# in after detect-and-fix removed them.
+#
+# Must be called from inside the repo directory.
+# =========================================================
+add_all_safe() {
+	# Phase 1: stage everything — tracked changes, new files, deletions
+	# shellcheck disable=SC2086
+	$DRY_RUN git add -A
+	# Phase 2: remove any orphan gitlinks that were re-staged
+	local gitlink_path declared
+	while IFS= read -r gitlink_path; do
+		[[ -z "$gitlink_path" ]] && continue
+		declared=false
+		if [[ -f .gitmodules ]] && \
+				git config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null | \
+				awk '{print $2}' | grep -qx "$gitlink_path"; then
+			declared=true
+		fi
+		if ! $declared; then
+			log_verbose "add_all_safe: removing orphan gitlink: $gitlink_path"
+			# shellcheck disable=SC2086
+			$DRY_RUN git update-index --force-remove "$gitlink_path" 2>/dev/null || true
+		fi
+	done < <(git ls-files --stage 2>/dev/null | grep '^160000 ' | cut -f2)
+}
+
+# =========================================================
 # auto_commit_depth_first: recursively commit dirty submodules
 # from leaves upward. Uses non-recursive foreach at each level
 # to avoid fataling on broken nested submodules.
@@ -243,11 +274,9 @@ auto_commit_depth_first() {
 	# Commit if working tree is dirty (modified, staged, or untracked)
 	if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
 		echo "${indent}auto-commit: $name (dirty, depth=$depth)"
+		add_all_safe
 		# shellcheck disable=SC2086
-		# Use -u (not -A) to avoid re-adding orphan gitlinks removed by detect-and-fix
-		$DRY_RUN git add -u
-		# shellcheck disable=SC2086
-		$DRY_RUN git commit -m "$COMMIT_MSG" ||
+		$DRY_RUN git commit -m "$COMMIT_MSG" -m "Auto-committed by git-submodule-commit-push.sh" ||
 			log_verbose "${indent}warning: $name commit failed"
 		((dirty_count++)) || true
 	fi
@@ -260,7 +289,7 @@ auto_commit_depth_first() {
 # This bottom-up pass re-commits submodule reference changes
 # and pushes them so every level records the correct SHAs.
 #
-# Only stages tracked files (git add -u), not untracked.
+# Only stages tracked submodule ref changes (git add <sm>), not untracked files.
 #
 # usage: recommit_refs_depth_first <dir> [depth]
 # =========================================================
@@ -300,7 +329,7 @@ recommit_refs_depth_first() {
 	if $sm_refs_changed; then
 		echo "${indent}re-commit refs: $name (depth=$depth)"
 		# shellcheck disable=SC2086
-		$DRY_RUN git commit -m "chore: update submodule references" ||
+		$DRY_RUN git commit -m "chore: update submodule references" -m "Updated submodule SHA references after rebase and push." ||
 			log_verbose "${indent}warning: $name ref commit failed"
 		# shellcheck disable=SC2086
 		$DRY_RUN git push $FORCE ||
@@ -361,9 +390,8 @@ if [[ -n "$REPOS" ]]; then
 		if $COMMIT_DIRTY; then
 			if [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
 				echo "auto-commit: $repo (dirty)"
-				# Use -u (not -A) to avoid re-adding orphan gitlinks removed by detect-and-fix
-				$DRY_RUN git add -u
-				$DRY_RUN git commit -m "$COMMIT_MSG" || log_verbose "warning: $repo commit failed"
+				add_all_safe
+				$DRY_RUN git commit -m "$COMMIT_MSG" -m "Auto-committed by git-submodule-commit-push.sh" || log_verbose "warning: $repo commit failed"
 			fi
 		fi
 
@@ -391,7 +419,7 @@ else
 	# fatal errors for every dirty submodule.
 	# Depth-first: recurses into nested submodules and commits from
 	# leaves upward, so parent submodules see new commits from children
-	# when they run git add -u. Uses non-recursive foreach at each
+	# when they run add_all_safe. Uses non-recursive foreach at each
 	# level to skip broken .gitmodules entries gracefully.
 	if $COMMIT_DIRTY; then
 		log_verbose "step 0.5: auto-committing dirty submodules (depth-first, before update)"
@@ -493,19 +521,21 @@ fi
 # any dirty files in the parent working tree (if -a flag).
 if $COMMIT_DIRTY && [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
 	log_verbose "auto-committing all changes in parent repo (dirty + submodule refs)"
-	# Use -u (not -A) to avoid re-adding orphan gitlinks removed by detect-and-fix
-	$DRY_RUN git add -u
-	$DRY_RUN git commit -m "$COMMIT_MSG" || log_verbose "warning: parent commit failed"
-	$DRY_RUN git pull --rebase || true
-	$DRY_RUN git push
+	add_all_safe
+	$DRY_RUN git commit -m "$COMMIT_MSG" -m "Auto-committed by git-submodule-commit-push.sh" || log_verbose "warning: parent commit failed"
 elif ! git diff --quiet 2>/dev/null; then
 	log_verbose "committing updated submodule references"
-	$DRY_RUN git add -u
-	$DRY_RUN git commit -m "chore: update submodule references"
-	$DRY_RUN git pull --rebase || true
-	$DRY_RUN git push
+	add_all_safe
+	$DRY_RUN git commit -m "chore: update submodule references" -m "Updated submodule SHA references after rebase and push." ||
+		log_verbose "warning: parent ref commit failed"
 else
 	log_verbose "no changes to commit"
 fi
+
+# Always pull and push the parent repo so any committed changes
+# (from this run or previous runs) reach the remote.
+$DRY_RUN git pull --rebase || true
+# shellcheck disable=SC2086
+$DRY_RUN git push $FORCE || log_verbose "warning: parent push failed"
 
 popd >/dev/null || true

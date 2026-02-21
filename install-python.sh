@@ -200,7 +200,7 @@ PIPX_PACKAGE+=(
 	# pytest-timeout
 	# pytest-xdist
 	# types-requests ## mypy needs this for checking
-	argcomplete
+	# argcomplete - removed: pipx isolates in venv, use brew python-argcomplete instead (line 102)
 
 )
 

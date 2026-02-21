@@ -64,51 +64,19 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 
-if in_os mac; then
-	log_verbose "Increase macOS process limits for Claude Code and development tools"
-	log_verbose "kern.maxproc is already at macOS compiled-in ceiling (~4000-5000)"
-	log_verbose "ulimit -u soft limit (default ~2666) is the actual bottleneck"
-	# ulimit is per-process and not exportable, so set in each shell's rc file
-	# cannot use login profile (.zprofile/.profile) as ulimit -H is unreliable there
-	if ! config_mark "$(config_profile_nonexportable_zsh)"; then
-		config_add "$(config_profile_nonexportable_zsh)" <<-'EOF'
-			# raise process soft limit to hard limit for Claude Code and dev tools
-			ulimit -u "$(ulimit -Hu)" 2>/dev/null
-		EOF
-	fi
-	if ! config_mark "$(config_profile_nonexportable_bash)"; then
-		config_add "$(config_profile_nonexportable_bash)" <<-'EOF'
-			# raise process soft limit to hard limit for Claude Code and dev tools
-			ulimit -u "$(ulimit -Hu)" 2>/dev/null
-		EOF
-	fi
-fi
-
-# https://code.claude.com/docs/en/agent-teams
-# https://code.claude.com/docs/en/settings
-log_verbose "Enable Claude Code experimental agent teams in login profile"
-if ! config_mark "$(config_profile)" "# " "" "Claude Code experimental"; then
-	config_add "$(config_profile)" <<-'EOF'
-		# Claude Code experimental agent teams (research preview)
-		# https://code.claude.com/docs/en/agent-teams
-		export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
-		# Lazy-load MCP tool schemas on demand instead of at startup
-		# Recovers 30-100k+ tokens of context window
-		# https://paddo.dev/blog/claude-code-hidden-mcp-flag/
-		export ENABLE_EXPERIMENTAL_MCP_CLI=true
-	EOF
-fi
-
 # https://lobehub.com/blog/5-ollama-web-ui-recommendation
 
 PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
 	# aider                   # https://openalternative.co/alternatives/cursor
 	# charmbracelet/tap/crush # They tried to hijack opencode, do not use
-	claude             # Anthropic's Claude AI assistant
-	claude-code        # claude coder
-	claude-code-router # claude coder used with GLM 4.6
-	codex              # openai cli tool
+	auto-claude            # autonomous multi-session AI coding GUI
+	claude                 # Anthropic's Claude AI assistant
+	claude-code            # claude coder
+	# claude-code-router   # moved to install-claude-code.sh
+	# claude-code-templates  # redundant with plugin marketplace and superpowers plugin
+	claude-squad           # manage multiple AI agents in separate worktrees (cs)
+	codex                  # openai cli tool
 	# comfyui                 # ComfyUI - local audio/video
 	# cursor                  # pair programming using VScode, takes over the $(code)
 	ffmpeg     # needed by open-webui and whisper
@@ -245,6 +213,7 @@ if in_os mac; then
 		# civitai-models-manager # download image generation models use comfy instead
 		"crawl4ai[all]"        # crwl https://tongfamily.com --deep-crawl bfs --max-pages 10
 		"huggingface_hub[cli]" # download huggingface models
+		kimi-cli               # Moonshot AI Kimi Code CLI agent (command: kimi)
 		"litellm[proxy]"       # litellm enables cost and routing
 		mcpo                   # openAPI/swagger interface to mcp servers using claude-desktop.json
 		"mcp[cli]"             # cli for mcp for managing claude-desktop.json (not for roo code)
@@ -259,8 +228,8 @@ if in_os mac; then
 	NODE_PACKAGE+=(
 		@receptron/graphai_cli # graphAI command line interpreter
 		# @anthropic-ai/claude-code        # command line ai -- use brew instead
-		@musistudio/claude-code-router   # users ~/.claude-code-router/config.json
-		@dashscope-js/claude-code-config # https://qwenlm.github.io/blog/qwen3-coder/
+		# @musistudio/claude-code-router   # moved to install-claude-code.sh
+		# @dashscope-js/claude-code-config # moved to install-claude-code.sh
 		playwright                       # browser automation
 		mulmocast                        # graphAI based multimedia presentation, podcast and video tool
 		@google/gemini-cli               # adding the gemini-cli
@@ -298,10 +267,7 @@ for package in "${NODE_PACKAGE[@]+"${NODE_PACKAGE[@]}"}"; do
 	npm_install -g "$package"
 done
 
-log_verbose " claude-code-router does not reinstall"
-if ! command -v ccr >/dev/null; then
-	brew install claude-code-router
-fi
+log_verbose "claude-code-router install moved to install-claude-code.sh"
 
 # No longer required I think
 # "open-interpreter[local]"
@@ -431,136 +397,9 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 fi
 
 log_verbose "OpenClaw setup moved to install-openclaw.sh"
-# claude setup-token is interactive (prompts for OAuth token paste)
-# skip in non-interactive/batch mode, run manually: claude setup-token
-if [[ -t 0 ]]; then
-	log_verbose " run claude setup-token and copy the OAUTH token and paste in next"
-	claude setup-token
-else
-	log_verbose "Skipping claude setup-token (non-interactive). Run manually: claude setup-token"
-fi
 # openclaw onboard moved to install-openclaw.sh
 
-log_verbose "Install Claude code router config assume environment is set with API Keys"
-log_verbose "Install the dashscope transformer (inline, ccr-dashscope is interactive)"
-mkdir -p "$HOME/.claude-code-router/plugins"
-cat > "$HOME/.claude-code-router/plugins/dashscope-transformer.js" <<'TRANSFORMER'
-class DashScopeTransformer {
-  name = "dashscope";
-
-  constructor(options) {
-    this.max_tokens = options.max_tokens || 8192;
-    this.enable_thinking = options.enable_thinking || false;
-  }
-
-  async transformRequestIn(request, provider) {
-    request.max_tokens = this.max_tokens;
-    request.enable_thinking = this.enable_thinking;
-    return request;
-  }
-}
-
-module.exports = DashScopeTransformer;
-TRANSFORMER
-# https://www.reddit.com/r/LocalLLaMA/comments/1lbd2jy/what_llm_is_everyone_using_in_june_2025/
-# https://github.com/Kilo-Org/kilocode/issues/2490#issuecomment-3333675899
-# ccr accepts JSONC (JSON with // comments) so use "//" as config_mark prefix
-$FORCE && rm -f "$HOME/.claude-code-router/config.json"
-if ! config_mark "$HOME/.claude-code-router/config.json" "//"; then
-	log_verbose "We blow away the dashscope config but it does the transformer installation"
-	config_add "$HOME/.claude-code-router/config.json" <<-"EOF"
-
-		{
-		  "LOG": true,
-		  "transformers": [
-		    {
-		      "path": "$HOME/.claude-code-router/plugins/dashscope-transformer.js",
-		      "options": {
-		        "enable_thinking": false,
-		        "stream": true
-		      }
-		    }
-		  ],
-		  "Providers": [
-		    {
-		      "name": "z.ai",
-		      "api_base_url": "https://api.z.ai/api/anthropic/v1/messages",
-		      "api_key": "$Z_AI_API_KEY",
-		      "models": ["glm-5", "glm-4.7", "glm-4.7-flash"],
-		      "transformer": {
-		        "use": ["Anthropic"]
-		      }
-		    },
-		    {
-		      "name": "dashscope",
-		      "api_base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
-		      "api_key": "$DASHSCOPE_API_KEY",
-		      "models": ["qwen3-coder-plus", "qwen3-coder-flash"],
-		      "transformer": {
-		        "use": ["dashscope"]
-		      }
-		    },
-		    {
-		      "name": "openrouter",
-		      "api_base_url": "https://openrouter.ai/api/v1/chat/completions",
-		      "api_key": "$OPENROUTER_API_KEY",
-		      "models": [
-		        "qwen/qwen3-coder-next",
-		        "moonshotai/kimi-k2.5",
-		        "deepseek/deepseek-v3.2",
-		        "qwen/qwen3-coder-next:free",
-		        "deepseek/deepseek-v3.2:free"
-		      ],
-		      "transformer": {
-		        "use": ["openrouter"]
-		      }
-		    },
-		    {
-		      "name": "deepseek",
-		      "api_base_url": "https://api.deepseek.com/chat/completions",
-		      "api_key": "$DEEPSEEK_API_KEY",
-		      "models": ["deepseek-chat", "deepseek-reasoner"],
-		      "transformer": {
-		        "use": ["deepseek"],
-		        "deepseek-chat": {
-		          "use": ["tooluse"]
-		        }
-		      }
-		    },
-		    {
-		      "name": "ollama",
-		      "api_base_url": "http://localhost:11434/v1/chat/completions",
-		      "api_key": "ollama",
-		      "models": [
-		        "devstral",
-		        "qwen3-coder-next",
-		        "glm4.7",
-		        "cogito:32b"
-		      ]
-		    },
-		    {
-		      "name": "gemini",
-		      "api_base_url": "https://generativelanguage.googleapis.com/v1beta/models/",
-		      "api_key": "$GEMINI_API_KEY",
-		      "models": ["gemini-3-flash-preview", "gemini-3-pro-preview"],
-		      "transformer": {
-		        "use": ["gemini"]
-		      }
-		    }
-		  ],
-		  "Router": {
-		    "default": "z.ai,glm-5",
-		    "background": "z.ai,glm-4.7-flash",
-		    "think": "z.ai,glm-5",
-		    "longContext": "z.ai,glm-5",
-		    "longContextThreshold": 262000,
-		    "webSearch": "z.ai,glm-5",
-		    "image": "gemini,gemini-3-pro-preview"
-		  }
-		}
-
-	EOF
-fi
+log_verbose "Claude code router config moved to install-claude-code.sh"
 
 log_verbose "Install MCP protocols using and insert 1Password secrets"
 log_verbose "Playwrite needs extension to use tabs"
@@ -970,115 +809,7 @@ for config in "${MCP_LOCATIONS[@]}"; do
 	fi
 done
 
-# Install MCP servers into Claude Code via "claude mcp add"
-# Servers are enabled on install (no --disabled flag in CLI)
-# Env vars use ${VAR} references resolved at runtime by Claude Code
-# CLAUDECODE= unsets the nested-session guard so we can call claude from here
-log_warning "MCP servers installed ENABLED. Set ENABLE_EXPERIMENTAL_MCP_CLI=true"
-log_warning "in .profile to lazy-load schemas and save 30-100k+ tokens of context"
-log_verbose "Installing MCP servers into Claude Code (user scope)"
-
-# shellcheck disable=SC2016
-{
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'OPENAI_API_KEY=${OPENAI_API_KEY}' \
-	-e 'REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}' \
-	-e 'ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}' \
-	mulmocast-vision -- npx mulmocast-vision
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'OPENAI_API_KEY=${OPENAI_API_KEY}' \
-	-e 'REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}' \
-	-e 'ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}' \
-	mulmocast-mcp -- npx mulmoscript-mcp
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'AWS_PROFILE=default' \
-	tne-ci -- npx tne-ci-mcp@latest
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'BROWSERBASE_API_KEY=${BROWSERBASE_API_KEY}' \
-	-e 'BROWSERBASE_PROJECT_ID=${BROWSERBASE_PROJECT_ID}' \
-	browserbase -- npx -y @browserbasehq/mcp
-
-CLAUDECODE= claude mcp add -s user \
-	arxiv -- uvx arxiv-mcp-server --storage-path "$HOME/.arxiv-mcp-server/papers"
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'BRAVE_API_KEY=${BRAVE_API_KEY}' \
-	brave-search -- npx -y @modelcontextprotocol/server-brave-search
-
-CLAUDECODE= claude mcp add -s user \
-	cli-mcp-server -- uvx cli-mcp-server
-
-CLAUDECODE= claude mcp add -s user \
-	memory -- npx -y @modelcontextprotocol/server-memory
-
-CLAUDECODE= claude mcp add -s user \
-	time -- uvx mcp-server-time --local-timezone=America/Los_Angeles
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}' \
-	firecrawl -- npx -y firecrawl-mcp
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'GITHUB_PERSONAL_ACCESS_TOKEN=${GITHUB_PERSONAL_ACCESS_TOKEN}' \
-	github -- /opt/homebrew/bin/github-mcp-server stdio
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'EXA_API_KEY=${EXA_API_KEY}' \
-	exa -- npx -y exa-mcp-server \
-	"tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'TAVILY_API_KEY=${TAVILY_API_KEY}' \
-	tavily -- npx -y tavily-mcp@0.2.3
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'DEFAULT_MINIMUM_TOKENS=' \
-	context7 -- npx -y @upstash/context7-mcp
-
-CLAUDECODE= claude mcp add -s user \
-	sequentialthinking -- npx -y @modelcontextprotocol/server-sequential-thinking
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY}' \
-	google-maps -- npx -y @modelcontextprotocol/server-google-maps
-
-CLAUDECODE= claude mcp add -s user \
-	comfy-ui-mcp-server -- uvx comfy-ui-mcp-server
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'FAL_KEY=${FAL_KEY}' \
-	fal-flux-kontext-max -- npx -y \
-	"https://github.com/PierrunoYT/fal-flux-kontext-max-mcp-server.git"
-
-CLAUDECODE= claude mcp add -s user \
-	playwright -- npx @playwright/mcp@latest
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'SKYVERN_BASE_URL=https://api.skyvern.com' \
-	-e 'SKYVERN_API_KEY=${SKYVERN_API_KEY}' \
-	skyvern -- PATH_TO_PYTHON -m skyvern run mcp
-
-CLAUDECODE= claude mcp add -s user \
-	youtube -- npx -y @anaisbetts/mcp-installer @anaisbetts/mcp-youtube
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'Z_AI_API_KEY=${Z_AI_API_KEY}' \
-	-e 'Z_AI_MODE=ZAI' \
-	zai-mcp-server -- npx -y @z_ai/mcp-server
-
-CLAUDECODE= claude mcp add -s user -t http \
-	-H "Authorization: Bearer \${Z_AI_API_KEY}" \
-	web-search-prime https://api.z.ai/api/mcp/web_search_prime/mcp
-
-}
-
-log_warning "All MCP servers installed ENABLED — disable unused ones to save context"
-log_verbose "List servers: claude mcp list"
-log_verbose "Remove server: claude mcp remove <name>"
+log_verbose "Claude Code MCP servers moved to install-claude-code.sh"
 
 # https://github.com/opencode-ai/opencode
 # https://github.com/charmbracelet/crush do not use
@@ -1143,6 +874,9 @@ fi
 
 # log_verbose "install comfyUI and models"
 # "$BIN_DIR/install-comfyui.sh"
+
+log_verbose "install Claude Code plugins, marketplaces, MCP servers, and config"
+"$BIN_DIR/install-claude-code.sh"
 
 log_verbose "install OpenClaw bridge with Claude Code"
 "$BIN_DIR/install-openclaw.sh"
