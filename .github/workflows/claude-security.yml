@@ -1,0 +1,36 @@
+name: Claude Security Review
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+    paths:
+      - '**/*.sh'
+      - '**/*secret*'
+      - '**/*credential*'
+      - '**/.env*'
+      - '**/install-1password*'
+
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Claude Security Analysis
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          prompt: |
+            Perform security review of these shell scripts:
+            - Check for command injection vulnerabilities
+            - Review secret/credential handling
+            - Identify hardcoded secrets or tokens
+            - Check file permission issues
+            - Verify safe use of eval, source, and variable expansion
+            Flag any security concerns with severity level.

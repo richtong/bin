@@ -417,117 +417,44 @@ else
 fi
 
 # ───────────────────────────────────────────────────────────────────
-# Step 11: Install MCP servers into Claude Code
+# Step 11: Claude Code MCP servers
 # ───────────────────────────────────────────────────────────────────
-# Servers are enabled on install (no --disabled flag in CLI)
-# Env vars use ${VAR} references resolved at runtime by Claude Code
-# CLAUDECODE= unsets the nested-session guard so we can call claude from here
-log_warning "MCP servers installed ENABLED. Set ENABLE_EXPERIMENTAL_MCP_CLI=true"
-log_warning "in .profile to lazy-load schemas and save 30-100k+ tokens of context"
-log_verbose "Installing MCP servers into Claude Code (user scope)"
+# MCP servers are now installed via Claude Code plugins (plugin.json)
+# rather than direct 'claude mcp add' commands. Plugins handle their
+# own MCP server registration during plugin installation.
+log_verbose "Claude Code MCP servers are installed via plugins, not this script"
+log_verbose "Use 'claude mcp list' to see installed servers"
+log_verbose "Use 'claude mcp remove <name>' to remove a server"
 
 # shellcheck disable=SC2016
-# Disable errexit: 'already exists' exits non-zero but is not fatal
-set +e
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'OPENAI_API_KEY=${OPENAI_API_KEY}' \
-	-e 'REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}' \
-	-e 'ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}' \
-	-- mulmocast-vision npx mulmocast-vision
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'OPENAI_API_KEY=${OPENAI_API_KEY}' \
-	-e 'REPLICATE_API_TOKEN=${REPLICATE_API_TOKEN}' \
-	-e 'ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}' \
-	-- mulmocast-mcp npx mulmoscript-mcp
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'AWS_PROFILE=default' \
-	-- tne-ci npx tne-ci-mcp@latest
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'BROWSERBASE_API_KEY=${BROWSERBASE_API_KEY}' \
-	-e 'BROWSERBASE_PROJECT_ID=${BROWSERBASE_PROJECT_ID}' \
-	-- browserbase npx -y @browserbasehq/mcp
-
-CLAUDECODE= claude mcp add -s user \
-	-- arxiv uvx arxiv-mcp-server --storage-path "$HOME/.arxiv-mcp-server/papers"
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'BRAVE_API_KEY=${BRAVE_API_KEY}' \
-	-- brave-search npx -y @modelcontextprotocol/server-brave-search
-
-CLAUDECODE= claude mcp add -s user \
-	-- cli-mcp-server uvx cli-mcp-server
-
-CLAUDECODE= claude mcp add -s user \
-	-- memory npx -y @modelcontextprotocol/server-memory
-
-CLAUDECODE= claude mcp add -s user \
-	-- time uvx mcp-server-time --local-timezone=America/Los_Angeles
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'FIRECRAWL_API_KEY=${FIRECRAWL_API_KEY}' \
-	-- firecrawl npx -y firecrawl-mcp
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'GITHUB_PERSONAL_ACCESS_TOKEN=${GITHUB_PERSONAL_ACCESS_TOKEN}' \
-	-- github /opt/homebrew/bin/github-mcp-server stdio
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'EXA_API_KEY=${EXA_API_KEY}' \
-	-- exa npx -y exa-mcp-server \
-	"tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'TAVILY_API_KEY=${TAVILY_API_KEY}' \
-	-- tavily npx -y tavily-mcp@0.2.3
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'DEFAULT_MINIMUM_TOKENS=' \
-	-- context7 npx -y @upstash/context7-mcp
-
-CLAUDECODE= claude mcp add -s user \
-	-- sequentialthinking npx -y @modelcontextprotocol/server-sequential-thinking
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'GOOGLE_MAPS_API_KEY=${GOOGLE_MAPS_API_KEY}' \
-	-- google-maps npx -y @modelcontextprotocol/server-google-maps
-
-CLAUDECODE= claude mcp add -s user \
-	-- comfy-ui-mcp-server uvx comfy-ui-mcp-server
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'FAL_KEY=${FAL_KEY}' \
-	-- fal-flux-kontext-max npx -y \
-	"https://github.com/PierrunoYT/fal-flux-kontext-max-mcp-server.git"
-
-CLAUDECODE= claude mcp add -s user \
-	-- playwright npx @playwright/mcp@latest
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'SKYVERN_BASE_URL=https://api.skyvern.com' \
-	-e 'SKYVERN_API_KEY=${SKYVERN_API_KEY}' \
-	-- skyvern PATH_TO_PYTHON -m skyvern run mcp
-
-CLAUDECODE= claude mcp add -s user \
-	-- youtube npx -y @anaisbetts/mcp-installer @anaisbetts/mcp-youtube
-
-CLAUDECODE= claude mcp add -s user \
-	-e 'Z_AI_API_KEY=${Z_AI_API_KEY}' \
-	-e 'Z_AI_MODE=ZAI' \
-	-- zai-mcp-server npx -y @z_ai/mcp-server
-
-CLAUDECODE= claude mcp add -s user -t http \
-	-H "Authorization: Bearer \${Z_AI_API_KEY}" \
-	-- web-search-prime https://api.z.ai/api/mcp/web_search_prime/mcp
-
-set -e
-
-log_warning "All MCP servers installed ENABLED — disable unused ones to save context"
-log_verbose "List servers: claude mcp list"
-log_verbose "Remove server: claude mcp remove <name>"
+# # Servers previously installed here (kept for reference):
+# # CLAUDECODE= unsets the nested-session guard so we can call claude from here
+# # Env vars use ${VAR} references resolved at runtime by Claude Code
+# set +e
+# CLAUDECODE= claude mcp add -s user -- mulmocast-vision npx mulmocast-vision
+# CLAUDECODE= claude mcp add -s user -- mulmocast-mcp npx mulmoscript-mcp
+# CLAUDECODE= claude mcp add -s user -- tne-ci npx tne-ci-mcp@latest
+# CLAUDECODE= claude mcp add -s user -- browserbase npx -y @browserbasehq/mcp
+# CLAUDECODE= claude mcp add -s user -- arxiv uvx arxiv-mcp-server
+# CLAUDECODE= claude mcp add -s user -- brave-search npx -y @modelcontextprotocol/server-brave-search
+# CLAUDECODE= claude mcp add -s user -- cli-mcp-server uvx cli-mcp-server
+# CLAUDECODE= claude mcp add -s user -- memory npx -y @modelcontextprotocol/server-memory
+# CLAUDECODE= claude mcp add -s user -- time uvx mcp-server-time
+# CLAUDECODE= claude mcp add -s user -- firecrawl npx -y firecrawl-mcp
+# CLAUDECODE= claude mcp add -s user -- github /opt/homebrew/bin/github-mcp-server stdio
+# CLAUDECODE= claude mcp add -s user -- exa npx -y exa-mcp-server
+# CLAUDECODE= claude mcp add -s user -- tavily npx -y tavily-mcp@0.2.3
+# CLAUDECODE= claude mcp add -s user -- context7 npx -y @upstash/context7-mcp
+# CLAUDECODE= claude mcp add -s user -- sequentialthinking npx -y @modelcontextprotocol/server-sequential-thinking
+# CLAUDECODE= claude mcp add -s user -- google-maps npx -y @modelcontextprotocol/server-google-maps
+# CLAUDECODE= claude mcp add -s user -- comfy-ui-mcp-server uvx comfy-ui-mcp-server
+# CLAUDECODE= claude mcp add -s user -- fal-flux-kontext-max npx -y ...
+# CLAUDECODE= claude mcp add -s user -- playwright npx @playwright/mcp@latest
+# CLAUDECODE= claude mcp add -s user -- skyvern PATH_TO_PYTHON -m skyvern run mcp
+# CLAUDECODE= claude mcp add -s user -- youtube npx -y @anaisbetts/mcp-installer @anaisbetts/mcp-youtube
+# CLAUDECODE= claude mcp add -s user -- zai-mcp-server npx -y @z_ai/mcp-server
+# CLAUDECODE= claude mcp add -s user -t http -- web-search-prime https://api.z.ai/api/mcp/web_search_prime/mcp
+# set -e
 
 # ───────────────────────────────────────────────────────────────────
 # Done
