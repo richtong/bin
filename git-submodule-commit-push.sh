@@ -70,6 +70,13 @@ while getopts "hdvfnau:w:l:m:g:r:p:M:" opt; do
 		FORCE_FLAG=true
 		;;
 	a)
+		# -a (auto-commit): before pushing, commit any dirty submodules.
+		# "Dirty" means the submodule has staged or unstaged changes that
+		# haven't been committed yet — like papers on your desk that
+		# haven't been filed.  Without -a those uncommitted changes block
+		# `git submodule update --init --recursive` (Step 2) and the push.
+		# With -a the script walks the tree bottom-up, commits every dirty
+		# submodule, then proceeds with the normal push workflow.
 		COMMIT_DIRTY=true
 		;;
 	n)
@@ -196,11 +203,25 @@ rebase_and_push() {
 }
 
 # =========================================================
-# add_all_safe: stage everything (git add -A) then remove any
-# orphan gitlinks that were re-staged. This captures new/untracked
-# files that git add -u misses, while still preventing orphan
-# gitlinks (mode 160000, no .gitmodules entry) from sneaking back
-# in after detect-and-fix removed them.
+# add_all_safe: a safer version of `git add -A`.
+#
+# Why not just `git add -A`?
+# `git add -A` stages *everything* — including orphan gitlinks
+# (mode 160000 index entries for submodules that were removed
+# from .gitmodules but whose commit-pointer was re-staged by
+# accident).  Those sneak back in and re-introduce the NOMAPPING
+# problem that detect-and-fix just cleaned up.
+#
+# What this does instead:
+#   Phase 1 — `git add -A`: stage all real changes (modified
+#              files, new files, deletions).
+#   Phase 2 — scan the staged index for any 160000 entries
+#              whose path is NOT listed in .gitmodules, and
+#              immediately un-stage them with
+#              `git update-index --force-remove`.
+#
+# Think of it as: stage everything, then throw back the fish
+# that aren't supposed to be in the net.
 #
 # Must be called from inside the repo directory.
 # =========================================================
@@ -227,9 +248,27 @@ add_all_safe() {
 }
 
 # =========================================================
-# auto_commit_depth_first: recursively commit dirty submodules
-# from leaves upward. Uses non-recursive foreach at each level
-# to avoid fataling on broken nested submodules.
+# auto_commit_depth_first: commit dirty submodules bottom-up.
+#
+# WHY BOTTOM-UP?
+# Imagine a three-level tree: src → sys → troopship.
+# If troopship has uncommitted changes, we must commit troopship
+# FIRST.  That commit produces a new SHA.  Then sys must record
+# that new SHA (its gitlink points at troopship's HEAD).  So sys
+# must be committed SECOND.  Finally src records sys's new SHA.
+# Committing top-down would leave parent repos pointing at stale
+# SHAs from before the children were committed.
+#
+# WHY NON-RECURSIVE foreach AT EACH LEVEL?
+# `git submodule foreach --recursive` aborts the whole walk if
+# any one submodule is broken.  By calling non-recursive foreach
+# at each level and recursing manually, a broken submodule only
+# skips *itself* — siblings and parents still get committed.
+#
+# WHAT "DIRTY" MEANS:
+# `git status --porcelain` is non-empty — i.e. anything staged,
+# modified, or untracked.  (Staged-only changes like our `git rm`
+# removals also count as dirty and will be committed here.)
 #
 # usage: auto_commit_depth_first <dir> [depth]
 # =========================================================
@@ -284,12 +323,28 @@ auto_commit_depth_first() {
 }
 
 # =========================================================
-# recommit_refs_depth_first: after Step 3 rebases submodules
-# top-down, child SHAs change but parent indexes are stale.
-# This bottom-up pass re-commits submodule reference changes
-# and pushes them so every level records the correct SHAs.
+# recommit_refs_depth_first: fix stale submodule SHAs after push.
 #
-# Only stages tracked submodule ref changes (git add <sm>), not untracked files.
+# THE PROBLEM IT SOLVES:
+# Step 3 pushes every submodule using `git submodule foreach
+# --recursive`, which visits repos top-down (parent before child).
+# When a child is rebased and pushed, its HEAD SHA changes.
+# But its parent repo was already visited — it still has the OLD
+# SHA recorded for that child.  The parent is now stale.
+#
+# This is like updating page 10 of a book but forgetting to
+# update the table of contents entry that points to page 10.
+#
+# THE FIX:
+# After Step 3, do another bottom-up pass.  For each level,
+# check whether any submodule's recorded SHA differs from the
+# current SHA on disk (`git diff -- <sm>`).  If so, stage just
+# the submodule entry (`git add <sm>`) and commit + push a
+# "chore: update submodule references" commit.
+#
+# Only submodule entries are staged here — NOT regular files.
+# This avoids accidentally committing unrelated work-in-progress
+# when -a was not passed.
 #
 # usage: recommit_refs_depth_first <dir> [depth]
 # =========================================================

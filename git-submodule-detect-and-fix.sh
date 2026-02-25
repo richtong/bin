@@ -3,9 +3,39 @@
 ##
 ## Scan a repo's submodules (recursively) for problems that would break
 ## other git-submodule-* scripts. Auto-fixes easy problems (stale entries,
-## detached HEAD, uninitialized submodules), then calls commit-push to
-## commit and push the fixes. Reports unfixable issues with instructions
-## and exits non-zero if any remain.
+## detached HEAD, uninitialized submodules). Reports unfixable issues with
+## instructions and exits non-zero if any remain.
+##
+## HOW GIT SUBMODULES WORK (the short version)
+## --------------------------------------------
+## A submodule is a full git repo nested inside another repo. Three things
+## must stay in sync for everything to work:
+##
+##   1. .gitmodules (the manifest)
+##      A text file listing every submodule: its nickname, path on disk,
+##      and the URL to clone it from.  Think of it as a shopping list.
+##
+##   2. The git index (gitlinks)
+##      Inside .git/index git stores a special "gitlink" (mode 160000) for
+##      each submodule. A gitlink is just a pointer — it records *which
+##      commit* of the submodule the parent repo is currently pinned to.
+##      No file content lives here, just a SHA.
+##
+##   3. The filesystem
+##      The actual cloned directory on disk where the submodule lives.
+##      After `git submodule update --init` this is a real git repo.
+##
+## When those three fall out of sync you get the eight problem categories
+## this script detects and fixes (see below).
+##
+## WHAT THIS SCRIPT DOES
+## ---------------------
+## 1. Walk up from the current directory to find the root .gitmodules.
+## 2. Recursively scan every declared submodule (depth-first).
+## 3. For each submodule run eight health checks in order.
+## 4. Auto-fix what can be fixed safely (no commit or push here —
+##    that is left to git-submodule-commit-push.sh which calls us as Step 0).
+## 5. Report anything that needs a human and exit 1 if problems remain.
 ##
 ##@author Rich Tong
 ##@returns 0 if all clean (or all fixed), 1 if unfixed problems remain
@@ -89,23 +119,18 @@ shift $((OPTIND - 1))
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 source_lib lib-git.sh lib-util.sh
 
-# If DEST_REPO_PATH has no .gitmodules, walk up to find the nearest
-# parent that does. This lets you run the script from any subdirectory
-# (e.g., src/bin) and it will find src/.gitmodules automatically.
+# Walk up from the starting directory until we find a .gitmodules file.
+# This means you can run the script from src/bin and it will still find
+# src/.gitmodules — you don't have to cd to the repo root first.
 if [[ ! -f "$DEST_REPO_PATH/.gitmodules" ]]; then
 	search_dir="$(cd "$DEST_REPO_PATH" && pwd -P)"
-	found=false
-	while [[ "$search_dir" != "/" ]]; do
-		if [[ -f "$search_dir/.gitmodules" ]]; then
-			DEST_REPO_PATH="$search_dir"
-			found=true
-			break
-		fi
+	while [[ "$search_dir" != "/" && ! -f "$search_dir/.gitmodules" ]]; do
 		search_dir="$(dirname "$search_dir")"
 	done
-	if ! $found; then
-		echo "error: no .gitmodules found in $DEST_REPO_PATH or any parent directory"
-		exit 1
+	if [[ -f "$search_dir/.gitmodules" ]]; then
+		DEST_REPO_PATH="$search_dir"
+	else
+		log_error 1 "no .gitmodules found in $DEST_REPO_PATH or any parent directory"
 	fi
 fi
 
@@ -117,21 +142,92 @@ if ! git_repo; then
 	log_error 2 "$DEST_REPO_PATH is not a git repo"
 fi
 
+# Remove stale *.lock files left by crashed git processes.
+# These block operations like `git switch` with "index.lock: File exists".
+# We only touch locks inside .git/modules/ (submodule metadata) and
+# .git/ itself — never inside working-tree submodule checkouts.
+git_dir=$(git rev-parse --git-dir 2>/dev/null)
+while IFS= read -r lock_file; do
+	log_warning "removing stale lock: $lock_file"
+	rm -f "$lock_file"
+done < <(find "$git_dir" -name "*.lock" -type f 2>/dev/null)
+unset git_dir
+
 # =========================================================
-# Problem categories:
-#   NOMAPPING - gitlink in index but no .gitmodules entry  (auto-fix)
-#   NOURL     - .gitmodules section has no url             (auto-fix)
-#   STALE     - .gitmodules path doesn't exist on disk     (auto-fix)
-#   EMPTY     - path exists but not initialized            (opt-in -i)
-#   NOREMOTE  - submodule has no configured remote         (manual fix)
-#   ARCHIVED  - remote repo is archived on GitHub          (auto-fix forks)
-#   DETACHED  - submodule is in detached HEAD              (auto-fix)
-#   CONFLICT  - submodule has merge conflicts              (manual fix)
+# Problem categories (think of each as a different way the
+# three synced things — .gitmodules, index, filesystem — can
+# get out of whack):
+#
+#   NOMAPPING — The git index has a gitlink (a commit pointer)
+#               for a path, but .gitmodules has no entry for it.
+#               Like having a bookmark to a page that isn't in
+#               the table of contents.  Auto-fix: remove the
+#               dangling gitlink from the index.
+#
+#   NOURL     — .gitmodules has a [submodule "foo"] section
+#               but no url = line.  Git can't clone something
+#               with no address.  Auto-fix: delete the broken
+#               section entirely.
+#
+#   STALE     — .gitmodules lists a path that doesn't exist
+#               on disk.  Like a shopping-list entry for a
+#               store that's been demolished.  Auto-fix: remove
+#               the entry from .gitmodules, the index, and
+#               .git/modules/.
+#
+#   EMPTY     — The directory exists on disk but has no .git
+#               inside — it was never initialized (cloned).
+#               Opt-in fix with -i: runs git submodule update
+#               --init to actually clone it.
+#
+#   NOREMOTE  — The submodule directory has no git remote
+#               configured, so there's nowhere to fetch/push.
+#               Manual fix: add a remote with git remote add.
+#
+#   ARCHIVED  — The GitHub repo the submodule points to has
+#               been archived (read-only).  If it's a fork with
+#               a live parent we can unarchive it via the API;
+#               otherwise it needs human judgement.
+#
+#   DETACHED  — The submodule's HEAD is a raw commit SHA
+#               instead of a branch name — like being in a car
+#               with no steering wheel.  Auto-fix: git switch
+#               <default branch>.
+#
+#   CONFLICT  — The submodule has unmerged files (merge gone
+#               wrong).  Must be resolved by a human.
 # =========================================================
 declare -a PROBLEMS=()
 declare -a FIXED=()
 HAS_GH=false
-if command -v gh &>/dev/null; then HAS_GH=true; fi
+is_command gh && HAS_GH=true
+
+# =========================================================
+# make_indent depth → 2-space indent string per level
+# =========================================================
+make_indent() { printf '%*s' $(("${1:-0}" * 2)) ''; }
+
+# =========================================================
+# try_fix: dry-run or apply a fix; record in FIXED[] or PROBLEMS[].
+# usage: try_fix CATEGORY display indent "description" "shell_cmd" ["failure hint"]
+# =========================================================
+try_fix() {
+	local category="$1" display="$2" indent="$3" desc="$4" cmd="$5" hint="${6:-}"
+	local label="$category: $display"
+	if $DRY_RUN_FLAG; then
+		echo "${indent}${label} (would run: ${desc})"
+		PROBLEMS+=("$label")
+	else
+		echo "${indent}${label} → fixing: ${desc}"
+		if eval "$cmd"; then
+			echo "${indent}  FIXED"
+			FIXED+=("$label")
+		else
+			echo "${indent}  FAILED${hint:+ ($hint)}"
+			PROBLEMS+=("$label")
+		fi
+	fi
+}
 
 # =========================================================
 # remove_submodule_entry: clean up a submodule from .gitmodules,
@@ -140,13 +236,9 @@ if command -v gh &>/dev/null; then HAS_GH=true; fi
 # =========================================================
 remove_submodule_entry() {
 	local dir="$1" gitmodules="$2" sm_section="$3" sm_path="$4"
-	# 1. Remove the section from .gitmodules
 	git config -f "$gitmodules" --remove-section "$sm_section" 2>/dev/null || true
-	# 2. Remove from .git/config if present
 	(cd "$dir" && git config --remove-section "$sm_section" 2>/dev/null || true)
-	# 3. Remove from the index if cached
 	(cd "$dir" && git rm --cached "$sm_path" 2>/dev/null || true)
-	# 4. Remove .git/modules/<sm_path> if it exists
 	local git_dir
 	git_dir=$(cd "$dir" && git rev-parse --git-dir 2>/dev/null)
 	if [[ -n "$git_dir" && -d "$dir/$git_dir/modules/$sm_path" ]]; then
@@ -155,21 +247,34 @@ remove_submodule_entry() {
 }
 
 # =========================================================
-# check_orphan_gitlinks: find gitlinks in the index that have
-# no corresponding entry in .gitmodules (NOMAPPING).
-# Auto-fix: git rm --cached <path>
+# check_orphan_gitlinks: hunt for "orphan gitlinks".
 #
+# A gitlink is the special index entry (mode 160000) git uses
+# to point at a submodule commit.  Think of it as a sticky-
+# note on the parent repo saying "at this path, pin commit
+# abc1234 of that other repo."
+#
+# An *orphan* gitlink is one where the sticky-note exists in
+# the index but the matching [submodule "x"] entry in
+# .gitmodules has been deleted (or was never written).  This
+# confuses git status, git submodule, and CI tools.
+#
+# Detection: list everything in HEAD with mode 160000 using
+#   git ls-tree HEAD
+# then cross-check against paths declared in .gitmodules.
+# Anything in the index but not in the file is orphaned.
+#
+# Fix category: NOMAPPING  (auto-fix via git update-index)
 # usage: check_orphan_gitlinks <dir> [depth]
 # =========================================================
 check_orphan_gitlinks() {
 	local dir="$1"
-	local depth="${2:-0}"
-	local indent=""
-	for ((i = 0; i < depth; i++)); do indent+="  "; done
+	local indent
+	indent="$(make_indent "${2:-0}")"
 
 	local gitmodules="$dir/.gitmodules"
 
-	# Collect declared paths from .gitmodules into an associative array
+	# Collect declared paths from .gitmodules
 	declare -A known_paths=()
 	if [[ -f "$gitmodules" ]]; then
 		local p
@@ -182,29 +287,17 @@ check_orphan_gitlinks() {
 	local gitlink_path
 	while IFS= read -r gitlink_path; do
 		[[ -z "$gitlink_path" ]] && continue
-		# Skip if it's declared in .gitmodules
-		if [[ -n "${known_paths[$gitlink_path]+x}" ]]; then
-			continue
-		fi
-		local display_path="${dir#"$DEST_REPO_PATH"/}/$gitlink_path"
-		[[ "$dir" == "$DEST_REPO_PATH" ]] && display_path="$gitlink_path"
-		if $DRY_RUN_FLAG; then
-			echo "${indent}NOMAPPING: $display_path (would run: git update-index --force-remove $gitlink_path)"
-			PROBLEMS+=("NOMAPPING: $display_path")
-		else
-			echo "${indent}NOMAPPING: $display_path → fixing: git update-index --force-remove $gitlink_path"
-			# Use update-index instead of git rm --cached because git rm
-			# refuses to proceed if .gitmodules has unstaged changes.
-			# update-index bypasses that safety check (safe here since
-			# NOMAPPING means there's no .gitmodules entry to clean up).
-			if (cd "$dir" && git update-index --force-remove "$gitlink_path" 2>/dev/null); then
-				echo "${indent}  FIXED"
-				FIXED+=("NOMAPPING: $display_path")
-			else
-				echo "${indent}  FAILED"
-				PROBLEMS+=("NOMAPPING: $display_path")
-			fi
-		fi
+		[[ -n "${known_paths[$gitlink_path]+x}" ]] && continue  # declared — skip
+
+		local display_path="$gitlink_path"
+		[[ "$dir" != "$DEST_REPO_PATH" ]] && display_path="${dir#"$DEST_REPO_PATH"/}/$gitlink_path"
+
+		# Use update-index (not git rm --cached): git rm refuses when
+		# .gitmodules has unstaged changes; safe here since NOMAPPING
+		# means there's no .gitmodules entry to clean up.
+		try_fix NOMAPPING "$display_path" "$indent" \
+			"git update-index --force-remove $gitlink_path" \
+			"(cd $(printf '%q' "$dir") && git update-index --force-remove $(printf '%q' "$gitlink_path") 2>/dev/null)"
 	done < <(cd "$dir" && git ls-tree HEAD 2>/dev/null | grep '^160000' | cut -f2)
 }
 
@@ -218,8 +311,8 @@ check_orphan_gitlinks() {
 scan_repo() {
 	local dir="$1"
 	local depth="${2:-0}"
-	local indent=""
-	for ((i = 0; i < depth; i++)); do indent+="  "; done
+	local indent
+	indent="$(make_indent "$depth")"
 
 	# Check for orphan gitlinks before scanning .gitmodules
 	# (catches cases like app-blue/web where there's no .gitmodules at all)
@@ -233,7 +326,6 @@ scan_repo() {
 
 	log_verbose "${indent}scanning $(basename "$dir") ..."
 
-	# Parse .gitmodules for declared submodule paths
 	local line
 	while IFS= read -r line; do
 		[[ -z "$line" ]] && continue
@@ -249,70 +341,64 @@ scan_repo() {
 		local display_path="${full_path#"$DEST_REPO_PATH"/}"
 
 		# ---------------------------------------------------------
-		# Check 0: Does the section have a URL?
-		# Auto-fix: remove the broken section entirely
+		# Check 0 — NOURL: Does this .gitmodules section have a url?
+		# Every submodule needs a url so git knows where to clone it
+		# from.  A section with no url is useless and will break
+		# `git submodule update`.  Safe to delete the whole section.
 		# ---------------------------------------------------------
 		local sm_url
 		sm_url=$(git config -f "$gitmodules" --get "${sm_section}.url" 2>/dev/null || true)
 		if [[ -z "$sm_url" ]]; then
-			if $DRY_RUN_FLAG; then
-				echo "${indent}NOURL: $display_path (would remove section with no url)"
-				PROBLEMS+=("NOURL: $display_path")
-			else
-				echo "${indent}NOURL: $display_path → fixing: removing section with no url"
-				remove_submodule_entry "$dir" "$gitmodules" "$sm_section" "$sm_path"
-				echo "${indent}  FIXED"
-				FIXED+=("NOURL: $display_path")
-			fi
+			try_fix NOURL "$display_path" "$indent" \
+				"remove section with no url from .gitmodules" \
+				"remove_submodule_entry \"$dir\" \"$gitmodules\" \"$sm_section\" \"$sm_path\""
 			continue
 		fi
 
 		# ---------------------------------------------------------
-		# Check 1: Does the path exist on disk?
-		# Auto-fix: remove stale entry from .gitmodules, index, and .git/modules/
+		# Check 1 — STALE: Does the submodule directory actually exist?
+		# .gitmodules can list a path that was deleted from disk without
+		# being properly deregistered (e.g. someone ran `rm -rf sub/`
+		# instead of `git rm sub/`).  Stale entries make git confused
+		# and slow.  Safe to remove — we clean .gitmodules, the index,
+		# and the cached module metadata in .git/modules/.
 		# ---------------------------------------------------------
 		if [[ ! -d "$full_path" ]]; then
-			if $DRY_RUN_FLAG; then
-				echo "${indent}STALE: $display_path (would remove from .gitmodules, index, .git/modules/)"
-				PROBLEMS+=("STALE: $display_path")
-			else
-				echo "${indent}STALE: $display_path → fixing: removing stale entry"
-				remove_submodule_entry "$dir" "$gitmodules" "$sm_section" "$sm_path"
-				echo "${indent}  FIXED"
-				FIXED+=("STALE: $display_path")
-			fi
+			try_fix STALE "$display_path" "$indent" \
+				"remove stale entry from .gitmodules, index, .git/modules/" \
+				"remove_submodule_entry \"$dir\" \"$gitmodules\" \"$sm_section\" \"$sm_path\""
 			continue
 		fi
 
 		# ---------------------------------------------------------
-		# Check 2: Is it initialized (has .git)?
-		# Only auto-fix with -i flag (clones from remote, can be slow/large).
+		# Check 2 — EMPTY: Is the submodule actually cloned?
+		# The directory exists but contains no .git file/dir, which
+		# means git submodule update --init was never run here.  The
+		# folder is an empty placeholder.  We don't auto-clone because
+		# it could be large or the remote might not be reachable; the
+		# user opts in with -i.  Without initialization we can't recurse
+		# into this submodule's own children, so we skip it.
 		# ---------------------------------------------------------
 		if [[ ! -e "$full_path/.git" ]]; then
-			if ! $INIT_EMPTY_FLAG; then
+			if $INIT_EMPTY_FLAG; then
+				try_fix EMPTY "$display_path" "$indent" \
+					"git submodule update --init -- $sm_path" \
+					"(cd $(printf '%q' "$dir") && git submodule update --init -- $(printf '%q' "$sm_path") 2>&1)" \
+					"remote may not exist"
+			else
 				echo "${indent}EMPTY: $display_path (not initialized — pass -i to clone)"
 				PROBLEMS+=("EMPTY: $display_path")
-			elif $DRY_RUN_FLAG; then
-				echo "${indent}EMPTY: $display_path (would run: git submodule update --init -- $sm_path)"
-				PROBLEMS+=("EMPTY: $display_path")
-			else
-				echo "${indent}EMPTY: $display_path → fixing: git submodule update --init -- $sm_path"
-				if (cd "$dir" && git submodule update --init -- "$sm_path" 2>&1); then
-					echo "${indent}  FIXED"
-					FIXED+=("EMPTY: $display_path")
-				else
-					echo "${indent}  FAILED (remote may not exist)"
-					PROBLEMS+=("EMPTY: $display_path")
-				fi
 			fi
-			# If still not initialized after fix attempt, skip recursion
-			if [[ ! -e "$full_path/.git" ]]; then
-				continue
-			fi
+			# Skip recursion if still not initialized after fix attempt
+			[[ ! -e "$full_path/.git" ]] && continue
 		fi
 
 		# ---------------------------------------------------------
-		# Check 3: Does the submodule have a remote configured?
+		# Check 3 — NOREMOTE: Does the submodule know where its remote is?
+		# A git repo with no remotes can't fetch, pull, or push.  This
+		# usually means the submodule was initialized locally but the
+		# remote URL was never recorded (or was removed).  We can't
+		# guess the right URL, so this is always a manual fix.
 		# ---------------------------------------------------------
 		if ! (cd "$full_path" && git remote 2>/dev/null | grep -q .); then
 			echo "${indent}NOREMOTE: $display_path (no remotes configured)"
@@ -321,50 +407,47 @@ scan_repo() {
 		fi
 
 		# ---------------------------------------------------------
-		# Check 3b: Is the remote repo archived on GitHub?
-		# Auto-fix: if it's a fork and the parent is alive, unarchive it.
-		# Otherwise report for manual removal.
+		# Check 3b — ARCHIVED: Is the upstream GitHub repo read-only?
+		# GitHub lets owners "archive" a repo, which freezes it: no new
+		# commits, branches, or PRs.  For a submodule that means you can
+		# read it but never update it — a dead end.
+		#
+		# We only call the GitHub API when the `gh` CLI is available.
+		# One API call returns all the info we need: archived, fork,
+		# parent name, and whether the parent is also archived.
+		#
+		# Auto-fix decision tree:
+		#   archived=false  → nothing to do
+		#   archived=true, fork=true, parent alive → unarchive via API
+		#   archived=true, not a fork              → report (manual)
+		#   archived=true, fork, parent also dead  → report (manual)
 		# ---------------------------------------------------------
 		if $HAS_GH; then
 			local remote_url
 			remote_url=$(cd "$full_path" && git remote get-url "$ORIGIN_REMOTE" 2>/dev/null || true)
 			if [[ "$remote_url" =~ github\.com[:/]([^/]+/[^/.]+) ]]; then
-				local gh_repo="${BASH_REMATCH[1]}"
-				gh_repo="${gh_repo%.git}"
+				local gh_repo="${BASH_REMATCH[1]%.git}"
 				# Single API call, tab-separated: archived\tfork\tparent_name\tparent_archived
-				local gh_info
+				local gh_info is_archived is_fork parent_name parent_archived
 				gh_info=$(gh api "repos/$gh_repo" --jq '[
 					.archived,
 					.fork,
 					(.parent.full_name // ""),
 					(.parent.archived // false)
 				] | @tsv' 2>/dev/null || echo "unknown	false		false")
-				local is_archived is_fork parent_name parent_archived
 				IFS=$'\t' read -r is_archived is_fork parent_name parent_archived <<< "$gh_info"
 				if [[ "$is_archived" == "true" ]]; then
-					# Auto-fix: fork with a live parent → unarchive
 					if [[ "$is_fork" == "true" && -n "$parent_name" && "$parent_archived" != "true" ]]; then
-						if $DRY_RUN_FLAG; then
-							echo "${indent}ARCHIVED: $display_path ($gh_repo is archived fork of $parent_name, would unarchive)"
-							PROBLEMS+=("ARCHIVED: $display_path")
-						else
-							echo "${indent}ARCHIVED: $display_path ($gh_repo is archived fork of $parent_name) → fixing: unarchiving"
-							if gh api "repos/$gh_repo" -X PATCH -f archived=false --silent 2>/dev/null; then
-								echo "${indent}  FIXED"
-								FIXED+=("ARCHIVED: $display_path")
-							else
-								echo "${indent}  FAILED (may lack admin permissions)"
-								PROBLEMS+=("ARCHIVED: $display_path")
-							fi
-						fi
+						# Auto-fix: fork with a live parent → unarchive
+						try_fix ARCHIVED "$display_path" "$indent" \
+							"unarchiving $gh_repo (fork of $parent_name)" \
+							"gh api $(printf '%q' "repos/$gh_repo") -X PATCH -f archived=false --silent 2>/dev/null" \
+							"may lack admin permissions"
 					else
 						# Not a fork or parent is also dead → report only
 						local extra=""
-						if [[ "$is_fork" == "true" && "$parent_archived" == "true" ]]; then
-							extra=" (fork of $parent_name, also archived)"
-						elif [[ "$is_fork" == "true" && -z "$parent_name" ]]; then
-							extra=" (fork, parent deleted)"
-						fi
+						[[ "$is_fork" == "true" && "$parent_archived" == "true" ]] && extra=" (fork of $parent_name, also archived)"
+						[[ "$is_fork" == "true" && -z "$parent_name" ]] && extra=" (fork, parent deleted)"
 						echo "${indent}ARCHIVED: $display_path ($gh_repo is archived${extra})"
 						PROBLEMS+=("ARCHIVED: $display_path")
 					fi
@@ -373,8 +456,17 @@ scan_repo() {
 		fi
 
 		# ---------------------------------------------------------
-		# Check 4: Is it in detached HEAD?
-		# Auto-fix: git switch <default branch>
+		# Check 4 — DETACHED: Is the submodule on a branch?
+		# Git normally tracks work on a named branch (like "main").
+		# When you check out a specific commit SHA instead of a branch,
+		# you enter "detached HEAD" — like reading page 42 directly
+		# without a bookmark.  New commits won't go anywhere useful.
+		#
+		# git submodule update (without --remote) intentionally puts
+		# submodules in detached HEAD because it's pinning an exact
+		# commit.  This script fixes that so ongoing development can
+		# happen on a real branch.  Auto-fix: switch to the remote's
+		# default branch (main/master/etc.).
 		# ---------------------------------------------------------
 		local branch
 		branch=$(cd "$full_path" && git branch --show-current 2>/dev/null)
@@ -382,25 +474,21 @@ scan_repo() {
 			local head_sha def_branch
 			head_sha=$(cd "$full_path" && git rev-parse --short HEAD 2>/dev/null || echo "???")
 			def_branch=$(cd "$full_path" && git_default_branch "$ORIGIN_REMOTE")
-			if $DRY_RUN_FLAG; then
-				echo "${indent}DETACHED: $display_path (at $head_sha, would run: git switch $def_branch)"
-				PROBLEMS+=("DETACHED: $display_path")
-			else
-				echo "${indent}DETACHED: $display_path (at $head_sha) → fixing: git switch $def_branch"
-				if (cd "$full_path" && git switch "$def_branch" 2>&1); then
-					echo "${indent}  FIXED"
-					FIXED+=("DETACHED: $display_path")
-				else
-					echo "${indent}  FAILED (branch $def_branch may not exist locally)"
-					PROBLEMS+=("DETACHED: $display_path")
-				fi
-			fi
+			try_fix DETACHED "$display_path" "$indent" \
+				"git switch $def_branch (currently at $head_sha)" \
+				"(cd $(printf '%q' "$full_path") && git switch $(printf '%q' "$def_branch") 2>&1)" \
+				"branch $def_branch may not exist locally"
 		else
 			log_verbose "${indent}  ok: $display_path ($branch)"
 		fi
 
 		# ---------------------------------------------------------
-		# Check 5: Merge conflicts?
+		# Check 5 — CONFLICT: Are there unresolved merge conflicts?
+		# `git diff --diff-filter=U` lists files in the "Unmerged"
+		# state — ones where a merge or rebase stopped partway through
+		# because git couldn't automatically reconcile two versions.
+		# These MUST be fixed by a human before any further git ops
+		# will work.  We report the submodule path and move on.
 		# ---------------------------------------------------------
 		local conflicts
 		conflicts=$(cd "$full_path" && git diff --name-only --diff-filter=U 2>/dev/null || true)
@@ -409,7 +497,6 @@ scan_repo() {
 			PROBLEMS+=("CONFLICT: $display_path")
 		fi
 
-		# Recurse into this submodule's children
 		scan_repo "$full_path" $((depth + 1))
 
 	done < <(git config -f "$gitmodules" --get-regexp '^submodule\..*\.path$' 2>/dev/null)
@@ -417,9 +504,7 @@ scan_repo() {
 
 echo "=== Scanning submodules for problems ==="
 echo "Repo: $DEST_REPO_PATH"
-if $DRY_RUN_FLAG; then
-	echo "Mode: DRY RUN (no changes will be made)"
-fi
+$DRY_RUN_FLAG && echo "Mode: DRY RUN (no changes will be made)"
 echo ""
 
 scan_repo "$DEST_REPO_PATH" 0
@@ -431,9 +516,7 @@ echo "==========================================="
 fixed_total=${#FIXED[@]}
 if ((fixed_total > 0)); then
 	echo "Auto-fixed: $fixed_total"
-	for f in "${FIXED[@]}"; do
-		echo "  $f"
-	done
+	printf '  %s\n' "${FIXED[@]}"
 	echo ""
 fi
 
@@ -459,59 +542,52 @@ total=${#PROBLEMS[@]}
 log_verbose "detect-and-fix does not commit; caller handles commit+push"
 
 if [[ "$total" -eq 0 ]]; then
-	if ((fixed_total > 0)); then
-		echo "All problems were auto-fixed (not yet committed)."
-	else
-		echo "No problems found. All submodules are healthy."
-	fi
+	((fixed_total > 0)) && echo "All problems were auto-fixed (not yet committed)." \
+		|| echo "No problems found. All submodules are healthy."
 	popd >/dev/null || true
 	exit 0
 fi
 
 echo "Remaining problems: $total"
-if ((nomapping > 0)); then echo "  NOMAPPING (orphan gitlink):  $nomapping"; fi
-if ((nourl > 0)); then echo "  NOURL (no url in section):   $nourl"; fi
-if ((stale > 0)); then echo "  STALE (missing path):        $stale"; fi
-if ((empty > 0)); then echo "  EMPTY (not initialized):     $empty"; fi
-if ((noremote > 0)); then echo "  NOREMOTE (no remotes):       $noremote"; fi
-if ((archived > 0)); then echo "  ARCHIVED (read-only repo):   $archived"; fi
-if ((detached > 0)); then echo "  DETACHED (detached HEAD):    $detached"; fi
-if ((conflict > 0)); then echo "  CONFLICT (merge conflict):   $conflict"; fi
+((nomapping > 0)) && echo "  NOMAPPING (orphan gitlink):  $nomapping"
+((nourl > 0))     && echo "  NOURL (no url in section):   $nourl"
+((stale > 0))     && echo "  STALE (missing path):        $stale"
+((empty > 0))     && echo "  EMPTY (not initialized):     $empty"
+((noremote > 0))  && echo "  NOREMOTE (no remotes):       $noremote"
+((archived > 0))  && echo "  ARCHIVED (read-only repo):   $archived"
+((detached > 0))  && echo "  DETACHED (detached HEAD):    $detached"
+((conflict > 0))  && echo "  CONFLICT (merge conflict):   $conflict"
 echo ""
 echo "Manual fixes needed:"
-if ((nomapping > 0)); then
-	echo "  NOMAPPING: git update-index --force-remove failed; manually remove the gitlink"
-fi
-if ((nourl > 0)); then
-	echo "  NOURL: Auto-fix failed; manually edit .gitmodules to remove the section"
-fi
-if ((stale > 0)); then
+((nomapping > 0)) && echo "  NOMAPPING: git update-index --force-remove failed; manually remove the gitlink"
+((nourl > 0))     && echo "  NOURL: Auto-fix failed; manually edit .gitmodules to remove the section"
+((stale > 0))     && {
 	echo "  STALE: Auto-fix failed for $stale entries (section not found in .gitmodules)"
 	echo "    Manually remove: git rm --cached <path> && edit .gitmodules"
-fi
-if ((empty > 0)); then
+}
+((empty > 0))     && {
 	echo "  EMPTY: Initialize with -i flag, or manually:"
 	echo "    $SCRIPTNAME -i -p $DEST_REPO_PATH  # auto-init all empty submodules"
 	echo "    git submodule update --init <path>  # init one at a time"
 	echo "    # or remove: git rm <path> && edit .gitmodules"
-fi
-if ((noremote > 0)); then
+}
+((noremote > 0))  && {
 	echo "  NOREMOTE: Add a remote to the submodule:"
 	echo "    cd <path> && git remote add origin <url>"
-fi
-if ((archived > 0)); then
+}
+((archived > 0))  && {
 	echo "  ARCHIVED: These repos are archived on GitHub (not forks, or parent also dead)."
 	echo "    Consider removing: git rm <path> && edit .gitmodules"
 	echo "    Or unarchive manually: gh api repos/<owner>/<repo> -X PATCH -f archived=false"
-fi
-if ((detached > 0)); then
+}
+((detached > 0))  && {
 	echo "  DETACHED: Switch failed. Create the branch or fetch first:"
 	echo "    cd <path> && git fetch origin && git switch main"
-fi
-if ((conflict > 0)); then
+}
+((conflict > 0))  && {
 	echo "  CONFLICT: Resolve merge conflicts in the submodule:"
 	echo "    cd <path> && git mergetool  # or manually resolve and git add"
-fi
+}
 echo ""
 echo "Fix these issues, then re-run: $SCRIPTNAME -p $DEST_REPO_PATH"
 popd >/dev/null || true
