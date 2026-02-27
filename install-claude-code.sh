@@ -96,16 +96,17 @@ fi
 # https://code.claude.com/docs/en/agent-teams
 # https://code.claude.com/docs/en/settings
 # CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: research preview for agent teams
-# ENABLE_EXPERIMENTAL_MCP_CLI: lazy-load MCP tool schemas on demand instead of
-#   at startup, recovers 30-100k+ tokens of context window
-#   https://paddo.dev/blog/claude-code-hidden-mcp-flag/
+# ENABLE_TOOL_SEARCH: on-demand MCP tool loading (GA replacement for
+#   deprecated ENABLE_EXPERIMENTAL_MCP_CLI). "auto" activates when MCP tool
+#   definitions exceed 10% of context window. Saves 85-95% token overhead.
+#   the auto is a default
+#   https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search
 # SLASH_COMMAND_TOOL_CHAR_BUDGET: allow slash command autocompletion in Claude
 #   Code when too many skills exceed the default 2% context buffer limit
 log_verbose "Enable Claude Code experimental features in login profile"
 if ! config_mark "$(config_profile)" "# " "" "Claude Code experimental"; then
 	config_add "$(config_profile)" <<-'EOF'
 		export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
-		export ENABLE_EXPERIMENTAL_MCP_CLI=true
 		export SLASH_COMMAND_TOOL_CHAR_BUDGET=65536
 	EOF
 fi
@@ -129,7 +130,7 @@ log_verbose "Install Claude Code Router config (assumes API keys set in environm
 log_verbose "Install the dashscope transformer (inline, ccr-dashscope is interactive)"
 
 mkdir -p "$HOME/.claude-code-router/plugins"
-cat > "$HOME/.claude-code-router/plugins/dashscope-transformer.js" <<'TRANSFORMER'
+cat >"$HOME/.claude-code-router/plugins/dashscope-transformer.js" <<'TRANSFORMER'
 class DashScopeTransformer {
   name = "dashscope";
 
@@ -252,21 +253,21 @@ fi
 # LSP plugins are config-only — they tell Claude Code what binary to
 # invoke but do not install it. Binaries must exist in PATH.
 PACKAGE=(
-	claude-code-router       # ccr — model routing proxy for Claude Code
-	lua-language-server      # lua-lsp plugin: LSP server for Lua
+	claude-code-router  # ccr — model routing proxy for Claude Code
+	lua-language-server # lua-lsp plugin: LSP server for Lua
 )
 log_verbose "Installing brew packages: ${PACKAGE[*]}"
 package_install "${PACKAGE[@]}"
 
 PYTHON_PACKAGE=(
-	pyright                  # pyright-lsp plugin: LSP server for Python
+	pyright # pyright-lsp plugin: LSP server for Python
 )
 log_verbose "Installing pipx packages: ${PYTHON_PACKAGE[*]}"
 pipx_install "${PYTHON_PACKAGE[@]}"
 
 NODE_PACKAGE=(
-	typescript               # TypeScript compiler (peer dep for typescript-lsp)
-	typescript-language-server  # typescript-lsp plugin: LSP server for TS/JS
+	typescript                 # TypeScript compiler (peer dep for typescript-lsp)
+	typescript-language-server # typescript-lsp plugin: LSP server for TS/JS
 )
 log_verbose "Installing npm packages: ${NODE_PACKAGE[*]}"
 npm_install -g "${NODE_PACKAGE[@]}"
@@ -292,7 +293,8 @@ for name in "${!MARKETPLACES[@]}"; do
 		log_verbose "marketplace $name already added"
 	else
 		log_verbose "Adding marketplace $name from $source"
-		CLAUDECODE= claude plugin marketplace add "$source" || log_warning "marketplace $name failed to add"
+		# shellcheck disable=SC2016
+		claude plugin marketplace add "$source" || log_warning "marketplace $name failed to add"
 	fi
 done
 
@@ -309,7 +311,6 @@ PLUGINS_ENABLED=(
 	code-simplifier@claude-plugins-official
 	commit-commands@claude-plugins-official
 	gopls-lsp@claude-plugins-official
-	hookify@claude-plugins-official
 	lua-lsp@claude-plugins-official
 	pyright-lsp@claude-plugins-official
 	rust-analyzer-lsp@claude-plugins-official
@@ -343,81 +344,18 @@ PLUGINS_DISABLED=(
 
 for plugin in "${PLUGINS_ENABLED[@]}"; do
 	log_verbose "Installing plugin $plugin"
-	CLAUDECODE= claude plugin install "$plugin" 2>/dev/null || log_verbose "plugin $plugin may already be installed"
+	claude plugin install "$plugin" 2>/dev/null || log_verbose "plugin $plugin may already be installed"
 done
 
 for plugin in "${PLUGINS_DISABLED[@]}"; do
 	log_verbose "Installing plugin $plugin (disabled)"
-	CLAUDECODE= claude plugin install "$plugin" 2>/dev/null || true
-	CLAUDECODE= claude plugin disable "$plugin" 2>/dev/null || true
+	if claude plugin list | grep "$plugin"; then
+		claude plugin disable "$plugin" 2>/dev/null || true
+	fi
 done
 
 # ───────────────────────────────────────────────────────────────────
-# Step 9: Write settings.json
-# ───────────────────────────────────────────────────────────────────
-log_verbose "Writing Claude Code settings.json"
-
-# Build enabledPlugins JSON
-SETTINGS_FILE="$CLAUDE_DIR/settings.json"
-
-# Preserve statusLine if it exists
-STATUSLINE=""
-if [[ -f "$SETTINGS_FILE" ]] && command -v python3 &>/dev/null; then
-	STATUSLINE=$(python3 -c "
-import json, sys
-try:
-    with open('$SETTINGS_FILE') as f:
-        d = json.load(f)
-    sl = d.get('statusLine')
-    if sl:
-        print(json.dumps(sl))
-except:
-    pass
-" 2>/dev/null || echo "")
-fi
-
-python3 -c "
-import json
-
-settings = {}
-
-statusline = '''$STATUSLINE'''
-if statusline:
-    settings['statusLine'] = json.loads(statusline)
-
-enabled = '''${PLUGINS_ENABLED[*]}'''.split()
-disabled = '''${PLUGINS_DISABLED[*]}'''.split()
-
-plugins = {}
-for p in enabled:
-    plugins[p] = True
-for p in disabled:
-    plugins[p] = False
-
-settings['enabledPlugins'] = dict(sorted(plugins.items()))
-
-with open('$SETTINGS_FILE', 'w') as f:
-    json.dump(settings, f, indent=2)
-    f.write('\n')
-"
-log_verbose "settings.json written with ${#PLUGINS_ENABLED[@]} enabled and ${#PLUGINS_DISABLED[@]} disabled plugins"
-
-# ───────────────────────────────────────────────────────────────────
-# Step 10: Install hookify tne-context rule
-# ───────────────────────────────────────────────────────────────────
-log_verbose "Installing hookify tne-context memory reminder rule"
-HOOKIFY_SRC=$(find "$CLAUDE_DIR/plugins" -path "*/tne/skills/cai4-tool-install-remove/data/hookify.tne-context.md" 2>/dev/null | head -1)
-if [[ -n "$HOOKIFY_SRC" ]] && [[ ! -f "$CLAUDE_DIR/hookify.tne-context.local.md" ]]; then
-	cp "$HOOKIFY_SRC" "$CLAUDE_DIR/hookify.tne-context.local.md"
-	log_verbose "hookify tne-context rule installed"
-elif [[ -f "$CLAUDE_DIR/hookify.tne-context.local.md" ]]; then
-	log_verbose "hookify tne-context rule already installed"
-else
-	log_warning "hookify template not found — will be auto-installed on next session start via tne plugin SessionStart hook"
-fi
-
-# ───────────────────────────────────────────────────────────────────
-# Step 11: Claude Code MCP servers
+# Step 9: Claude Code MCP servers
 # ───────────────────────────────────────────────────────────────────
 # MCP servers are now installed via Claude Code plugins (plugin.json)
 # rather than direct 'claude mcp add' commands. Plugins handle their
