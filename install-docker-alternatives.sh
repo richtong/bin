@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 ## vim: set noet ts=4 sw=4:
 ##
-## Install Podman and Lima instead of Docker
+## Install Docker alternatives: OrbStack, Lima, Colima, Podman, etc.
+## https://orbstack.dev/
 ## https://podman.io/getting-started/installation
 ## https://blog.mornati.net/lima-vm-docker-desktop-alternative-for-macosx
 ## https://github.com/lima-vm/lima
@@ -16,10 +17,11 @@ SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 # trap 'exit $?' ERR
 OPTIND=1
 export FLAGS="${FLAGS:-""}"
-QEMU="${QEMU:-true}"
+ORBSTACK="${ORBSTACK:-true}"
+QEMU="${QEMU:-false}"
 PODMAN="${PODMAN:-false}"
 MULTIPASS="${MULTIPASS:-false}"
-LIMA="${LIMA:-false}"
+LIMA="${LIMA:-true}"
 COLIMA="${COLIMA:-false}"
 COLIMA_STABLE="${COLIMA_STABLE:-false}"
 KUBERNETES="${KUBERNETES:-false}"
@@ -31,14 +33,15 @@ APPLE_CONTAINER="${APPLE_CONTAINER:-true}"
 
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
-while getopts "hdvqpmclsrkuxia" opt; do
+while getopts "hdvoqpmclsrkuxia" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
 			Installs Docker alternatives and running Linux on Mac
-				- Podman is Redhat's CLI replacement for docker (not recommended on Mac)
-				- Lima is an app container run time
+				- OrbStack is a fast, lightweight Docker Desktop replacement (recommended default)
+				- Lima is a Linux VM manager with containerd/nerdctl support
 				- Colima uses Lima to emulate docker exactly
+				- Podman is Redhat's CLI replacement for docker (not recommended on Mac)
 				- Multipass is Ubuntu virtual machines for bare metal
 				- Rancher Desktop is a graphical replacement for Docker Desktop
 				- UTM is a wrapper around QEMU for full Virtual Machines
@@ -50,6 +53,7 @@ while getopts "hdvqpmclsrkuxia" opt; do
 					   -h help
 					   -d $($DEBUGGING || echo "no ")debuggging
 					   -v $($VERBOSE || echo "no ")verbose
+					   -o OrbStack $($ORBSTACK && echo "not ")installed (default)
 					   -q QEMU $($QEMU && echo "not ")installed
 					   -p Podman $($PODMAN && echo "not ")installed
 					   -m Multipass $($MULTIPASS && echo "not ")installed
@@ -74,6 +78,9 @@ while getopts "hdvqpmclsrkuxia" opt; do
 		# add the -v which works for many commands
 		if $VERBOSE; then export FLAGS+=" -v "; fi
 		echo "VERBOSE=$VERBOSE"
+		;;
+	o)
+		ORBSTACK="$($ORBSTACK && echo false || echo true)"
 		;;
 	q)
 		QEMU="$($QEMU && echo false || echo true)"
@@ -122,15 +129,31 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 source_lib lib-install.sh lib-util.sh lib-config.sh lib-mac.sh
 
+# https://orbstack.dev/
+# OrbStack is a fast, lightweight replacement for Docker Desktop on macOS
+# with built-in Linux VM support, Docker and Kubernetes
+if $ORBSTACK; then
+	log_verbose "Installing OrbStack - fast Docker Desktop replacement"
+	cask_install orbstack
+	log_verbose "OrbStack installed - it provides docker CLI compatibility automatically"
+	log_verbose "Run 'orb' for Linux machines or use 'docker' commands directly"
+fi
+
 if $QEMU; then
 	log_verbose "Installing QEMU for cross-architecture emulation"
 	package_install qemu
 fi
 
 if $LIMA; then
-	log_verbose "Installing Lima"
-	log_warning "On M1 Mac this fails and may need a reboot"
-	limactl start
+	log_verbose "Installing Lima - Linux VM manager"
+	# https://github.com/lima-vm/lima
+	package_install lima
+	log_verbose "Starting default Lima instance"
+	if limactl list -q 2>/dev/null | grep -q "^default$"; then
+		log_verbose "Lima default instance already exists"
+	else
+		limactl start
+	fi
 
 	# https://github.com/lima-vm/lima/blob/master/docs/multi-arch.md
 	if $QEMU; then
@@ -192,7 +215,8 @@ if $COLIMA; then
 	# the default
 	log_verbose "colima works with docker ps"
 	# --runtime docker is the default
-	COLIMA_FLAGS=(--cpu 4 --memory 16 --disk 100)
+	# --vm-type vz uses Apple's Virtualization.framework (faster than QEMU on Apple Silicon)
+	COLIMA_FLAGS=(--cpu 4 --memory 16 --disk 100 --vm-type vz)
 	if $KUBERNETES; then
 		COLIMA_FLAGS+=(--kubernetes)
 	fi
@@ -273,13 +297,15 @@ fi
 
 # should be in .zprofile but put into .zshrc if zsh not used as login shell
 if ! config_mark "$(config_profile_nonexportable_zsh)"; then
-	if ! $LIMA; then
-		log_verbose "lima code completion not working in zsh as of Dec 2021"
+	if $ORBSTACK; then
+		log_verbose "OrbStack provides its own shell integration"
+	fi
+	if $LIMA; then
 		config_add "$(config_profile_nonexportable_zsh)" <<-'EOF'
 			command -v limactl >/dev/null && limactl completion zsh > "${fpath[1]}/_limactl"
 		EOF
 	fi
-	if ! $COLIMA; then
+	if $COLIMA; then
 		config_add "$(config_profile_nonexportable_zsh)" <<-'EOF'
 			command -v colima >/dev/null && colima completion zsh > "${fpath[1]}/_colima"
 		EOF

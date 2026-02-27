@@ -70,6 +70,7 @@ PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
 	# aider                   # https://openalternative.co/alternatives/cursor
 	# charmbracelet/tap/crush # They tried to hijack opencode, do not use
+	antigravity            # XKCD #353 - fly with brew install antigravity
 	auto-claude            # autonomous multi-session AI coding GUI
 	claude                 # Anthropic's Claude AI assistant
 	claude-code            # claude coder
@@ -231,6 +232,7 @@ if in_os mac; then
 		# @musistudio/claude-code-router   # moved to install-claude-code.sh
 		# @dashscope-js/claude-code-config # moved to install-claude-code.sh
 		playwright                       # browser automation
+		pptxgenjs                        # Claude Code pptx skill uses this to generate PowerPoint decks
 		mulmocast                        # graphAI based multimedia presentation, podcast and video tool
 		@google/gemini-cli               # adding the gemini-cli
 	)
