@@ -23,7 +23,7 @@ ORIGIN_DEFAULT="${ORIGIN_DEFAULT:-main}"
 REPOS="${REPOS:-""}"
 DEST_REPO_PATH="${DEST_REPO_PATH:-"$PWD"}"
 FORCE_FLAG="${FORCE_FLAG:-false}"
-COMMIT_DIRTY="${COMMIT_DIRTY:-false}"
+COMMIT_DIRTY="${COMMIT_DIRTY:-true}"
 COMMIT_MSG="${COMMIT_MSG:-"chore: auto-commit submodule changes"}"
 DRY_RUN="${DRY_RUN:-""}"
 DRY_RUN_ARG="${DRY_RUN_ARG:-""}"
@@ -43,7 +43,7 @@ while getopts "hdvfnau:w:l:m:g:r:p:M:" opt; do
 			           -v verbose $($VERBOSE && echo "off" || echo "on")
 			           -f force push (default: $FORCE_FLAG)
 			           -n dry run (default: $DRY_RUN_FLAG)
-			           -a auto-commit dirty submodules before pushing (default: $COMMIT_DIRTY)
+			           -a auto-commit dirty submodules before pushing, including untracked files (default: $COMMIT_DIRTY)
 			           -M commit message for dirty submodules (default: $COMMIT_MSG)
 			           -u upstream remote name (default: $UPSTREAM_REMOTE)
 			           -w upstream default branch (default: $UPSTREAM_DEFAULT) [explicit mode]
@@ -578,8 +578,8 @@ if $COMMIT_DIRTY && [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
 	log_verbose "auto-committing all changes in parent repo (dirty + submodule refs)"
 	add_all_safe
 	$DRY_RUN git commit -m "$COMMIT_MSG" -m "Auto-committed by git-submodule-commit-push.sh" || log_verbose "warning: parent commit failed"
-elif ! git diff --quiet 2>/dev/null; then
-	log_verbose "committing updated submodule references"
+elif [[ -n "$(git status --porcelain 2>/dev/null)" ]]; then
+	log_verbose "committing updated submodule references and untracked files"
 	add_all_safe
 	$DRY_RUN git commit -m "chore: update submodule references" -m "Updated submodule SHA references after rebase and push." ||
 		log_verbose "warning: parent ref commit failed"

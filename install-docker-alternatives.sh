@@ -152,7 +152,12 @@ if $LIMA; then
 	if limactl list -q 2>/dev/null | grep -q "^default$"; then
 		log_verbose "Lima default instance already exists"
 	else
-		limactl start
+		# limactl start may exit non-zero on first boot due to provisioning
+		# timeout even though the VM starts successfully; verify status after
+		limactl start --timeout=10m || true
+		if ! limactl list 2>/dev/null | grep -q "Running"; then
+			log_warning "Lima default instance may not have started correctly"
+		fi
 	fi
 
 	# https://github.com/lima-vm/lima/blob/master/docs/multi-arch.md
@@ -179,9 +184,16 @@ if $LIMA; then
 fi
 
 if $APPLE_CONTAINER; then
-	tap_install mcrich23/formulae
-	brew_install container container-compose
-	container system start
+	# https://apple.github.io/container/documentation/
+	# Apple's native container runtime - in homebrew-core since 2025, requires macOS 26+
+	# (no longer needs the mcrich23/formulae tap)
+	if [[ "$(sw_vers -productVersion | cut -d. -f1)" -ge 26 ]]; then
+		brew_install container container-compose
+		# --enable-kernel-install avoids interactive prompt in non-TTY context
+		container system start --enable-kernel-install
+	else
+		log_warning "Apple Containers require macOS 26+, skipping (current: $(sw_vers -productVersion))"
+	fi
 fi
 
 # https://discuss.linuxcontainers.org/t/easy-way-to-try-incus-on-macos-with-colima/21153
