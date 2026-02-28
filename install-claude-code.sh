@@ -149,12 +149,21 @@ class DashScopeTransformer {
 module.exports = DashScopeTransformer;
 TRANSFORMER
 
-# ccr accepts JSONC (JSON with // comments) so use "//" as config_mark prefix
-$FORCE && rm -f "$HOME/.claude-code-router/config.json"
-if ! config_mark "$HOME/.claude-code-router/config.json" "//"; then
-	log_verbose "We blow away the dashscope config but it does the transformer installation"
-	config_add "$HOME/.claude-code-router/config.json" <<-"EOF"
-
+# ccr accepts JSONC (JSON with // comments)
+# Skip if config already exists unless -f (FORCE) is set — prevents duplicate
+# appends when re-running the installer (the original bug: config_mark checked
+# only for this script's marker, so files created by other scripts got a full
+# second copy appended).
+CCR_CONFIG="$HOME/.claude-code-router/config.json"
+if [[ -f "$CCR_CONFIG" ]] && ! $FORCE; then
+	log_verbose "Claude Code Router config already exists at $CCR_CONFIG — skipping (use -f to force)"
+else
+	$FORCE && rm -f "$CCR_CONFIG"
+	log_verbose "Writing Claude Code Router config to $CCR_CONFIG"
+	# Write header (with date expansion) then the JSON body (single-quoted heredoc
+	# keeps $-references as literal strings for use as runtime env var lookups)
+	printf '// Added by install-claude-code.sh on %s\n' "$(date)" >"$CCR_CONFIG"
+	cat >>"$CCR_CONFIG" <<-'EOF'
 		{
 		  "LOG": true,
 		  "transformers": [
@@ -243,8 +252,13 @@ if ! config_mark "$HOME/.claude-code-router/config.json" "//"; then
 		    "image": "gemini,gemini-3-pro-preview"
 		  }
 		}
-
 	EOF
+	# Validate: strip // comment lines (jq only parses standard JSON) then parse
+	if ! grep -v '^\s*//' "$CCR_CONFIG" | jq . >/dev/null 2>&1; then
+		log_error "$CCR_CONFIG failed JSON validation — check for syntax errors"
+		exit 1
+	fi
+	log_verbose "$CCR_CONFIG written and validated OK"
 fi
 
 # ───────────────────────────────────────────────────────────────────
@@ -254,6 +268,7 @@ fi
 # invoke but do not install it. Binaries must exist in PATH.
 PACKAGE=(
 	claude-code-router  # ccr — model routing proxy for Claude Code
+	jq                  # JSON validator used in Step 5 config validation
 	lua-language-server # lua-lsp plugin: LSP server for Lua
 )
 log_verbose "Installing brew packages: ${PACKAGE[*]}"
