@@ -100,8 +100,12 @@ for repo_dir in "${DEST_REPO[@]}"; do
 	# shellcheck disable=SC2016 # variables expand via export in subshell
 	git -C "$repo_dir" submodule foreach \
 		'rsync -vL --chmod=F664 --ignore-existing $DRY_FLAG "$MAKEFILE_BASE" Makefile
-		make $DRY_FLAG install-repo FORCE="$FORCE" || echo "WARNING: make install-repo failed in $name"
-		make $DRY_FLAG install-pre-commit FORCE="$FORCE" || echo "WARNING: make install-pre-commit failed in $name"'
+		if grep -q include.mk Makefile 2>/dev/null; then
+			make $DRY_FLAG install-repo FORCE="$FORCE" || echo "WARNING: make install-repo failed in $name"
+			make $DRY_FLAG install-pre-commit FORCE="$FORCE" || echo "WARNING: make install-pre-commit failed in $name"
+		else
+			echo "WARNING: no install-repo target in $name, skipping"
+		fi'
 done
 
 log_message "done"
