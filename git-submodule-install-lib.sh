@@ -30,7 +30,7 @@ while getopts "hdvnf" opt; do
 			           -n $($DRY_RUN && echo "no ")dry run
 			           -f $($FORCE && echo "do not ")force overwrite even if target exists
 			    positional: repo directories containing submodules
-			               (default: \$SOURCE_DIR/app)
+			               (default: \$SOURCE_DIR/{bin,lib,app,demo})
 
 			If a submodule has no Makefile, copies Makefile.base from lib first.
 			Then runs make install-repo (copies .gitignore, .pre-commit-config.yaml,
@@ -74,7 +74,7 @@ MAKEFILE_BASE="$LIB_DIR/Makefile.base"
 if (($# > 0)); then
 	DEST_REPO=("$@")
 else
-	DEST_REPO=("$SOURCE_DIR/app")
+	DEST_REPO=("$SOURCE_DIR/bin" "$SOURCE_DIR/lib" "$SOURCE_DIR/app" "$SOURCE_DIR/demo")
 fi
 
 log_verbose "DEST_REPO=${DEST_REPO[*]}"
