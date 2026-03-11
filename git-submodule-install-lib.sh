@@ -94,22 +94,14 @@ for repo_dir in "${DEST_REPO[@]}"; do
 	log_message "processing submodules in $repo_dir"
 
 	# export so the subshell in git submodule foreach can see them
-	export FORCE DRY_RUN MAKEFILE_BASE WS_DIR
+	DRY_FLAG=""
+	if $DRY_RUN; then DRY_FLAG="-n"; fi
+	export FORCE DRY_RUN DRY_FLAG MAKEFILE_BASE WS_DIR
+	# shellcheck disable=SC2016 # variables expand via export in subshell
 	git -C "$repo_dir" submodule foreach \
-		'if [ ! -e Makefile ]; then
-			if $DRY_RUN; then
-				echo "DRY RUN would copy $MAKEFILE_BASE -> Makefile in $name"
-			else
-				echo "copying Makefile.base -> Makefile in $name"
-				cp "$MAKEFILE_BASE" Makefile
-			fi
-		fi
-		if $DRY_RUN; then
-			echo "DRY RUN would run: make install-repo install-pre-commit FORCE=$FORCE in $name"
-		else
-			make install-repo FORCE="$FORCE" || echo "WARNING: make install-repo failed in $name"
-			make install-pre-commit FORCE="$FORCE" || echo "WARNING: make install-pre-commit failed in $name"
-		fi'
+		'rsync -vL --chmod=F664 --ignore-existing $DRY_FLAG "$MAKEFILE_BASE" Makefile
+		make $DRY_FLAG install-repo FORCE="$FORCE" || echo "WARNING: make install-repo failed in $name"
+		make $DRY_FLAG install-pre-commit FORCE="$FORCE" || echo "WARNING: make install-pre-commit failed in $name"'
 done
 
 log_message "done"
