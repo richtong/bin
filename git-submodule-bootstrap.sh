@@ -91,12 +91,31 @@ for repo_dir in "${DEST_REPO[@]}"; do
 		continue
 	fi
 
-	log_message "processing submodules in $repo_dir"
+	log_message "processing $repo_dir itself and its submodules"
 
 	# export so the subshell in git submodule foreach can see them
 	DRY_FLAG=""
 	if $DRY_RUN; then DRY_FLAG="-n"; fi
 	export FORCE DRY_RUN DRY_FLAG MAKEFILE_BASE WS_DIR
+
+	# First: bootstrap the repo directory itself (not just its submodules)
+	if [[ -d "$repo_dir" ]]; then
+		log_verbose "bootstrapping repo itself: $repo_dir"
+		# shellcheck disable=SC2086
+		rsync -vL --chmod=F664 --ignore-existing $DRY_FLAG "$MAKEFILE_BASE" "$repo_dir/Makefile"
+		if grep -q include.mk "$repo_dir/Makefile" 2>/dev/null; then
+			# shellcheck disable=SC2086
+			make -C "$repo_dir" $DRY_FLAG install-repo FORCE="$FORCE" ||
+				log_verbose "WARNING: make install-repo failed in $repo_dir"
+			# shellcheck disable=SC2086
+			make -C "$repo_dir" $DRY_FLAG install-pre-commit FORCE="$FORCE" ||
+				log_verbose "WARNING: make install-pre-commit failed in $repo_dir"
+		else
+			log_verbose "no install-repo target in $repo_dir, skipping"
+		fi
+	fi
+
+	# Then: bootstrap each submodule inside this repo
 	# shellcheck disable=SC2016 # variables expand via export in subshell
 	git -C "$repo_dir" submodule foreach \
 		'rsync -vL --chmod=F664 --ignore-existing $DRY_FLAG "$MAKEFILE_BASE" Makefile
