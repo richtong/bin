@@ -155,9 +155,9 @@ PYTHON_PACKAGE=(my-py-tool) ./install-markdown.sh
 
 删除 git 子模块。
 
-### `git-submodule-update.sh`
+### `git-submodule-pull.sh`
 
-初始化和更新 git 子模块。
+初始化和更新 git 子模块。（旧名：`git-submodule-update.sh`）
 
 ### `hashdeep-audit.sh`
 

@@ -70,14 +70,14 @@ PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
 	# aider                   # https://openalternative.co/alternatives/cursor
 	# charmbracelet/tap/crush # They tried to hijack opencode, do not use
-	antigravity            # XKCD #353 - fly with brew install antigravity
-	auto-claude            # autonomous multi-session AI coding GUI
-	claude                 # Anthropic's Claude AI assistant
-	claude-code            # claude coder
+	antigravity # XKCD #353 - fly with brew install antigravity
+	auto-claude # autonomous multi-session AI coding GUI
+	claude      # Anthropic's Claude AI assistant
+	claude-code # claude coder
 	# claude-code-router   # moved to install-claude-code.sh
 	# claude-code-templates  # redundant with plugin marketplace and superpowers plugin
-	claude-squad           # manage multiple AI agents in separate worktrees (cs)
-	codex                  # openai cli tool
+	claude-squad # manage multiple AI agents in separate worktrees (cs)
+	codex        # openai cli tool
 	# comfyui                 # ComfyUI - local audio/video
 	# cursor                  # pair programming using VScode, takes over the $(code)
 	ffmpeg     # needed by open-webui and whisper
@@ -172,7 +172,7 @@ if in_os mac; then
 	PACKAGE+=(
 		# openclaw     # moved to install-openclaw.sh
 		# openclaw-cli # moved to install-openclaw.sh
-		qwen-code    #  claude with qwen backend
+		qwen-code #  claude with qwen backend
 		# appflowy        # project manager based on ai (don't ever use)
 		# fig - command completion and dotfile manager (bought by Amazon and closed)
 		# gpt4all - lm-studio local runner (lm-studio now does this as well nicer us)
@@ -231,10 +231,10 @@ if in_os mac; then
 		# @anthropic-ai/claude-code        # command line ai -- use brew instead
 		# @musistudio/claude-code-router   # moved to install-claude-code.sh
 		# @dashscope-js/claude-code-config # moved to install-claude-code.sh
-		playwright                       # browser automation
-		pptxgenjs                        # Claude Code pptx skill uses this to generate PowerPoint decks
-		mulmocast                        # graphAI based multimedia presentation, podcast and video tool
-		@google/gemini-cli               # adding the gemini-cli
+		playwright         # browser automation
+		pptxgenjs          # Claude Code pptx skill uses this to generate PowerPoint decks
+		mulmocast          # graphAI based multimedia presentation, podcast and video tool
+		@google/gemini-cli # adding the gemini-cli
 	)
 
 	DMG_PACKAGE+=(
@@ -460,36 +460,6 @@ MCP_SERVERS+=$(
 	cat <<-EOF
 		{
 		  "mcpServers": {
-		            "mulmocast-vision": {
-		                  "command": "npx",
-		                  "args" : [
-		                    "mulmocast-vision"
-		                  ],
-		                  "disabled": true,
-		                  "transport": {
-		                    "stdio": true
-		                  },
-		                  "env": {
-		                  "OPENAI_API_KEY": "$(op item get "OpenAI API Key Dev" --fields "api key" --vault "DevOps" --reveal)",
-		                  "REPLICATE_API_TOKEN": "$(op item get "Replicate API Token Dev" --fields "api token" --vault "DevOps" --reveal)",
-		                  "ANTHROPIC_API_KEY": "$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		                      }
-		                },
-		        "mulmocast-mcp": {
-		              "command": "npx",
-		                  "args": [
-		                    "mulmoscript-mcp"
-		                  ],
-		                  "disabled": true,
-		                  "transport": {
-		                    "stdio": true
-		                  },
-		                  "env": {
-		                  "OPENAI_API_KEY": "$(op item get "OpenAI API Key Dev" --fields "api key" --vault "DevOps" --reveal)",
-		                  "REPLICATE_API_TOKEN": "$(op item get "Replicate API Token Dev" --fields "api token" --vault "DevOps" --reveal)",
-		                  "ANTHROPIC_API_KEY": "$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		                      }
-		                    },
 		        "tne-ci": {
 		                  "command": "npx",
 		                      "args": [
@@ -616,51 +586,6 @@ MCP_SERVERS+=$(
 		            "firecrawl_map"
 		      ]
 		    },
-
-		        "github": {
-		          "command": "/opt/homebrew/bin/github-mcp-server",
-		          "args": [
-		            "stdio"
-		          ],
-		          "disabled": true,
-		          "env": {
-		            "GITHUB_PERSONAL_ACCESS_TOKEN": "$(op item get "GitHub Personal Access Token Dev" --fields "token" --vault "DevOps" --reveal)"
-		          },
-		          "alwaysAllow": [
-		            "get_file_contents",
-		            "search_code",
-		            "get_me",
-		            "list_notifications"
-		          ]
-		        },
-		            "exa" : {
-		              "command": "npx",
-		              "args": [
-		                "-y",
-		                "exa-mcp-server",
-		                "tools=get_code_context_exa,web_search_exa,company_research,crawling,linkedin_search,deep_researcher_start,deep_researcher_check"
-		              ],
-		              "disabled": true,
-		              "env": {
-		                  "EXA_API_KEY": "$(op item get "Exa API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		              }
-
-		            },
-		        "tavily": {
-		          "command": "npx",
-		          "args": [
-		            "-y",
-		            "tavily-mcp@0.2.3"
-		          ],
-		          "disabled": true,
-		          "env": {
-		            "TAVILY_API_KEY": "$(op item get "Tavily API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		          },
-		          "alwaysAllow": [
-		            "tavily-search"
-		          ]
-		        },
-
 		            "context7": {
 		              "command": "npx",
 		              "args": [
@@ -676,113 +601,13 @@ MCP_SERVERS+=$(
 		                "get-library-docs"
 		              ]
 		            },
-		              "sequentialthinking": {
-		                "command": "npx",
-		                "args": [
-		                  "-y",
-		                  "@modelcontextprotocol/server-sequential-thinking"
-		                ],
-		                "disabled": true,
-		                "alwaysAllow": [
-		                  "sequentialthinking"
-		                ]
-		              },
-
-		        "google-maps": {
-		          "command": "npx",
-		          "args": [
-		            "-y",
-		            "@modelcontextprotocol/server-google-maps"
-		          ],
-		          "disabled": true,
-		          "env": {
-		            "GOOGLE_MAPS_API_KEY": "$(op item get "Google Maps API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-		          },
-		          "alwaysAllow": [
-		                  "maps_reverse_geocode",
-		                  "maps_geocode",
-		                  "maps_search_places",
-		                  "maps_place_details",
-		                  "maps_distance_matrix",
-		                  "maps_elevation",
-		                  "maps_directions"
-		                ]
-		              },
-		            "comfy-ui-mcp-server": {
-		              "command": "uvx",
-		              "args": [
-		                "comfy-ui-mcp-server"
-		              ],
-		              "disabled": true
-		                  },
-		                "fal-flux-kontext-max": {
-		                  "command": "npx",
-		                  "args": [
-		                    "-y",
-		                    "https://github.com/PierrunoYT/fal-flux-kontext-max-mcp-server.git"
-		                  ],
-		                  "disabled": true,
-		                  "env": {
-		                    "FAL_KEY": "$(op item get 'FAL Key Dev' --fields 'api key' --vault 'DevOps' --reveal)"
-		                  }
-		                    },
 		                  "playwright": {
 		                        "command": "npx",
 		                        "args": [
 		                          "@playwright/mcp@latest"
 		                        ],
 		                        "disabled": true
-		                    },
-		                      "skyvern": {
-		                          "disabled": true,
-		                          "env": {
-		                            "SKYVERN_BASE_URL": "https://api.skyvern.com",
-		                            "SKYVERN_API_KEY_ENV": "\${env:SKYVERN_API_KEY}",
-		                            "SKYVERN_API_KEY": "$(op item get 'Skyvern API Key Dev' --fields 'api key' --vault 'DevOps' --reveal)"
-		                              },
-		                          "command": "PATH_TO_PYTHON",
-		                          "args": [
-		                            "-m",
-		                            "skyvern",
-		                            "run",
-		                            "mcp"
-		                          ]
-		                        },
-
-		                        "youtube": {
-		                            "command": "npx",
-		                            "args": [
-		                              "-y",
-		                              "@anaisbetts/mcp-installer",
-		                              "@anaisbetts/mcp-youtube"
-		                            ],
-		                            "disabled": true,
-		                            "alwaysAllow": [
-		                              "install_repo_mcp_server",
-		                              "install_local_mcp_server"
-		                            ]
-		                      },
-		 "zai-mcp-server": {
-		      "type": "stdio",
-		      "command": "npx",
-		      "args": [
-		        "-y",
-		        "@z_ai/mcp-server"
-		      ],
-		      "disabled": true,
-		      "env": {
-		        "Z_AI_API_KEY": "$(op item get 'Z.ai API Key Dev' --fields 'api key' --vault 'DevOps' --reveal)",
-		        "Z_AI_MODE": "ZAI"
-		      }
-		    },
-		    "web-search-prime": {
-		      "type": "http",
-		      "url": "https://api.z.ai/api/mcp/web_search_prime/mcp",
-		      "disabled": true,
-		      "headers": {
-		        "Authorization": "Bearer $(op item get 'Z.ai API Key Dev' --fields 'api key' --vault 'DevOps' --reveal)"
-		      }
-		    }
+		                    }
 		    }
 		  }
 	EOF

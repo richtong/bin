@@ -185,23 +185,27 @@ These scripts manage submodules in a mono-repo with forked upstream repos. They
 share common flags and are designed to call each other, following the Unix
 philosophy of composable tools.
 
+> **Renamed:** Scripts were renamed for clarity in March 2026. Old names still
+> work via backward-compatible symlinks but are deprecated.
+
 #### Pipeline
 
 The scripts form a pipeline. Each higher-level script delegates to the ones
 below it:
 
-```
-git-submodule-upstream-install.sh   (one-time setup: fork + add submodules)
+```text
+git-submodule-fork-init.sh          (one-time setup: fork + add submodules)
   |
-  +-- git-submodule-set-branch.sh   (configure .gitmodules tracking)
-  +-- git-submodule-switch-default.sh (switch submodules to default branch)
-  +-- git-submodule-update.sh       (init + sync + pull)
+  +-- git-submodule-track.sh        (configure .gitmodules tracking)
+  +-- git-submodule-checkout-default.sh (switch submodules to default branch)
+  +-- git-submodule-pull.sh         (init + sync + pull)
 
-git-submodule-commit-push.sh        (daily workflow: sync + push + commit parent)
+git-submodule-sync.sh               (daily workflow: sync + push + commit parent)
   |
-  +-- git-submodule-set-branch.sh   (step 1: configure tracking)
-  +-- git-submodule-update.sh -R    (step 2: init + sync + pull --rebase)
-  +-- foreach: upstream rebase + push (step 3: unique to commit-push)
+  +-- git-submodule-doctor.sh       (step 0: auto-fix submodule problems)
+  +-- git-submodule-track.sh        (step 1: configure tracking)
+  +-- git-submodule-pull.sh -R      (step 2: init + sync + pull --rebase)
+  +-- foreach: upstream rebase + push (step 3: unique to sync)
   +-- parent repo: commit + push    (step 4: update submodule refs)
 ```
 
@@ -209,68 +213,66 @@ git-submodule-commit-push.sh        (daily workflow: sync + push + commit parent
 
 All scripts accept these flags:
 
-| Flag | Description |
-|------|-------------|
-| `-h` | Show help |
-| `-d` | Toggle debug mode |
-| `-v` | Toggle verbose output |
+| Flag | Description                                |
+| ---- | ------------------------------------------ |
+| `-h` | Show help                                  |
+| `-d` | Toggle debug mode                          |
+| `-v` | Toggle verbose output                      |
 | `-n` | Dry run (print commands without executing) |
-| `-l` | Origin remote name (default: `origin`) |
-| `-p` | Path to the repo (default: `$PWD`) |
+| `-l` | Origin remote name (default: `origin`)     |
+| `-p` | Path to the repo (default: `$PWD`)         |
 
 #### Shared Library
 
-All scripts use `git_default_branch()` from `lib-git.sh` to detect the default
-branch for any remote. It tries the cached `remote/HEAD` ref first (fast, no
-network), falls back to `git remote set-head -a` (network call), and defaults
-to `main` if both fail.
+All scripts use `git_default_branch()`, `git_validate_repo_path()`,
+`git_ensure_on_branch()`, and `git_foreach_submodule()` from `lib-git.sh`.
 
 #### Individual Scripts
 
-##### `git-submodule-set-branch.sh`
+##### `git-submodule-track.sh`
 
 Detects the default branch for each submodule and configures `.gitmodules` to
 track it via `git submodule set-branch -b`. Run this after adding new
 submodules or when upstream repos change their default branch.
 
 ```bash
-git-submodule-set-branch.sh          # all submodules in $PWD
-git-submodule-set-branch.sh -p /path/to/repo  # specific repo
-git-submodule-set-branch.sh -n       # dry run
+git-submodule-track.sh          # all submodules in $PWD
+git-submodule-track.sh -p /path/to/repo  # specific repo
+git-submodule-track.sh -n       # dry run
 ```
 
-##### `git-submodule-switch-default.sh`
+##### `git-submodule-checkout-default.sh`
 
 Switches all submodules (recursively) to their detected default branch. Useful
 after a `git submodule update` leaves submodules in detached HEAD state.
 
 ```bash
-git-submodule-switch-default.sh      # switch all to default
-git-submodule-switch-default.sh -n   # dry run
+git-submodule-checkout-default.sh      # switch all to default
+git-submodule-checkout-default.sh -n   # dry run
 ```
 
 Additional flag: `-m <branch>` override default branch, `-f` force push.
 
-##### `git-submodule-update.sh`
+##### `git-submodule-pull.sh`
 
 Initializes and updates all submodules to the latest remote commit, switches
 each to its default branch, and pulls. This is a read-only sync (no pushes).
 
 ```bash
-git-submodule-update.sh              # safe sync (git pull --ff-only)
-git-submodule-update.sh -R           # rebase sync (git pull --rebase)
-git-submodule-update.sh -R -n        # dry run rebase sync
+git-submodule-pull.sh              # safe sync (git pull --ff-only)
+git-submodule-pull.sh -R           # rebase sync (git pull --rebase)
+git-submodule-pull.sh -R -n        # dry run rebase sync
 ```
 
 Additional flag: `-R` use `git pull --rebase` instead of `--ff-only`. The `-R`
-flag is used by `commit-push.sh` to prepare submodules for pushing.
+flag is used by `sync.sh` to prepare submodules for pushing.
 
-##### `git-submodule-commit-push.sh`
+##### `git-submodule-sync.sh`
 
 Full rebase + push cycle for all submodules, then commits updated submodule
 references in the parent repo. Supports two modes:
 
-**Recursive mode** (default): Delegates to `set-branch.sh` and `update.sh -R`,
+**Recursive mode** (default): Delegates to `track.sh` and `pull.sh -R`,
 then does the upstream rebase + push for each submodule, and finally commits
 the parent repo.
 
@@ -278,26 +280,74 @@ the parent repo.
 a full rebase chain (fetch, pull, rebase upstream, push to all remotes).
 
 ```bash
-git-submodule-commit-push.sh                # recursive: all submodules
-git-submodule-commit-push.sh -r "bin lib"   # explicit: specific repos
-git-submodule-commit-push.sh -f             # force push
-git-submodule-commit-push.sh -n             # dry run
+git-submodule-sync.sh                # recursive: all submodules
+git-submodule-sync.sh -r "bin lib"   # explicit: specific repos
+git-submodule-sync.sh -f             # force push
+git-submodule-sync.sh -n             # dry run
 ```
 
 Additional flags: `-u` upstream remote name, `-w` upstream default branch,
 `-m` origin default branch, `-r` repos list (triggers explicit mode),
-`-f` force push.
+`-f` force push, `-a` auto-commit dirty submodules, `-M` commit message.
 
-##### `git-submodule-upstream-install.sh`
+##### `git-submodule-doctor.sh`
 
-One-time setup: forks upstream repos, adds them as submodules, then runs
-`set-branch.sh`, `switch-default.sh`, and `update.sh` to configure tracking.
+Scans all submodules for problems (orphan gitlinks, missing URLs, stale entries,
+detached HEADs, uninitialized repos, archived repos, merge conflicts) and
+auto-fixes what it can. Called automatically by `sync.sh` as Step 0.
 
 ```bash
-git-submodule-upstream-install.sh -u richtong  # fork from richtong org
+git-submodule-doctor.sh              # scan and fix
+git-submodule-doctor.sh -n           # dry run (report only)
+git-submodule-doctor.sh -i           # also initialize empty submodules
+```
+
+##### `git-submodule-fork-init.sh`
+
+One-time setup: forks upstream repos, adds them as submodules, then runs
+`track.sh`, `checkout-default.sh`, and `pull.sh` to configure tracking.
+
+```bash
+git-submodule-fork-init.sh -u richtong  # fork from richtong org
 ```
 
 Additional flags: `-u` upstream org, `-g` GitHub URL, `-r` repos list.
+
+##### `git-submodule-reset.sh`
+
+Nuclear option: hard-resets all submodules and re-initializes them. Use when
+submodules are too broken for `doctor.sh` to fix.
+
+```bash
+git-submodule-reset.sh              # reset everything
+git-submodule-reset.sh -n           # dry run
+```
+
+##### `git-submodule-bootstrap.sh`
+
+Installs Makefiles, `.gitignore`, pre-commit hooks, and GitHub Actions workflows
+into each submodule via `make install-repo`.
+
+```bash
+git-submodule-bootstrap.sh          # bootstrap all submodules
+git-submodule-bootstrap.sh -f       # force overwrite existing files
+git-submodule-bootstrap.sh -n       # dry run
+```
+
+#### Deprecated Symlinks
+
+Old script names are maintained as symlinks for backward compatibility:
+
+| Old Name (deprecated)               | New Name                            |
+| ----------------------------------- | ----------------------------------- |
+| `git-submodule-update.sh`           | `git-submodule-pull.sh`             |
+| `git-submodule-commit-push.sh`      | `git-submodule-sync.sh`             |
+| `git-submodule-set-branch.sh`       | `git-submodule-track.sh`            |
+| `git-submodule-switch-default.sh`   | `git-submodule-checkout-default.sh` |
+| `git-submodule-upstream-install.sh` | `git-submodule-fork-init.sh`        |
+| `git-submodule-clean-all.sh`        | `git-submodule-reset.sh`            |
+| `git-submodule-detect-and-fix.sh`   | `git-submodule-doctor.sh`           |
+| `git-submodule-install-lib.sh`      | `git-submodule-bootstrap.sh`        |
 
 ### `hashdeep-audit.sh`
 

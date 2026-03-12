@@ -157,9 +157,9 @@ Cambia la rama predeterminada de un repositorio de GitHub.
 
 Elimina un submódulo git.
 
-### `git-submodule-update.sh`
+### `git-submodule-pull.sh`
 
-Inicializa y actualiza submódulos git.
+Inicializa y actualiza submódulos git. (antes: `git-submodule-update.sh`)
 
 ### `hashdeep-audit.sh`
 

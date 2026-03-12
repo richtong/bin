@@ -158,9 +158,9 @@ GitHubリポジトリのデフォルトブランチを変更します。
 
 gitサブモジュールを削除します。
 
-### `git-submodule-update.sh`
+### `git-submodule-pull.sh`
 
-gitサブモジュールを初期化および更新します。
+gitサブモジュールを初期化および更新します。(旧名: `git-submodule-update.sh`)
 
 ### `hashdeep-audit.sh`
 
