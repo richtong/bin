@@ -433,6 +433,7 @@ log_verbose "installing development and devops systems"
 # "$SCRIPT_DIR/install-jupyter.sh"
 "$SCRIPT_DIR/install-google-chrome.sh"
 "$SCRIPT_DIR/install-vscode.sh"
+"$SCRIPT_DIR/install-messaging.sh"
 
 "$SCRIPT_DIR/install-ssh.sh"
 log_verbose Also allow ssh into this machine so you can switch to using consoler
