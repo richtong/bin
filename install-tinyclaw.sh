@@ -101,7 +101,7 @@ done
 shift $((OPTIND - 1))
 # shellcheck disable=SC1091
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
-source_lib lib-util.sh lib-install.sh lib-config.sh
+source_lib lib-util.sh lib-install.sh lib-config.sh lib-git.sh
 
 # --- Uninstall ---
 if $UNINSTALL; then
@@ -156,6 +156,17 @@ fi
 TINYCLAW_DIR="$(brew --prefix)/opt/tinyclaw/libexec"
 log_verbose "TinyClaw at $TINYCLAW_DIR"
 
+# --- Workspace variables ---
+# The workspace lives in $WS_DIR/git/src/sys/ (system infrastructure), not $HOME,
+# because it is shared platform state, not user-specific data. The directory layout:
+#   $WS_DIR/git/src/app/  - end-user-facing applications
+#   $WS_DIR/git/src/sys/  - system infrastructure (Compass, TinyClaw, Troopship, etc.)
+#   $WS_DIR/git/src/demo/ - time-boxed demos and proof-of-concepts
+# WS_DIR is set by lib-util.sh and defaults to $HOME/ws.
+TINYCLAW_WORKSPACE_REPO="${TINYCLAW_WORKSPACE_REPO:-tinyclaw-workspace}"
+TINYCLAW_WORKSPACE_ORG="${TINYCLAW_WORKSPACE_ORG:-tne-ai}"
+TINYCLAW_WORKSPACE_DIR="${TINYCLAW_WORKSPACE_DIR:-$WS_DIR/git/src/sys/$TINYCLAW_WORKSPACE_REPO}"
+
 # --- Configure settings.json ---
 # Config always lives at $HOME/.tinyclaw regardless of install method
 TINYCLAW_CONFIG_DIR="$HOME/.tinyclaw"
@@ -163,26 +174,31 @@ mkdir -p "$TINYCLAW_CONFIG_DIR"
 SETTINGS_FILE="$TINYCLAW_CONFIG_DIR/settings.json"
 if [[ ! -f "$SETTINGS_FILE" ]]; then
 	log_verbose "Writing settings.json (all platforms enabled)"
-	cat >"$SETTINGS_FILE" <<-'EOF'
-		{
-		  "channels": {
-		    "enabled": ["whatsapp", "telegram", "discord"],
-		    "discord": { "bot_token": "" },
-		    "telegram": { "bot_token": "" },
-		    "whatsapp": {}
+	jq -n \
+		--arg workspace_path "$TINYCLAW_WORKSPACE_DIR" \
+		'{
+		  workspace: { path: $workspace_path },
+		  channels: {
+		    enabled: ["whatsapp", "telegram", "discord"],
+		    discord: { bot_token: "" },
+		    telegram: { bot_token: "" },
+		    whatsapp: {}
 		  },
-		  "models": {
-		    "provider": "anthropic",
-		    "anthropic": { "model": "sonnet" }
+		  models: {
+		    provider: "anthropic",
+		    anthropic: { model: "sonnet" }
 		  },
-		  "monitoring": {
-		    "heartbeat_interval": 3600
+		  monitoring: {
+		    heartbeat_interval: 3600
 		  }
-		}
-	EOF
+		}' >"$SETTINGS_FILE"
 	log_verbose "settings.json created"
 else
-	log_verbose "settings.json already exists, skipping"
+	# Ensure workspace.path is set correctly in existing settings
+	log_verbose "Updating workspace path in settings.json"
+	jq --arg workspace_path "$TINYCLAW_WORKSPACE_DIR" \
+		'.workspace.path = $workspace_path' "$SETTINGS_FILE" >"${SETTINGS_FILE}.tmp" &&
+		mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE"
 fi
 
 # Apply tokens if provided via flags
@@ -200,24 +216,15 @@ if [[ -n "$TELEGRAM_TOKEN" ]]; then
 		mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE"
 fi
 
-# --- Create workspace directories ---
+# --- Create data directories ---
 log_verbose "Creating directory structure"
 mkdir -p "$TINYCLAW_CONFIG_DIR"/{queue/{incoming,processing,outgoing},logs,channels,files,chats,events}
 
-AGENT_WORKSPACE="$TINYCLAW_CONFIG_DIR/workspace/tne-agent"
-mkdir -p "$AGENT_WORKSPACE/.claude"
-
-cat >"$AGENT_WORKSPACE/heartbeat.md" <<-'EOF'
-	# TNE Agent Heartbeat Checks
-
-	When performing a heartbeat check, run these in order:
-
-	1. **Git Status** — Check for uncommitted changes in active repos
-	2. **PR Review Queue** — List open PRs needing review
-	3. **CI/CD Health** — Check if recent builds passed
-	4. Report results back via messaging platforms
-EOF
-log_verbose "Agent workspace created at $AGENT_WORKSPACE"
+# --- Workspace repo sync ---
+# The workspace must be a git repo so Claude CLI conversation continuity (-c flag) works.
+log_verbose "Syncing workspace repo $TINYCLAW_WORKSPACE_ORG/$TINYCLAW_WORKSPACE_REPO"
+git_install_or_update "$TINYCLAW_WORKSPACE_REPO" "$TINYCLAW_WORKSPACE_ORG" "$WS_DIR/git/src/sys"
+log_verbose "Agent workspace at $TINYCLAW_WORKSPACE_DIR"
 
 # --- Pairing allowlist ---
 if [[ ! -f "$TINYCLAW_CONFIG_DIR/pairing.json" ]]; then
