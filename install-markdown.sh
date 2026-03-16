@@ -84,6 +84,7 @@ log_verbose "Install markdown which is basic markdown processor"
 # <!-- toc -->
 # Will replace the toc if it sees <!-- tocstop -->
 PACKAGE+=(
+	duti
 	markdown
 	markdownlint-cli
 	markdownlint-cli2
@@ -92,6 +93,34 @@ PACKAGE+=(
 )
 
 package_install "${PACKAGE[@]}"
+
+# Set Zettlr as the default editor for all markdown file types
+# duti uses UTI (Uniform Type Identifier) and file extensions
+# com.zettlr.app is the Zettlr bundle identifier
+# https://github.com/moretension/duti
+if command -v duti >/dev/null 2>&1; then
+	ZETTLR_BUNDLE_ID="com.zettlr.app"
+	log_verbose "Setting Zettlr as default editor for markdown files"
+	# markdown extensions: .md .markdown .mdown .mkdn .mkd .mdwn .mdtxt .mdtext .rmd
+	MARKDOWN_EXTENSIONS=(
+		.md
+		.markdown
+		.mdown
+		.mkdn
+		.mkd
+		.mdwn
+		.mdtxt
+		.mdtext
+		.rmd
+	)
+	for ext in "${MARKDOWN_EXTENSIONS[@]}"; do
+		log_verbose "Setting Zettlr as default for $ext"
+		duti -s "$ZETTLR_BUNDLE_ID" "$ext" all 2>/dev/null || true
+	done
+	# Also set for the net.daringfireball.markdown UTI if available
+	duti -s "$ZETTLR_BUNDLE_ID" net.daringfireball.markdown all 2>/dev/null || true
+	# Note: not setting public.plain-text as that would override the default for .txt files
+fi
 
 PYTHON_PACKAGE+=(
 	marker-pdf # pdf to markdown https://github.com/VikParuchuri/marker

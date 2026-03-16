@@ -2,6 +2,9 @@
 
 This file logs the prompts given to the AI assistant.
 
+[2026-03-16 00:00:00] - Model: claude-sonnet-4-6 | Prompt: Run p-cto-eco1 for a pomodoro timer on mac that is open source with good reviews, recent commits, many stars/forks — validate/replace pomatez, integrate into existing install script, add to install.sh
+[2026-03-16 12:00:00] - Model: claude-opus-4-6 | Prompt: p-cto-eco1 find best fast visual Markdown edit tool and install with correct install script
+
 --- **Time:** 2025-06-24 17:38:24 **Mode:** 📖TNE1. Existing Code **Model:**
 gemini-2.5-pro **Prompt:** understand how install-1password works, how a new
 environment variable is set based on the different BAsh arrays there. Document
@@ -37,3 +40,12 @@ in TNE-CONTEXT
 [2026-03-16 00:00:00] - Model: claude-sonnet-4-6 | Prompt: cpo10-feature-brief skill — write mini product brief for free macOS Pomodoro timer (pomatez) to add to bash install script repo
 [2026-03-16 00:00:00] - Model: claude-sonnet-4-6 | Prompt: cto-e1-inspect-and-digest — analyze codebase patterns for adding pomatez Pomodoro timer to install-\*.sh scripts
 [2026-03-16 00:00:00] - Model: claude-sonnet-4-6 | Prompt: Phase 4-6 cto-eco1-add-feature: write e2 research, e3 recommendations, e4 implementation docs for pomatez brew cask install
+[2026-03-16 00:00:00] - Model: claude-sonnet-4-6 | Prompt: cpo10-feature-brief (Run 2) — create CPO feature brief for macOS Pomodoro timer with GitHub URLs for competitive alternatives, validate pomatez criteria
+[2026-03-16 00:00:00] - Model: claude-sonnet-4-6 | Prompt: cto-e1-inspect-and-digest (Run 2) — analyze codebase patterns, conformance check install-pomodoro.sh against install-divvy.sh, assess feasibility for pomatez integration
+[2026-03-16 00:00:00] - Model: claude-opus-4-6 | Prompt: cto-e2-new-feature-research (Run 2) — validate pomatez and breaktimer GitHub metrics, search for alternative Pomodoro timers, verify Homebrew cask status
+[2026-03-16 00:00:00] - Model: claude-opus-4-6 | Prompt: cai6-ai-counsel — fail-fast multi-persona evaluation of CTO-E2 pomodoro research document
+[2026-03-16 00:00:00] - Model: claude-opus-4-6 | Prompt: cto-e3-feature-recommendations — synthesize research into concrete recommendation for pomatez Pomodoro timer script changes
+[2026-03-16 00:00:00] - Model: claude-opus-4-6 | Prompt: cai6-ai-counsel — fail-fast multi-persona evaluation of CTO-E3 pomodoro recommendations document
+[2026-03-16 00:00:00] - Model: claude-opus-4-6 | Prompt: Research best fast WYSIWYG Markdown editors for macOS 2025-2026, compare open source options, Homebrew availability, GitHub stats
+[2026-03-16 00:00:00] - Model: claude-opus-4-6 | Prompt: cto-e4-feature-implementation-brief — produce exact final install-pomodoro.sh applying all MUST/SHOULD changes from E3 recommendations
+[2026-03-16 00:00:00] - Model: claude-opus-4-6 | Prompt: cai6-ai-counsel — fail-fast multi-persona evaluation of CTO-E4 pomodoro implementation brief
