@@ -13,7 +13,7 @@ DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 
-NODE_VERSION="${NODE_VERSION:-22}"
+NODE_VERSION="${NODE_VERSION:-24}"
 export FLAGS="${FLAGS:-""}"
 
 OPTIND=1
@@ -66,6 +66,12 @@ log_verbose "Ensure mise is installed"
 
 log_verbose "Install Node $NODE_VERSION via mise"
 mise use -g node@"$NODE_VERSION"
+
+log_verbose "Install node@$NODE_VERSION via Homebrew so node-gyp and system tools use it"
+package_install "node@$NODE_VERSION"
+log_verbose "Make node@$NODE_VERSION the default Homebrew node (fixes node-gyp using wrong version)"
+brew unlink node 2>/dev/null || true
+brew link --overwrite "node@$NODE_VERSION"
 
 PACKAGES+=(
 	pnpm # much faster npm

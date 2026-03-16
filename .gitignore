@@ -1,5 +1,13 @@
 # gitignore base list
-uv.lock
+
+# claude code — keep CLAUDE.md and settings.json, ignore the rest
+.claude/*
+!.claude/CLAUDE.md
+!.claude/settings.json
+settings.local.json
+policy-limits.json
+
+.uv-lock
 .svelte-kit
 !.vscode/extensions.json
 *$py.class
@@ -63,6 +71,7 @@ uv.lock
 .virtual_documents/
 .vscode/*
 .webassets-cache
+.worktrees/
 /scons.err
 /scons.log
 ENV/

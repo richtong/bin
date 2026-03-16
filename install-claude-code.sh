@@ -329,7 +329,6 @@ PLUGINS_ENABLED=(
 	lua-lsp@claude-plugins-official
 	pyright-lsp@claude-plugins-official
 	rust-analyzer-lsp@claude-plugins-official
-	superpowers@claude-plugins-official
 	typescript-lsp@claude-plugins-official
 
 	# Anthropic demo/skills
