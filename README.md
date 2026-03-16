@@ -11,6 +11,17 @@ These scripts are primarily designed for macOS and Linux (Ubuntu) and assist in
 setting up various tools, applications, and system configurations. They are
 intended to be experimental and are actively developed.
 
+## Adding or Modifying Utilities
+
+When adding a new install script or deciding which existing script to modify,
+use **TNE Compass** (Claude Code with the TNE plugin) to run the
+`p-cto-eco1-add-feature` process. This ensures the decision is documented,
+the right script is chosen, and the rationale is captured in `TNE-CONTEXT/`
+for future review.
+
+Key decisions on which utilities to include and why are recorded in
+`TNE-CONTEXT/cto/` so they can be reviewed, audited, and revisited.
+
 ## Documentation
 
 For detailed information on every script, including its purpose, usage, and
