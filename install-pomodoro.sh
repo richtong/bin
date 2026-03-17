@@ -8,13 +8,10 @@
 ##@returns 0 on success
 #
 set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
-SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
-DEBUGGING="${DEBUGGING:-false}"
-VERBOSE="${VERBOSE:-false}"
+SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
 FORCE="${FORCE:-false}"
 
 OPTIND=1
-export FLAGS="${FLAGS:-""}"
 
 while getopts "hdvf" opt; do
 	case "$opt" in
@@ -48,21 +45,12 @@ while getopts "hdvf" opt; do
 		;;
 	esac
 done
-shift $((OPTIND - 1))
 
 # shellcheck disable=SC1091
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
+source_lib lib-mac.sh lib-install.sh lib-util.sh
 
-if [[ $SCRIPT_DIR =~ /Volumes ]]; then
-	# shellcheck disable=SC1091
-	source lib-install.sh lib-mac.sh lib-util.sh
-else
-	source_lib lib-install.sh lib-mac.sh lib-util.sh
-fi
-
-if in_os docker; then
-	log_exit "no need for Pomatez in docker"
-fi
+shift $((OPTIND - 1))
 
 if in_os mac; then
 
@@ -70,12 +58,11 @@ if in_os mac; then
 		log_exit "Pomatez already installed"
 	fi
 
+	declare -a cask_flags=()
+	if $FORCE; then cask_flags+=(--force); fi
+
 	log_verbose "Installing Pomatez via brew cask"
-	if $FORCE; then
-		cask_install --force pomatez
-	else
-		cask_install pomatez
-	fi
+	cask_install ${cask_flags[@]+"${cask_flags[@]}"} pomatez
 
 elif in_os linux; then
 
