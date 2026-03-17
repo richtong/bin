@@ -168,21 +168,44 @@ TINYCLAW_WORKSPACE_ORG="${TINYCLAW_WORKSPACE_ORG:-tne-ai}"
 TINYCLAW_WORKSPACE_DIR="${TINYCLAW_WORKSPACE_DIR:-$WS_DIR/git/src/sys/$TINYCLAW_WORKSPACE_REPO}"
 
 # --- Configure settings.json ---
-# Config always lives at $HOME/.tinyclaw regardless of install method
-TINYCLAW_CONFIG_DIR="$HOME/.tinyclaw"
+TINYCLAW_CONFIG_DIR="${TINYCLAW_CONFIG_DIR:-$HOME/.tinyclaw}"
 mkdir -p "$TINYCLAW_CONFIG_DIR"
-SETTINGS_FILE="$TINYCLAW_CONFIG_DIR/settings.json"
+SETTINGS_FILE="${SETTINGS_FILE:-$TINYCLAW_CONFIG_DIR/settings.json}"
 if [[ ! -f "$SETTINGS_FILE" ]]; then
 	log_verbose "Writing settings.json (all platforms enabled)"
+	# bot_token placeholders pass tinyclaw daemon validation;
+	# real secrets come from env vars (DISCORD_BOT_TOKEN, TELEGRAM_BOT_TOKEN)
+	# injected by 1Password via op inject in shell profiles.
+	# Agent working_directory values are relative to workspace.path.
 	jq -n \
 		--arg workspace_path "$TINYCLAW_WORKSPACE_DIR" \
 		'{
 		  workspace: { path: $workspace_path },
 		  channels: {
 		    enabled: ["whatsapp", "telegram", "discord"],
-		    discord: { bot_token: "" },
-		    telegram: { bot_token: "" },
+		    discord: { bot_token: "from-1password-env-DISCORD_BOT_TOKEN" },
+		    telegram: { bot_token: "from-1password-env-TELEGRAM_BOT_TOKEN" },
 		    whatsapp: {}
+		  },
+		  agents: {
+		    "cmo28-tinyclaw-channels": {
+		      name: "TinyClaw Channels",
+		      provider: "anthropic",
+		      model: "sonnet",
+		      working_directory: "cmo28-tinyclaw-channels"
+		    },
+		    "cmo29-discord-community-manager": {
+		      name: "Discord Community Manager",
+		      provider: "anthropic",
+		      model: "sonnet",
+		      working_directory: "cmo29-discord-community-manager"
+		    },
+		    "cmo30-whatsapp-business-inquiries": {
+		      name: "WhatsApp Business Inquiries",
+		      provider: "anthropic",
+		      model: "sonnet",
+		      working_directory: "cmo30-whatsapp-business-inquiries"
+		    }
 		  },
 		  models: {
 		    provider: "anthropic",
