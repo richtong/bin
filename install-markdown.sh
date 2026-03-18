@@ -94,6 +94,20 @@ PACKAGE+=(
 
 package_install "${PACKAGE[@]}"
 
+# Install global markdownlint config to $HOME if not already present
+# This provides sane defaults (no line-length on tables/headings/code,
+# disable bare-URL and table-column-style checks that conflict with prettier)
+MARKDOWNLINT_CONFIG="$HOME/.markdownlint.yaml"
+MARKDOWNLINT_BASE="$SCRIPT_DIR/../lib/markdownlint.base.yaml"
+if [[ -f "$MARKDOWNLINT_BASE" ]]; then
+	if [[ ! -f "$MARKDOWNLINT_CONFIG" ]] || ! diff -q "$MARKDOWNLINT_BASE" "$MARKDOWNLINT_CONFIG" >/dev/null 2>&1; then
+		log_verbose "Installing global markdownlint config to $MARKDOWNLINT_CONFIG"
+		cp "$MARKDOWNLINT_BASE" "$MARKDOWNLINT_CONFIG"
+	else
+		log_verbose "Global markdownlint config already up to date"
+	fi
+fi
+
 # Set Zettlr as the default editor for all markdown file types
 # duti uses UTI (Uniform Type Identifier) and file extensions
 # com.zettlr.app is the Zettlr bundle identifier
