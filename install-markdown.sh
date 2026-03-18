@@ -108,6 +108,20 @@ if [[ -f "$MARKDOWNLINT_BASE" ]]; then
 	fi
 fi
 
+# Install global markdownlint-cli2 config to $HOME
+# markdownlint-cli2 (used by pre-commit hooks) looks for .markdownlint-cli2.yaml
+# which is a DIFFERENT file from .markdownlint.yaml
+MARKDOWNLINT_CLI2_CONFIG="$HOME/.markdownlint-cli2.yaml"
+MARKDOWNLINT_CLI2_BASE="$SCRIPT_DIR/../lib/markdownlint-cli2.base.yaml"
+if [[ -f "$MARKDOWNLINT_CLI2_BASE" ]]; then
+	if [[ ! -f "$MARKDOWNLINT_CLI2_CONFIG" ]] || ! diff -q "$MARKDOWNLINT_CLI2_BASE" "$MARKDOWNLINT_CLI2_CONFIG" >/dev/null 2>&1; then
+		log_verbose "Installing global markdownlint-cli2 config to $MARKDOWNLINT_CLI2_CONFIG"
+		cp "$MARKDOWNLINT_CLI2_BASE" "$MARKDOWNLINT_CLI2_CONFIG"
+	else
+		log_verbose "Global markdownlint-cli2 config already up to date"
+	fi
+fi
+
 # Set Zettlr as the default editor for all markdown file types
 # duti uses UTI (Uniform Type Identifier) and file extensions
 # com.zettlr.app is the Zettlr bundle identifier
