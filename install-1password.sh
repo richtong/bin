@@ -321,6 +321,7 @@ declare -A OP_API_ITEM+=(
 	[WEBUI_API_KEY]="Open WebUI API Key Dev"
 	[WEBUI_SECRET_KEY]="Open WebUI Secret Key Dev"
 	[Z_AI_API_KEY]="Z.ai API Key Dev"
+	[SKILL_SIGNER_KEY_ID]="GPG Skill Signer"
 	# [ANTHROPIC_API_KEY]="Anthropic API Key Dev"
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"
 	# [DIGITALOCEAN_ACCESS_TOKEN]="DigitalOcean Personal Access Token"
@@ -393,6 +394,7 @@ declare -A OP_API_FIELD+=(
 	[WEBUI_API_KEY]="api key"
 	[WEBUI_SECRET_KEY]="secret key"
 	[Z_AI_API_KEY]="api key"
+	[SKILL_SIGNER_KEY_ID]="Key Id"
 
 	[default]="api key"
 	# [CIVITAI_TOKEN]="api key"
@@ -454,6 +456,7 @@ declare -A OP_API_VAULT=(
 	[WEBUI_API_KEY]="DevOps"
 	[WEBUI_SECRET_KEY]="DevOps"
 	[Z_AI_API_KEY]="DevOps"
+	[SKILL_SIGNER_KEY_ID]="DevOps"
 
 	[default]="DevOps"
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"
