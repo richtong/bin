@@ -58,11 +58,18 @@ source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
 
 # ───────────────────────────────────────────────────────────────────
-# Step 1: Verify claude CLI is available
+# Step 1: Install Claude packages via brew
 # ───────────────────────────────────────────────────────────────────
+CLAUDE_PACKAGE=(
+	auto-claude  # autonomous multi-session AI coding GUI
+	claude       # Anthropic's Claude AI desktop app
+	claude-code  # Claude Code CLI — terminal-based AI coding assistant
+	claude-squad # manage multiple AI agents in separate worktrees (cs)
+)
+log_verbose "Installing Claude packages: ${CLAUDE_PACKAGE[*]}"
+package_install "${CLAUDE_PACKAGE[@]}"
 if ! command -v claude &>/dev/null; then
-	log_warning "claude CLI not found — install via: brew install claude-code"
-	log_warning "Skipping Claude Code configuration"
+	log_warning "claude CLI not found after install — skipping Claude Code configuration"
 	exit 0
 fi
 log_verbose "Claude Code CLI found: $(command -v claude)"
@@ -162,7 +169,7 @@ else
 	log_verbose "Writing Claude Code Router config to $CCR_CONFIG"
 	# Write header (with date expansion) then the JSON body (single-quoted heredoc
 	# keeps $-references as literal strings for use as runtime env var lookups)
-	printf '// Added by install-claude-code.sh on %s\n' "$(date)" >"$CCR_CONFIG"
+	printf '// Added by install-claude.sh on %s\n' "$(date)" >"$CCR_CONFIG"
 	cat >>"$CCR_CONFIG" <<-'EOF'
 		{
 		  "LOG": true,

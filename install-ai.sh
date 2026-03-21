@@ -71,13 +71,13 @@ PACKAGE+=(
 	# aider                   # https://openalternative.co/alternatives/cursor
 	# charmbracelet/tap/crush # They tried to hijack opencode, do not use
 	antigravity # XKCD #353 - fly with brew install antigravity
-	auto-claude # autonomous multi-session AI coding GUI
-	claude      # Anthropic's Claude AI assistant
-	claude-code # claude coder
-	# claude-code-router   # moved to install-claude-code.sh
-	# claude-code-templates  # redundant with plugin marketplace and superpowers plugin
-	claude-squad # manage multiple AI agents in separate worktrees (cs)
-	codex        # openai cli tool
+	# auto-claude             # moved to install-claude.sh
+	# claude                  # moved to install-claude.sh
+	# claude-code             # moved to install-claude.sh
+	# claude-code-router      # moved to install-claude.sh
+	# claude-code-templates   # redundant with plugin marketplace and superpowers plugin
+	# claude-squad            # moved to install-claude.sh
+	codex # openai cli tool
 	# comfyui                 # ComfyUI - local audio/video
 	# cursor                  # pair programming using VScode, takes over the $(code)
 	ffmpeg     # needed by open-webui and whisper
@@ -229,8 +229,8 @@ if in_os mac; then
 	NODE_PACKAGE+=(
 		@receptron/graphai_cli # graphAI command line interpreter
 		# @anthropic-ai/claude-code        # command line ai -- use brew instead
-		# @musistudio/claude-code-router   # moved to install-claude-code.sh
-		# @dashscope-js/claude-code-config # moved to install-claude-code.sh
+		# @musistudio/claude-code-router   # moved to install-claude.sh
+		# @dashscope-js/claude-code-config # moved to install-claude.sh
 		playwright         # browser automation
 		pptxgenjs          # Claude Code pptx skill uses this to generate PowerPoint decks
 		mulmocast          # graphAI based multimedia presentation, podcast and video tool
@@ -269,7 +269,7 @@ for package in "${NODE_PACKAGE[@]+"${NODE_PACKAGE[@]}"}"; do
 	npm_install -g "$package"
 done
 
-log_verbose "claude-code-router install moved to install-claude-code.sh"
+log_verbose "claude-code-router install moved to install-claude.sh"
 
 # No longer required I think
 # "open-interpreter[local]"
@@ -401,7 +401,7 @@ fi
 log_verbose "OpenClaw setup moved to install-openclaw.sh"
 # openclaw onboard moved to install-openclaw.sh
 
-log_verbose "Claude code router config moved to install-claude-code.sh"
+log_verbose "Claude code router config moved to install-claude.sh"
 
 log_verbose "Install MCP protocols using and insert 1Password secrets"
 log_verbose "Playwrite needs extension to use tabs"
@@ -636,7 +636,7 @@ for config in "${MCP_LOCATIONS[@]}"; do
 	fi
 done
 
-log_verbose "Claude Code MCP servers moved to install-claude-code.sh"
+log_verbose "Claude Code MCP servers moved to install-claude.sh"
 
 # https://github.com/opencode-ai/opencode
 # https://github.com/charmbracelet/crush do not use
@@ -703,7 +703,7 @@ fi
 # "$BIN_DIR/install-comfyui.sh"
 
 log_verbose "install Claude Code plugins, marketplaces, MCP servers, and config"
-"$BIN_DIR/install-claude-code.sh"
+"$BIN_DIR/install-claude.sh"
 
 log_verbose "install OpenClaw bridge with Claude Code"
 "$BIN_DIR/install-openclaw.sh"
