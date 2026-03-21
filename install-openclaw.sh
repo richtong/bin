@@ -69,6 +69,7 @@ fi
 
 # --- MCP server for Claude Code (optional global install) ---
 log_verbose "Installing OpenClaw MCP server for Claude Code"
+# shellcheck disable=SC2034 # OPENCLAW_MCP_SERVER used by config_add callers
 OPENCLAW_MCP_SERVER=$(
 	cat <<-'EOF'
 		    "openclaw": {
@@ -100,7 +101,7 @@ if [[ -f "$CLAUDE_CONFIG" ]] && ! grep -q '"openclaw"' "$CLAUDE_CONFIG"; then
 	log_verbose "Adding openclaw MCP server to $CLAUDE_CONFIG"
 	# Use python/node to safely merge JSON if available
 	if command -v node >/dev/null 2>&1; then
-		node -e "
+		if node -e "
 			const fs = require('fs');
 			const config = JSON.parse(fs.readFileSync('$CLAUDE_CONFIG', 'utf8'));
 			if (!config.mcpServers) config.mcpServers = {};
@@ -122,7 +123,11 @@ if [[ -f "$CLAUDE_CONFIG" ]] && ! grep -q '"openclaw"' "$CLAUDE_CONFIG"; then
 				]
 			};
 			fs.writeFileSync('$CLAUDE_CONFIG', JSON.stringify(config, null, 2));
-		" 2>/dev/null && log_verbose "Added openclaw to $CLAUDE_CONFIG" || log_verbose "Could not update $CLAUDE_CONFIG"
+		" 2>/dev/null; then
+			log_verbose "Added openclaw to $CLAUDE_CONFIG"
+		else
+			log_verbose "Could not update $CLAUDE_CONFIG"
+		fi
 	fi
 else
 	log_verbose "openclaw MCP server already configured or $CLAUDE_CONFIG not found"

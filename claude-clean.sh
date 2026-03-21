@@ -74,6 +74,7 @@ source_lib lib-util.sh
 
 log_verbose "Claude Code process cleanup"
 before_total=$(ps -U "$USER" | wc -l | tr -d ' ')
+# shellcheck disable=SC2009,SC2126 # pgrep lacks -E regex; grep -c won't exclude self
 before_claude=$(ps aux | grep -i -E "claude|anthropic" | grep -v grep | wc -l | tr -d ' ')
 before_zombies=$(ps aux | awk '$8 ~ /Z/' | wc -l | tr -d ' ')
 
@@ -92,6 +93,7 @@ fi
 
 # --- Show targets ---
 
+# shellcheck disable=SC2009 # pgrep lacks -E regex matching needed here
 targets=$(ps aux | grep -i -E "claude|anthropic" | grep -v grep || true)
 if $VERBOSE || $DRY_RUN; then
 	echo ""
@@ -120,6 +122,7 @@ if $FORCE; then
 
 	if [[ $KILL_SIGNAL == "TERM" ]]; then
 		sleep 2
+		# shellcheck disable=SC2009,SC2126 # pgrep lacks -E regex; grep -c won't exclude self
 		survived=$(ps aux | grep -i -E "claude|anthropic" | grep -v grep | wc -l | tr -d ' ')
 		if [[ $survived -gt 0 ]]; then
 			log_warning "$survived processes survived SIGTERM, sending SIGKILL"
@@ -159,6 +162,7 @@ fi
 
 sleep 1
 after_total=$(ps -U "$USER" | wc -l | tr -d ' ')
+# shellcheck disable=SC2009,SC2126 # pgrep lacks -E regex; grep -c won't exclude self
 after_claude=$(ps aux | grep -i -E "claude|anthropic" | grep -v grep | wc -l | tr -d ' ')
 after_zombies=$(ps aux | awk '$8 ~ /Z/' | wc -l | tr -d ' ')
 

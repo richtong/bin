@@ -121,8 +121,16 @@ jobs:
       # https://github.com/pre-commit/action
       # if you are using public repo then you can use pre-commit.ci
       # as a marketplace applications
-      - name: Run Pre-commit
+      - name: Get changed files
+        id: changed
+        uses: tj-actions/changed-files@v45
+        with:
+          separator: " "
+      - name: Run Pre-commit on changed files
+        if: steps.changed.outputs.all_changed_files != ''
         uses: pre-commit/action@v3.0.1
+        with:
+          extra_args: --files ${{ steps.changed.outputs.all_changed_files }}
       # https://github.com/pre-commit-ci/lite-action
       # if you are using public repo then you can use pre-commit.ci
       # make sure the name  uses the default
