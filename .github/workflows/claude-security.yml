@@ -4,11 +4,14 @@ on:
   pull_request:
     types: [opened, synchronize]
     paths:
-      - '**/*.sh'
-      - '**/*secret*'
-      - '**/*credential*'
-      - '**/.env*'
-      - '**/install-1password*'
+      - "**/*.sh"
+      - "**/*secret*"
+      - "**/*credential*"
+      - "**/.env*"
+      - "**/install-1password*"
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
   security:
