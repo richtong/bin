@@ -127,6 +127,7 @@ fi
 
 PACKAGE+=(
 	chezmoi
+	age # needed for chezmoi encryption (chezmoi add --encrypt)
 )
 
 log_verbose "Install ${PACKAGE[*]}"

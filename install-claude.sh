@@ -110,6 +110,8 @@ fi
 #   https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search
 # SLASH_COMMAND_TOOL_CHAR_BUDGET: allow slash command autocompletion in Claude
 #   Code when too many skills exceed the default 2% context buffer limit
+# Note: these are also set in settings.json env by tne-plugins install-plugins.sh.
+# The shell profile export ensures they work for non-Claude-Code uses too.
 log_verbose "Enable Claude Code experimental features in login profile"
 if ! config_mark "$(config_profile)" "# " "" "Claude Code experimental"; then
 	config_add "$(config_profile)" <<-'EOF'
@@ -321,9 +323,11 @@ for name in "${!MARKETPLACES[@]}"; do
 done
 
 # ───────────────────────────────────────────────────────────────────
-# Step 8: Install plugins
+# Step 8: Install general plugins (non-TNE)
 # ───────────────────────────────────────────────────────────────────
-log_verbose "Installing Claude Code plugins"
+# TNE plugins (tne@tne-plugins, ralph-tne@tne-plugins, cdmc@tne-plugins)
+# are installed by tne-plugins/scripts/install-tne-plugins.sh in Step 11.
+log_verbose "Installing general Claude Code plugins"
 
 PLUGINS_ENABLED=(
 	# Official Anthropic
@@ -333,9 +337,11 @@ PLUGINS_ENABLED=(
 	code-simplifier@claude-plugins-official
 	commit-commands@claude-plugins-official
 	gopls-lsp@claude-plugins-official
+	hookify@claude-plugins-official
 	lua-lsp@claude-plugins-official
 	pyright-lsp@claude-plugins-official
 	rust-analyzer-lsp@claude-plugins-official
+	superpowers@claude-plugins-official
 	typescript-lsp@claude-plugins-official
 
 	# Anthropic demo/skills
@@ -350,11 +356,6 @@ PLUGINS_ENABLED=(
 	deep-implement@piercelamb-plugins
 	deep-plan@piercelamb-plugins
 	deep-project@piercelamb-plugins
-
-	# TNE
-	tne@tne-plugins
-	ralph-tne@tne-plugins
-	cdmc@tne-plugins
 )
 
 PLUGINS_DISABLED=(
@@ -376,44 +377,88 @@ for plugin in "${PLUGINS_DISABLED[@]}"; do
 done
 
 # ───────────────────────────────────────────────────────────────────
-# Step 9: Claude Code MCP servers
+# Step 9: Remove redundant MCPs (native Claude Code supersedes)
 # ───────────────────────────────────────────────────────────────────
-# MCP servers are now installed via Claude Code plugins (plugin.json)
-# rather than direct 'claude mcp add' commands. Plugins handle their
-# own MCP server registration during plugin installation.
-log_verbose "Claude Code MCP servers are installed via plugins, not this script"
-log_verbose "Use 'claude mcp list' to see installed servers"
-log_verbose "Use 'claude mcp remove <name>' to remove a server"
+log_verbose "Removing redundant MCPs replaced by native Claude Code capabilities"
 
-# shellcheck disable=SC2016
-# # Servers previously installed here (kept for reference):
-# # CLAUDECODE= unsets the nested-session guard so we can call claude from here
-# # Env vars use ${VAR} references resolved at runtime by Claude Code
-# set +e
-# CLAUDECODE= claude mcp add -s user -- mulmocast-vision npx mulmocast-vision
-# CLAUDECODE= claude mcp add -s user -- mulmocast-mcp npx mulmoscript-mcp
-# CLAUDECODE= claude mcp add -s user -- tne-ci npx tne-ci-mcp@latest
-# CLAUDECODE= claude mcp add -s user -- browserbase npx -y @browserbasehq/mcp
-# CLAUDECODE= claude mcp add -s user -- arxiv uvx arxiv-mcp-server
-# CLAUDECODE= claude mcp add -s user -- brave-search npx -y @modelcontextprotocol/server-brave-search
-# CLAUDECODE= claude mcp add -s user -- cli-mcp-server uvx cli-mcp-server
-# CLAUDECODE= claude mcp add -s user -- memory npx -y @modelcontextprotocol/server-memory
-# CLAUDECODE= claude mcp add -s user -- time uvx mcp-server-time
-# CLAUDECODE= claude mcp add -s user -- firecrawl npx -y firecrawl-mcp
-# CLAUDECODE= claude mcp add -s user -- github /opt/homebrew/bin/github-mcp-server stdio
-# CLAUDECODE= claude mcp add -s user -- exa npx -y exa-mcp-server
-# CLAUDECODE= claude mcp add -s user -- tavily npx -y tavily-mcp@0.2.3
-# CLAUDECODE= claude mcp add -s user -- context7 npx -y @upstash/context7-mcp
-# CLAUDECODE= claude mcp add -s user -- sequentialthinking npx -y @modelcontextprotocol/server-sequential-thinking
-# CLAUDECODE= claude mcp add -s user -- google-maps npx -y @modelcontextprotocol/server-google-maps
-# CLAUDECODE= claude mcp add -s user -- comfy-ui-mcp-server uvx comfy-ui-mcp-server
-# CLAUDECODE= claude mcp add -s user -- fal-flux-kontext-max npx -y ...
-# CLAUDECODE= claude mcp add -s user -- playwright npx @playwright/mcp@latest
-# CLAUDECODE= claude mcp add -s user -- skyvern PATH_TO_PYTHON -m skyvern run mcp
-# CLAUDECODE= claude mcp add -s user -- youtube npx -y @anaisbetts/mcp-installer @anaisbetts/mcp-youtube
-# CLAUDECODE= claude mcp add -s user -- zai-mcp-server npx -y @z_ai/mcp-server
-# CLAUDECODE= claude mcp add -s user -t http -- web-search-prime https://api.z.ai/api/mcp/web_search_prime/mcp
-# set -e
+remove_mcp() {
+	local name="$1" reason="$2"
+	if CLAUDECODE='' claude mcp list 2>/dev/null | grep -q "^${name}:"; then
+		log_verbose "Removing MCP $name — $reason"
+		CLAUDECODE='' claude mcp remove "$name" 2>/dev/null || log_warning "Failed to remove MCP $name"
+	else
+		log_verbose "MCP $name not configured — skipping"
+	fi
+}
+
+# R5: WebSearch built-in → remove search MCPs
+for mcp in tavily brave-search exa serpapi; do
+	remove_mcp "$mcp" "R5: WebSearch built-in supersedes"
+done
+
+# R6: WebFetch built-in → remove fetch MCPs
+for mcp in fetch web-scraper; do
+	remove_mcp "$mcp" "R6: WebFetch built-in supersedes"
+done
+
+# R7: Native file ops → remove filesystem MCPs
+for mcp in filesystem desktop-commander; do
+	remove_mcp "$mcp" "R7: Read/Write/Edit/Glob/Grep native"
+done
+
+# R9: Native thinking → remove sequential-thinking
+remove_mcp "sequential-thinking" "R9: native thinking supersedes"
+
+# R1: gh CLI → remove GitHub/Greptile MCPs (conditional)
+if command -v gh &>/dev/null; then
+	for mcp in github greptile; do
+		remove_mcp "$mcp" "R1: gh CLI installed"
+	done
+fi
+
+# R8: git CLI → remove git MCPs (conditional)
+if command -v git &>/dev/null; then
+	for mcp in git git-mcp; do
+		remove_mcp "$mcp" "R8: git CLI available"
+	done
+fi
+
+# ───────────────────────────────────────────────────────────────────
+# Step 10: Write settings.json (merge — preserves existing keys)
+# ───────────────────────────────────────────────────────────────────
+log_verbose "Merging plugins and env vars into settings.json"
+
+SETTINGS_FILE="$CLAUDE_DIR/settings.json"
+
+# Build jq object for enabledPlugins
+PLUGINS_JQ="{}"
+for p in "${PLUGINS_ENABLED[@]}"; do
+	PLUGINS_JQ=$(echo "$PLUGINS_JQ" | jq --arg p "$p" '. + {($p): true}')
+done
+for p in "${PLUGINS_DISABLED[@]}"; do
+	PLUGINS_JQ=$(echo "$PLUGINS_JQ" | jq --arg p "$p" '. + {($p): false}')
+done
+
+# General Claude Code env vars
+# $new_env is the base; existing .env values win (preserves user overrides)
+ENV_JQ='{
+	CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: "1",
+	SLASH_COMMAND_TOOL_CHAR_BUDGET: "65536"
+}'
+
+EXISTING="{}"
+if [[ -f "$SETTINGS_FILE" ]]; then
+	EXISTING=$(cat "$SETTINGS_FILE")
+fi
+
+echo "$EXISTING" | jq \
+	--argjson new_plugins "$PLUGINS_JQ" \
+	--argjson new_env "$ENV_JQ" \
+	'.enabledPlugins = ((.enabledPlugins // {}) + $new_plugins | to_entries | sort_by(.key) | from_entries)
+	 | .env = (($new_env + (.env // {})) | to_entries | sort_by(.key) | from_entries)' \
+	>"$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
+
+log_verbose "settings.json updated"
 
 # ───────────────────────────────────────────────────────────────────
 # Done
@@ -422,4 +467,5 @@ log_verbose "Claude Code configuration complete"
 log_verbose "  Marketplaces: ${#MARKETPLACES[@]}"
 log_verbose "  Plugins enabled: ${#PLUGINS_ENABLED[@]}"
 log_verbose "  Plugins disabled: ${#PLUGINS_DISABLED[@]}"
+log_verbose "  TNE plugins: run cai4-tool-install-remove or configure-tne.sh -v"
 log_verbose "  Restart Claude Code to activate all changes"

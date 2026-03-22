@@ -79,4 +79,26 @@ elif $QWEN3_CODER; then
 	export ANTHROPIC_AUTH_TOKEN="$ALIBABA_API_KEY"
 fi
 
+# Workaround: pre-start claude-mem worker daemon before Claude Code launches.
+# On cold start, claude-mem's aggressiveStartupCleanup() kills its own parent
+# hook process (github.com/thedotmack/claude-mem/issues/1426), causing empty
+# context. Pre-starting the daemon avoids this race condition.
+CLAUDE_MEM_ROOT="$HOME/.claude/plugins/cache/thedotmack/claude-mem"
+if [[ -d "$CLAUDE_MEM_ROOT" ]]; then
+	CLAUDE_MEM_VER=$(find "$CLAUDE_MEM_ROOT" -maxdepth 1 -mindepth 1 -type d 2>/dev/null | sort -V | tail -1)/
+	if [[ -n "$CLAUDE_MEM_VER" && -f "${CLAUDE_MEM_VER}scripts/worker-service.cjs" ]]; then
+		log_verbose "Pre-starting claude-mem worker daemon"
+		node "${CLAUDE_MEM_VER}scripts/bun-runner.js" \
+			"${CLAUDE_MEM_VER}scripts/worker-service.cjs" start >/dev/null 2>&1 || true
+	fi
+fi
+
 claude "$@"
+
+# Cleanup: kill claude-mem daemon if no other Claude sessions remain
+# Each MCP server instance uses ~89MB and the daemon+chroma use ~850MB
+if [[ -d "$CLAUDE_MEM_ROOT" ]] && ! pgrep -x claude >/dev/null 2>&1; then
+	log_verbose "No remaining Claude sessions, stopping claude-mem daemon"
+	pkill -f "worker-service.cjs --daemon" 2>/dev/null || true
+	pkill -f "chroma-mcp.*claude-mem" 2>/dev/null || true
+fi
