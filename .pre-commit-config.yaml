@@ -110,6 +110,7 @@ repos:
     rev: v0.21.0
     hooks:
       - id: markdownlint-cli2
+        args: [--fix]
         exclude: (^TNE-CONTEXT/|^\.claude/)
 
   # prettier for markdown formatting (like shfmt for shell)
@@ -248,3 +249,43 @@ repos:
     hooks:
       - id: hadolint
         exclude: Dockerfile.dockerignore
+
+  # Repo-specific hooks that fail gracefully when scripts are not present.
+  # Repos that have these scripts get the checks; repos that don't skip silently.
+  - repo: local
+    hooks:
+      - id: validate-skill-frontmatter
+        name: Validate SKILL.md frontmatter
+        language: system
+        entry: bash -c 'if [[ -x scripts/validate-skills.sh ]]; then scripts/validate-skills.sh "$@"; else exit 0; fi' --
+        files: SKILL\.md$
+        exclude: plugins/tne-ja/
+
+      - id: validate-claude-hook-json
+        name: Validate Claude Code hook JSON output
+        language: system
+        entry: bash -c 'if [[ -x scripts/validate-hooks.sh ]]; then scripts/validate-hooks.sh "$@"; else exit 0; fi' --
+        files: (^|/)hooks/[^/]+\.sh$
+        exclude: plugins/tne-ja/
+
+      - id: generate-readme
+        name: Auto-generate README.md from skills inventory
+        language: system
+        entry: bash -c 'if [[ -f scripts/generate-inventory.py ]]; then python3 scripts/generate-inventory.py --readme --quiet && git add plugins/tne/README.md; else exit 0; fi'
+        files: plugins/tne/skills/.*/SKILL\.md$
+        pass_filenames: false
+
+      - id: update-docs-with-claude
+        name: Update README.md and AGENTS.md with Claude (pre-push)
+        language: system
+        entry: bash -c 'command -v claude &>/dev/null || exit 0; claude -p "Update README.md and AGENTS.md based on current repo contents. For README.md update the file listing from header comments and frontmatter. For AGENTS.md document repo structure and conventions. Only modify these two files." --allowedTools "Read,Write,Edit,Glob,Grep" 2>/dev/null; npx prettier --write README.md AGENTS.md 2>/dev/null; npx markdownlint-cli2 --fix README.md AGENTS.md 2>/dev/null; git add README.md AGENTS.md 2>/dev/null; exit 0'
+        pass_filenames: false
+        stages: [pre-push]
+        always_run: true
+
+      - id: check-relative-claude-paths
+        name: Detect relative .claude/ paths in scripts (use $HOME)
+        language: system
+        entry: bash -c 'ISSUES=$(grep -n "\"\.claude/" "$@" | grep -v "\$HOME" | grep -v "^#" || true); if [[ -n "$ISSUES" ]]; then echo "Found relative .claude/ paths (should use \$HOME/.claude/):"; echo "$ISSUES"; exit 1; fi' --
+        files: plugins/.*\.sh$
+        exclude: plugins/tne-ja/

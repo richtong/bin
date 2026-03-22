@@ -92,6 +92,17 @@ Changes the UID and GID of a user to match the values specified in a user file.
 
 A Python script to check for and validate AWS credentials in the environment.
 
+### `ccr-code`
+
+Shim script so `claude-squad` can invoke `ccr code` as a single command.
+Proxies Claude Code through `claude-code-router` to alternative models
+(GLM-5, Qwen, DeepSeek, etc.). Usage: `claude-squad -p ccr-code --autoyes`.
+
+### `claude.sh`
+
+Launches Claude Code with configurable providers (Anthropic, Bedrock, Vertex).
+Wraps the `claude` CLI to select the backend via environment variables.
+
 ### `claude-clean.sh`
 
 Cleans up orphaned Claude Code processes (leaked node, bash, and zombie
@@ -444,6 +455,11 @@ Installs chezmoi for dotfile management.
 
 (Windows) Installs the Chocolatey package manager.
 
+### `install-claude.sh`
+
+Installs Claude Code plugins, marketplaces, MCP servers, and configuration.
+The primary bootstrap for the TNE Compass environment.
+
 ### `install-comfyui.sh`
 
 Installs ComfyUI and its models.
@@ -468,9 +484,10 @@ Installs standard helper development repositories.
 
 Installs Divvy, a window manager for macOS.
 
-### `install-docker-alternative.sh`
+### `install-docker-alternatives.sh`
 
-Installs Docker alternatives like Podman, Lima, and Colima.
+Installs Docker alternatives like OrbStack, Podman, Lima, and Colima. Includes
+an OrbStack health check to verify the VM is running after installation.
 
 ### `install-docker-for-mac.sh`
 
@@ -500,9 +517,24 @@ Installs and sets up eCryptfs.
 
 Installs the Enpass password manager.
 
+### `install-exo.sh`
+
+Installs `exo`, a distributed AI inference framework for running large models
+across multiple devices (Apple Silicon and Linux).
+
+### `install-fig.sh`
+
+Installs Fig, the terminal autocomplete helper that adds IDE-style completions
+to any shell.
+
 ### `install-flocker.sh`
 
 Installs the Flocker Docker volume manager.
+
+### `install-flux.sh`
+
+Installs Flux, a CD tool for Kubernetes using GitOps. Works alongside
+`install-kubernetes.sh` for full cluster setup.
 
 ### `install-fonts.sh`
 
@@ -571,6 +603,11 @@ Installs the Intel OpenCL SRB 5 package.
 
 Installs the Intel RealSense SDK on Mac.
 
+### `install-iac.sh`
+
+Installs Infrastructure as Code tools: OpenTofu (Terraform-compatible) and
+Packer for building machine images.
+
 ### `install-iterm2.sh`
 
 Installs iTerm2, dynamic profiles, and shell integrations.
@@ -588,6 +625,20 @@ Installs jenv for managing Java environments.
 Installs JupyterLab and many useful extensions. ### `install-lint.sh`
 
 Installs a suite of linters for various programming languages.
+
+### `install-markdown.sh`
+
+Installs Markdown linting and formatting tools (`markdownlint-cli2`,
+`prettier`).
+
+### `install-mise.sh`
+
+Installs `mise` (mise-en-place) as a unified replacement for `asdf` and
+`direnv`, with Chezmoi template support and 1Password secrets integration.
+
+### `install-mkdocs.sh`
+
+Installs MkDocs and the Material theme for generating documentation sites.
 
 ### `install-mac-wireless.sh`
 
@@ -626,6 +677,10 @@ Installs Node.js and related tools.
 
 Installs the NordVPN client.
 
+### `install-obs.sh`
+
+Installs Open Broadcaster Software (OBS) for screen recording and streaming.
+
 ### `install-nvidia-docker.sh`
 
 Installs nvidia-docker to enable GPU support in Docker containers.
@@ -640,9 +695,19 @@ Installs Neovim and its configurations.
 
 ### `install-nvm.sh`
 
-Installs Node Version Manager (nvm). ### `install-packages.sh`
+Installs Node Version Manager (nvm). ### `install-openclaw.sh`
+
+Installs OpenClaw bridge with Claude Code: configures Docker container and
+sets up the OpenClaw MCP server for local tool integration.
+
+### `install-packages.sh`
 
 A generic script to install packages.
+
+### `install-pre-commit.sh`
+
+Installs pre-commit hooks and propagates `.pre-commit-config.yaml` to all
+submodules. Supports markdownlint-cli2 and prettier for Markdown formatting.
 
 ### `install-pia.sh`
 
@@ -659,6 +724,10 @@ Installs QGroundControl.
 ### `install-quicktile.sh`
 
 Installs `quicktile`, a tiling window manager for XFCE.
+
+### `install-rdp.sh`
+
+Installs Remote Desktop Protocol clients for connecting to Windows machines.
 
 ### `install-rkt.sh`
 
@@ -680,6 +749,15 @@ Installs Ruby.
 
 Installs the Rust programming language.
 
+### `install-sec.sh`
+
+Installs security scanning and hardening tools.
+
+### `install-selfhost.sh`
+
+Installs self-hosted service stacks (e.g., 1Password for Linux, eCryptfs,
+CoreStorage). Entry point for on-premises deployments.
+
 ### `install-samba.sh`
 
 Installs and configures Samba.
@@ -698,7 +776,9 @@ Installs sound-related applications from Rogue Amoeba.
 
 ### `install-sphinx.sh`
 
-Installs Sphinx and its extensions. ### `install-ssh-keys.sh`
+Installs Sphinx and its extensions.
+
+### `install-ssh-keys.sh`
 
 Installs SSH keys from an encrypted source.
 
@@ -718,6 +798,10 @@ Installs `sshfs` for mounting remote filesystems over SSH.
 
 Installs and configures `ssmtp` for sending email.
 
+### `install-streamlit.sh`
+
+Installs Streamlit for building interactive Python data and ML web apps.
+
 ### `install-stylelint.sh`
 
 Installs `stylelint` for linting CSS and PostCSS.
@@ -729,6 +813,11 @@ Installs Sublime Text and recommended packages.
 ### `install-tailscale.sh`
 
 Installs Tailscale, a zero-config VPN.
+
+### `install-tinyclaw.sh`
+
+Deploys TinyClaw, the messaging bridge that connects Claude Code agents to
+WhatsApp, Telegram, and Discord via TinyAGI.
 
 ### `install-tensorflow.sh`
 
@@ -762,6 +851,10 @@ Installs Vagrant and VirtualBox.
 
 Installs the VeraCrypt disk encryption software.
 
+### `install-whisper.sh`
+
+Installs the Whisper CLI and speech-recognition models for local transcription.
+
 ### `install-vim.py`
 
 A Python script to install a customized Vim configuration.
@@ -769,6 +862,10 @@ A Python script to install a customized Vim configuration.
 ### `install-vscode.sh`
 
 Installs Visual Studio Code and a list of extensions.
+
+### `install-yq.sh`
+
+Installs `yq`, the YAML query and transform tool, with shell completion.
 
 ### `install-yubikey.sh`
 
@@ -781,3 +878,11 @@ Configures ZFS quotas for users and datasets.
 ### `install-zotero.sh`
 
 Installs the Zotero reference manager.
+
+### `qwen.sh`
+
+Runs a Qwen language model via the Ollama CLI, with provider selection.
+
+### `run-whisper.sh`
+
+Runs the Whisper CLI for audio transcription using locally installed models.

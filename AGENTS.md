@@ -1,0 +1,208 @@
+# AGENTS.md — Repo Structure and Conventions for AI Agents
+
+This file documents the structure, conventions, and patterns of the `bin`
+repository for AI agents (Claude Code, Roo Code, Compass) working in this
+codebase.
+
+## Repository Purpose
+
+A collection of cross-platform shell scripts and utilities for installing,
+configuring, and managing development environments on macOS and Linux (Ubuntu).
+Scripts are primarily authored in Bash 4+ and follow a consistent internal
+structure.
+
+## Directory Layout
+
+```text
+bin/
+├── install-*.sh          # Installation scripts (one tool or category per file)
+├── git-submodule-*.sh    # Git submodule workflow pipeline
+├── secrets-*.sh          # Encrypted secrets management (Veracrypt + stow)
+├── mount-*.sh            # Filesystem mount helpers (eCryptfs, NFS, SSHFS, DMG)
+├── veracrypt-*.sh        # VeraCrypt volume lifecycle helpers
+├── zfs-*.sh              # ZFS pool and snapshot management
+├── docker-*.sh           # Docker machine and registry helpers
+├── set-*.sh              # System configuration setters
+├── remove-*.sh           # Uninstall / teardown scripts
+├── run-*.sh              # Run wrappers for CLI tools (Whisper, Ubuntu, VNC, etc.)
+├── create-*.sh           # Provisioning helpers (cloud, ML machines, SSL, etc.)
+├── *.sh                  # Top-level utility scripts
+├── *.py                  # Python utilities (checkaws, install-vim, yaml-to-json, sshd)
+├── *.ps1                 # Windows (Chocolatey, Scoop, SSH, Vim)
+├── ccr-code              # Shim (no extension) for claude-squad + ccr
+├── docs/                 # Supplementary documentation
+├── TNE-CONTEXT/          # AI session memory (TNE Compass context files)
+├── Makefile              # Build and repo-management targets
+├── include.sh            # Shared shell library sourced by most scripts
+└── lib-git.sh            # Git utility functions for submodule scripts
+```
+
+## Script Header Convention
+
+Every script begins with a shebang and a vim modeline, followed by a short
+description comment block:
+
+```bash
+#!/usr/bin/env bash
+## vim: set noet ts=4 sw=4:
+##
+## <one-line description>
+## <optional second line>
+##
+## @author Rich Tong
+## @returns 0 on success
+```
+
+- `##` comment lines are the canonical description (used by README.md).
+- `#` (single hash) lines are used for inline code comments.
+- The first non-modeline `##` line after the shebang is the authoritative
+  summary for README.md entries.
+
+## Shared Library (`include.sh`)
+
+Almost every script sources `include.sh` (or `lib-git.sh` for submodule
+scripts). Do not re-implement helpers it already provides:
+
+- `package_install` — cross-platform brew/apt/yum installer
+- `log_verbose`, `log_warning`, `log_error` — logging with verbosity flags
+- `in_os`, `in_linux`, `in_mac` — platform guards
+- Common flags: `-h` (help), `-d` (debug), `-v` (verbose), `-n` (dry run)
+
+## Common Flag Pattern
+
+All scripts accept a consistent flag set processed with `getopts`:
+
+| Flag | Meaning                                  |
+| ---- | ---------------------------------------- |
+| `-h` | Show help and exit                       |
+| `-d` | Toggle debug mode (`set -x`)             |
+| `-v` | Toggle verbose output                    |
+| `-n` | Dry run — print commands, do not execute |
+| `-f` | Force — overwrite or hard-reset          |
+
+Scripts that operate on remotes also accept `-l` (origin name) and `-p` (repo
+path).
+
+## Package Array Customization
+
+Install scripts use the `+=` append operator on package arrays so callers can
+inject additional packages before running the script:
+
+```bash
+# Prepend an extra brew package
+PACKAGE=(my-tool) ./install-markdown.sh
+
+# Prepend extra Python packages
+PYTHON_PACKAGE=(my-py-lib) ./install-markdown.sh
+```
+
+The script's own packages are appended to whatever the caller sets, so both
+sets are installed in a single pass.
+
+## Naming Conventions
+
+| Pattern                   | Meaning                                         |
+| ------------------------- | ----------------------------------------------- |
+| `install-<tool>.sh`       | Installs a single tool or category of tools     |
+| `install-<tool>.v1.sh`    | Versioned variant (old; prefer unversioned)     |
+| `git-submodule-<verb>.sh` | Submodule pipeline stage (see below)            |
+| `secrets-<verb>.sh`       | Secrets lifecycle verb (create, mount, stow, …) |
+| `veracrypt-<verb>.sh`     | VeraCrypt volume management                     |
+| `zfs-<verb>.sh`           | ZFS dataset/snapshot management                 |
+| `run-<tool>.sh`           | Thin wrapper to invoke an installed CLI tool    |
+| `set-<thing>.sh`          | Configure or change system state                |
+| `remove-<thing>.sh`       | Uninstall or tear down                          |
+| `create-<thing>.sh`       | Provision a new resource (cloud VM, cert, etc.) |
+
+## Git Submodule Pipeline
+
+The submodule scripts form a layered pipeline (each calls lower-level ones):
+
+```text
+git-submodule-fork-init.sh      ← one-time fork + add
+git-submodule-sync.sh           ← daily: pull, rebase upstream, push, commit parent
+  ├── git-submodule-doctor.sh   ← step 0: auto-fix problems
+  ├── git-submodule-track.sh    ← step 1: configure .gitmodules branch tracking
+  ├── git-submodule-pull.sh     ← step 2: init + sync + pull
+  └── git-submodule-bootstrap.sh ← distributes Makefiles and workflows
+```
+
+**Deprecated symlinks** (old name → new name):
+
+| Old                                 | New                                 |
+| ----------------------------------- | ----------------------------------- |
+| `git-submodule-update.sh`           | `git-submodule-pull.sh`             |
+| `git-submodule-commit-push.sh`      | `git-submodule-sync.sh`             |
+| `git-submodule-set-branch.sh`       | `git-submodule-track.sh`            |
+| `git-submodule-switch-default.sh`   | `git-submodule-checkout-default.sh` |
+| `git-submodule-upstream-install.sh` | `git-submodule-fork-init.sh`        |
+| `git-submodule-clean-all.sh`        | `git-submodule-reset.sh`            |
+| `git-submodule-detect-and-fix.sh`   | `git-submodule-doctor.sh`           |
+| `git-submodule-install-lib.sh`      | `git-submodule-bootstrap.sh`        |
+
+## AI Tooling Scripts
+
+These scripts are actively maintained for the TNE Compass / Claude Code
+workflow:
+
+| Script                | Purpose                                                |
+| --------------------- | ------------------------------------------------------ |
+| `install-claude.sh`   | Install Claude Code, plugins, MCP servers, and config  |
+| `claude.sh`           | Launch Claude Code with configurable backend providers |
+| `claude-clean.sh`     | Kill orphaned Claude Code processes                    |
+| `ccr-code`            | Shim for `claude-squad` → `ccr code` (alt models)      |
+| `install-tinyclaw.sh` | Deploy TinyClaw (WhatsApp/Telegram/Discord bridge)     |
+| `install-openclaw.sh` | Install OpenClaw MCP bridge for local tool access      |
+| `install-exo.sh`      | Install `exo` distributed AI inference                 |
+| `install-comfyui.sh`  | Install ComfyUI image-generation UI + models           |
+| `install-models.sh`   | Install Ollama AI models                               |
+| `install-whisper.sh`  | Install Whisper CLI + speech models                    |
+| `run-whisper.sh`      | Run Whisper transcription                              |
+| `qwen.sh`             | Run Qwen model via Ollama                              |
+
+## TNE-CONTEXT
+
+The `TNE-CONTEXT/` directory contains session memory files used by TNE Compass
+(Claude Code with the TNE plugin). Key files:
+
+| File                            | Contents                                    |
+| ------------------------------- | ------------------------------------------- |
+| `TNE-CONTEXT/productContext.md` | Project goals, scope, and feature decisions |
+| `TNE-CONTEXT/activeContext.md`  | Current focus area and in-progress tasks    |
+| `TNE-CONTEXT/progress.md`       | Completed tasks with timestamps             |
+| `TNE-CONTEXT/decisionLog.md`    | Architecture decisions and rationale        |
+| `TNE-CONTEXT/systemPatterns.md` | Recurring patterns and conventions          |
+| `TNE-CONTEXT/devPrompts.md`     | Audit log of all AI session prompts         |
+| `TNE-CONTEXT/cto/`              | CTO-role output files (design decisions)    |
+
+Agents should read `TNE-CONTEXT/activeContext.md` and `progress.md` at session
+start to understand current state. Write decisions to `decisionLog.md` and
+completed work to `progress.md` immediately after each task.
+
+## Adding a New Script
+
+1. Copy the header block from an existing script.
+2. Use `source "$(dirname "$0")/include.sh"` to get shared helpers.
+3. Name the file following the patterns in the table above.
+4. Add a `### \`script-name.sh\``entry to`README.md`in alphabetical order,
+using the first`##` description line as the summary.
+5. Run `make install-repo` (or `git-submodule-bootstrap.sh`) to propagate any
+   Makefile or workflow changes.
+
+## Modifying Existing Scripts
+
+Use **TNE Compass** (`/p-cto-eco1-add-feature`) to document the decision before
+modifying a script. The rationale is captured in `TNE-CONTEXT/cto/` for audit.
+
+## Pre-commit Hooks
+
+The repo uses pre-commit for linting. Key hooks configured in
+`.pre-commit-config.yaml`:
+
+- `shellcheck` — shell script linting
+- `markdownlint-cli2` — Markdown linting
+- `prettier` — Markdown formatting
+- `detect-secrets` — prevent credential commits
+
+Run `pre-commit run --all-files` before pushing, or let `p-cco7-commit-push`
+handle it automatically.
