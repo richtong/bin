@@ -275,14 +275,6 @@ repos:
         files: plugins/tne/skills/.*/SKILL\.md$
         pass_filenames: false
 
-      - id: update-docs-with-claude
-        name: Update README.md and AGENTS.md with Claude (pre-push)
-        language: system
-        entry: bash -c 'command -v claude &>/dev/null || exit 0; claude -p "Update README.md and AGENTS.md based on current repo contents. For README.md update the file listing from header comments and frontmatter. For AGENTS.md document repo structure and conventions. Only modify these two files." --allowedTools "Read,Write,Edit,Glob,Grep" 2>/dev/null; npx prettier --write README.md AGENTS.md 2>/dev/null; npx markdownlint-cli2 --fix README.md AGENTS.md 2>/dev/null; git add README.md AGENTS.md 2>/dev/null; exit 0'
-        pass_filenames: false
-        stages: [pre-push]
-        always_run: true
-
       - id: check-relative-claude-paths
         name: Detect relative .claude/ paths in scripts (use $HOME)
         language: system

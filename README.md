@@ -74,6 +74,11 @@ includes an opinionated framework using Veracrypt and `stow` for managing
 encrypted secrets. See [`install-secrets.sh`](./install-secrets.sh) and the
 documentation in [`PROMPT.md`](./PROMPT.md) for more details.
 
+### `add-groups.sh`
+
+Adds groups and users from a local file; detects and fixes UID/GID mismatches.
+Experimental — longer-term goal is to connect to AWS IAM.
+
 ### `add-user.sh`
 
 Adds a new user to the local machine, configuring their UID, groups, password,
@@ -109,6 +114,11 @@ Cleans up orphaned Claude Code processes (leaked node, bash, and zombie
 processes). Without flags, only kills orphans and zombies. Use `-f` to force
 kill all Claude-related processes, `-n` for a dry run, and `-9` for SIGKILL.
 
+### `clean-ssh-keys.sh`
+
+Cleans SSH keys: removes them from `ssh-add`, deletes `.ssh` files, and
+archives them for safe-keeping.
+
 ### `cleanup-brew.sh`
 
 A script for cleaning up Homebrew packages on macOS.
@@ -129,6 +139,34 @@ Aggregates user public keys to grant access to agent accounts.
 
 (macOS) Creates an encrypted disk image for pre-build scripts.
 
+### `create-cloud.sh`
+
+Runs the cloud self-host installation using environment variables to avoid
+exposing secrets in shell history or `ps` output.
+
+### `create-ml-aws.sh`
+
+Creates a machine learning instance on Amazon AWS and moves secrets to a USB
+key or Dropbox.
+
+### `create-ml-fusion.sh`
+
+Creates a machine learning instance with VMware Fusion and moves secrets to a
+USB key or Dropbox.
+
+### `create-prebuild-usb.sh`
+
+Copies prebuild source files and encrypted secrets onto a USB key for
+bootstrapping new machines.
+
+### `create-react-app-in-docker.sh`
+
+Creates a basic React application scaffold inside a Docker container.
+
+### `create-ssl-request.sh`
+
+Generates a self-signed SSL certificate request for self-hosted services.
+
 ### `delete-google-user.sh`
 
 Deletes a Google Workspace user and archives their data.
@@ -139,7 +177,12 @@ Displays detailed information about connected storage devices.
 
 ### `disk-wipe.sh`
 
-Securely wipes a disk. **Use with extreme caution.**
+Securely wipes a disk, including metadata left by RAID, LVM, or Device Mapper.
+**Use with extreme caution.**
+
+### `dns-flush.sh`
+
+Flushes the DNS cache of old names on macOS and Linux.
 
 ### `docker-list-tags.sh`
 
@@ -152,6 +195,11 @@ Creates a Docker Swarm on a series of hosts.
 ### `dotfiles-backup.sh`
 
 Backs up existing dotfiles before linking from a repository.
+
+### `dotfiles-stow.sh`
+
+Installs dotfiles by symlinking them with GNU stow, using layered packages
+(os.major.minor) for per-platform overrides.
 
 ### `dotfiles-to-repo.sh`
 
@@ -379,6 +427,10 @@ Audits a directory against a hashdeep file.
 
 Creates a hashdeep file for a set of files or directories.
 
+### `install-3d.sh`
+
+Installs WebODM and related 3D mapping and photogrammetry tools.
+
 ### `install-1password.sh`
 
 Installs 1Password and its CLI.
@@ -403,6 +455,10 @@ Copies ssh and prebuild scripts for each agent.
 
 Installs desktop AI tools.
 
+### `install-airflow.sh`
+
+Installs Apache Airflow and the Breeze development environment.
+
 ### `install-android-tools.sh`
 
 Installs Android Studio and platform tools.
@@ -415,13 +471,25 @@ Installs Android Studio.
 
 Installs Ansible.
 
+### `install-apollo.sh`
+
+Installs Apollo from Baidu.
+
 ### `install-asdf.sh`
 
 Installs asdf for managing multiple runtime versions.
 
+### `install-atom.sh`
+
+Installs the Atom text editor.
+
 ### `install-auth0.sh`
 
 Installs the Auth0 CLI.
+
+### `install-aws.sh`
+
+Installs Amazon AWS components (CLI, SDK, and required credentials layout).
 
 ### `install-aws-config.sh`
 
@@ -435,6 +503,10 @@ Installs tools for local AWS development.
 
 Installs bash completion.
 
+### `install-battery.sh`
+
+Installs battery management utilities for laptops.
+
 ### `install-bazel.sh`
 
 Installs the Bazel build tool.
@@ -443,9 +515,30 @@ Installs the Bazel build tool.
 
 Installs the BCM43228 Wi-Fi driver.
 
+### `install-bcm4360.sh`
+
+Installs the BCM4360 Wi-Fi adapter driver (MacBook Pro Retina 2014).
+
 ### `install-benchmark.sh`
 
 Installs benchmarking tools.
+
+### `install-boingo-wi-finder.sh`
+
+Installs Boingo Wi-Finder for managed Wi-Fi hotspot access.
+
+### `install-bonding.sh`
+
+Installs link aggregation (bonding) using the IEEE 802.3ad LACP protocol;
+requires multiple Ethernet ports.
+
+### `install-btrfs.sh`
+
+Installs and configures Btrfs on a server.
+
+### `install-caffe.sh`
+
+Installs prerequisites for the Berkeley Caffe deep learning framework.
 
 ### `install-chezmoi.sh`
 
@@ -464,9 +557,17 @@ The primary bootstrap for the TNE Compass environment.
 
 Installs ComfyUI and its models.
 
+### `install-cms.sh`
+
+Installs website content management and blogging tools.
+
 ### `install-conda.sh`
 
 Installs Miniconda or Anaconda.
+
+### `install-crontab.sh`
+
+Installs an hourly crontab job to run the current user's build script.
 
 ### `install-cssh.sh`
 
@@ -479,6 +580,10 @@ Installs the Deluge BitTorrent client.
 ### `install-dev-repos.sh`
 
 Installs standard helper development repositories.
+
+### `install-digitalocean.sh`
+
+Installs DigitalOcean CLI tools.
 
 ### `install-divvy.sh`
 
@@ -531,6 +636,11 @@ to any shell.
 
 Installs the Flocker Docker volume manager.
 
+### `install-flutter.sh`
+
+Installs Flutter and Dart for iOS and Android development, along with the
+Google Cloud SDK for use as a backend.
+
 ### `install-flux.sh`
 
 Installs Flux, a CD tool for Kubernetes using GitOps. Works alongside
@@ -542,9 +652,24 @@ Installs various fonts.
 
 ### `install-gazebo.sh`
 
-Installs Gazebo and OpenDroneMap. ### `install-gitter.sh`
+Installs Gazebo, OpenDroneMap, and other drone simulation software.
+
+### `install-git-lfs.sh`
+
+Installs Git LFS from package cloud.
+
+### `install-git-tools.sh`
+
+Installs Git productivity tools (aliases, helpers, and diff utilities).
+
+### `install-gitter.sh`
 
 Installs the Gitter instant messaging tool.
+
+### `install-go.sh`
+
+Installs Go using `mise` for version management (replaces the Homebrew and
+snap/apt approaches).
 
 ### `install-google-cloud-sdk.sh`
 
@@ -622,7 +747,30 @@ Installs jenv for managing Java environments.
 
 ### `install-jupyter.sh`
 
-Installs JupyterLab and many useful extensions. ### `install-lint.sh`
+Installs JupyterLab and many useful extensions.
+
+### `install-kaggle.sh`
+
+Installs the Kaggle downloader and API client.
+
+### `install-karabiner-elements.sh`
+
+Installs Karabiner-Elements for keyboard mapping (e.g., PC keyboards on Mac).
+
+### `install-keychain.sh`
+
+Installs and configures keychain for SSH key management. Deprecated on
+Ubuntu 22.04+, which supports `id_25519` natively via GNOME Keyring.
+
+### `install-kubernetes.sh`
+
+Installs Kubernetes tools including `kubectl`.
+
+### `install-latex.sh`
+
+Installs BasicTeX for LaTeX support.
+
+### `install-lint.sh`
 
 Installs a suite of linters for various programming languages.
 
@@ -644,6 +792,19 @@ Installs MkDocs and the Material theme for generating documentation sites.
 
 A utility for managing wireless networks on macOS.
 
+### `install-macapp.sh`
+
+Installs a generic Mac application from a URL or Homebrew cask.
+
+### `install-macports.sh`
+
+Installs MacPorts; performs migration if the existing installation is broken.
+
+### `install-mail.sh`
+
+Checks and configures mail delivery; must be run by a sudoer (typically via
+`prebuild-agents.sh`).
+
 ### `install-machines.sh`
 
 (Deprecated) Installs and configures accounts for testing and deployment
@@ -652,6 +813,11 @@ machines.
 ### `install-menumeters.sh`
 
 Installs MenuMeters for system monitoring on macOS.
+
+### `install-messaging.sh`
+
+Installs messaging and chat applications: WhatsApp, Telegram, Discord, Slack,
+Signal, Zoom, and Microsoft Teams. Supersedes `install-slack.sh`.
 
 ### `install-minikube.sh`
 
@@ -665,17 +831,42 @@ Pulls various Docker images for machine learning frameworks.
 
 Installs and manages AI models for Ollama.
 
+### `install-modular-boost.sh`
+
+Installs the Modular Boost C++ library collection.
+
 ### `install-mongodb.sh`
 
 Installs the MongoDB Community Edition.
+
+### `install-mysql.sh`
+
+Installs the MySQL client.
+
+### `install-netlify.sh`
+
+Installs Netlify CMS tools.
+
+### `install-nfs-client.sh`
+
+Installs NFS client utilities for mounting remote filesystems (Linux only;
+macOS NFS is built-in and uses `/etc/auto_master`).
 
 ### `install-node.sh`
 
 Installs Node.js and related tools.
 
+### `install-nonfree.sh`
+
+Adds non-free and contrib repositories to Debian.
+
 ### `install-nordvpn.sh`
 
 Installs the NordVPN client.
+
+### `install-nosleep.sh`
+
+Installs the NoSleep utility for macOS to prevent sleep when the lid is closed.
 
 ### `install-obs.sh`
 
@@ -695,7 +886,9 @@ Installs Neovim and its configurations.
 
 ### `install-nvm.sh`
 
-Installs Node Version Manager (nvm). ### `install-openclaw.sh`
+Installs Node Version Manager (nvm). Deprecated — prefer `install-mise.sh`.
+
+### `install-openclaw.sh`
 
 Installs OpenClaw bridge with Claude Code: configures Docker container and
 sets up the OpenClaw MCP server for local tool integration.
@@ -709,13 +902,36 @@ A generic script to install packages.
 Installs pre-commit hooks and propagates `.pre-commit-config.yaml` to all
 submodules. Supports markdownlint-cli2 and prettier for Markdown formatting.
 
+### `install-photo-video-tools.sh`
+
+Installs photo and video editing tools, including Flux for screen color
+temperature management on macOS.
+
 ### `install-pia.sh`
 
 Installs the Private Internet Access VPN client.
 
+### `install-pomodoro.sh`
+
+Installs Pomatez, a free open-source Pomodoro timer for macOS.
+
 ### `install-post-macos-upgrade.sh`
 
 A script to run after a major macOS upgrade to fix Homebrew.
+
+### `install-powerline.sh`
+
+Installs Powerline for enhanced shell and editor status lines.
+
+### `install-pyenv.sh`
+
+Installs Pyenv to manage multiple Python versions. Deprecated — prefer
+`install-mise.sh`.
+
+### `install-python.sh`
+
+Installs Python system-wide using Homebrew (for brew package dependencies).
+For per-project version management use `install-mise.sh`.
 
 ### `install-qgc.sh`
 
@@ -728,6 +944,11 @@ Installs `quicktile`, a tiling window manager for XFCE.
 ### `install-rdp.sh`
 
 Installs Remote Desktop Protocol clients for connecting to Windows machines.
+
+### `install-repos.sh`
+
+Installs all standard development repositories; checks connectivity and
+restricts pushes to main/master.
 
 ### `install-rkt.sh`
 
@@ -762,6 +983,10 @@ CoreStorage). Entry point for on-premises deployments.
 
 Installs and configures Samba.
 
+### `install-snap.sh`
+
+Installs Snap package manager on WSL2.
+
 ### `install-scoop.ps1`
 
 (Windows) Installs the Scoop package manager.
@@ -770,13 +995,27 @@ Installs and configures Samba.
 
 Installs ShiftIt, a window manager for macOS.
 
+### `install-solarized.sh`
+
+Installs the Solarized color scheme for GNOME Terminal (Ubuntu) or Terminal.app
+(macOS).
+
 ### `install-sound.sh`
 
 Installs sound-related applications from Rogue Amoeba.
 
+### `install-spotify.sh`
+
+Installs Spotify for Linux.
+
 ### `install-sphinx.sh`
 
 Installs Sphinx and its extensions.
+
+### `install-ssh-config.sh`
+
+Installs an opinionated SSH configuration that integrates with the Veracrypt
+secrets layout.
 
 ### `install-ssh-keys.sh`
 
@@ -814,6 +1053,23 @@ Installs Sublime Text and recommended packages.
 
 Installs Tailscale, a zero-config VPN.
 
+### `install-tmux.sh`
+
+Installs tmux and its plugins.
+
+### `install-torbrowser.sh`
+
+Installs the Tor Browser client.
+
+### `install-travis-env.sh`
+
+Deprecated. Upgrades Ubuntu 12.04 into a Travis CI-compatible environment for
+local CI debugging.
+
+### `install-travis.sh`
+
+Installs the Travis CI command-line tool.
+
 ### `install-tinyclaw.sh`
 
 Deploys TinyClaw, the messaging bridge that connects Claude Code agents to
@@ -831,21 +1087,38 @@ Installs `thefuck`, a command-line error correcting tool.
 
 Installs TLP for laptop power management.
 
-### `install-travis.sh`
-
-Installs the Travis CI command-line tool.
-
 ### `install-typescript.sh`
 
 Installs TypeScript.
+
+### `install-ubuntu-to-usb.sh`
+
+Creates a bootable Ubuntu USB stick.
 
 ### `install-ufw.sh`
 
 Installs and configures UFW (Uncomplicated Firewall).
 
+### `install-unifi.sh`
+
+Installs the Unifi apps and optionally the Unifi Controller (requires Java 8).
+
 ### `install-vagrant.sh`
 
 Installs Vagrant and VirtualBox.
+
+### `install-virtualbox.sh`
+
+Installs VirtualBox.
+
+### `install-vmware-tools.sh`
+
+Installs VMware Fusion guest tools.
+
+### `install-vpn.sh`
+
+Installs VPN and privacy applications. Default: all Proton apps (VPN, Mail,
+Drive, Pass, Mail Bridge). Pass `-n` to install NordVPN instead.
 
 ### `install-veracrypt.sh`
 
@@ -855,13 +1128,48 @@ Installs the VeraCrypt disk encryption software.
 
 Installs the Whisper CLI and speech-recognition models for local transcription.
 
+### `install-window-manager.sh`
+
+Installs a tiling window manager: Rectangle (macOS), Compiz (Ubuntu Unity
+pre-18.04), or Quicktile (Debian).
+
+### `install-world.sh`
+
+Installs 3D mapping and geospatial software.
+
+### `install-wxpython.sh`
+
+Installs the wxPython GUI framework on Ubuntu.
+
 ### `install-vim.py`
 
 A Python script to install a customized Vim configuration.
 
+### `install-xhyve.sh`
+
+Installs the xhyve Docker Machine driver (macOS hypervisor; used with
+Minikube; no longer needed for Docker for Mac).
+
+### `install-xquartz.sh`
+
+Installs XQuartz for X11 support on macOS.
+
+### `install-xrandr.sh`
+
+Adds a new screen resolution using XRandR (Linux).
+
 ### `install-vscode.sh`
 
 Installs Visual Studio Code and a list of extensions.
+
+### `install-yay.sh`
+
+Installs `yay`, a simple YAML parser for Bash (requires two-space indentation;
+not a general-purpose parser).
+
+### `install-yeoman.sh`
+
+Installs the Yeoman generator framework for React projects.
 
 ### `install-yq.sh`
 
@@ -871,6 +1179,18 @@ Installs `yq`, the YAML query and transform tool, with shell completion.
 
 Installs the YubiKey Manager and Authenticator applications.
 
+### `install-zfs.sh`
+
+Installs ZFS and configures it for the server, enabling NFS and Samba access.
+
+### `install-zfs-auto-snapshot.sh`
+
+Installs `zfs-auto-snapshot` for automated periodic snapshots.
+
+### `install-zfs-datasets.sh`
+
+Configures ZFS datasets, partitions, and shares.
+
 ### `install-zfs-quotas.sh`
 
 Configures ZFS quotas for users and datasets.
@@ -879,6 +1199,10 @@ Configures ZFS quotas for users and datasets.
 
 Installs the Zotero reference manager.
 
+### `install-zsh.sh`
+
+Installs Zsh.
+
 ### `qwen.sh`
 
 Runs a Qwen language model via the Ollama CLI, with provider selection.
@@ -886,3 +1210,316 @@ Runs a Qwen language model via the Ollama CLI, with provider selection.
 ### `run-whisper.sh`
 
 Runs the Whisper CLI for audio transcription using locally installed models.
+
+### `linux-install.sh`
+
+Bootstraps Linux-specific setup: installs GRUB configuration and switches to
+passwordless `sudo`.
+
+### `login-container-registry.sh`
+
+Installs Docker and logs into a container registry.
+
+### `mac-install.sh`
+
+Installs macOS development packages and developer tools.
+
+### `macports-migrate.sh`
+
+Migrates or reinstalls MacPorts when the existing installation is broken.
+
+### `make-bin.sh`
+
+Creates executable shims visible in `$WS_DIR/src/bin` using the Tunnelblick
+format for VPN config and key co-location.
+
+### `make-password.sh`
+
+Generates a strong encrypted password from clear-text input; used by
+`install-users.sh` when creating user passwords.
+
+### `mkdir-accounts.sh`
+
+Creates the standard directory layout on a file server and ensures correct
+ownership and permissions.
+
+### `mk-sshfs-files.sh`
+
+Creates UID/GID mapping files for `sshfs --idmap=file` based on the current
+host's IAM users.
+
+### `mount-and-copy-ecryptfs.sh`
+
+Mounts `~/Private` (eCryptfs) and copies `Dropbox/Private` to the per-user
+private directory. Works on Ubuntu and Debian.
+
+### `mount-ecryptfs.sh`
+
+Mounts an eCryptfs volume at a configurable mount point (default:
+`~/Dropbox/.Private` → `~/Dropbox/Private`).
+
+### `mount-nfs.sh`
+
+Creates a temporary (non-persistent) NFS mount.
+
+### `mount-private-dmg.sh`
+
+Mounts the `Private.dmg` encrypted disk image from Dropbox.
+
+### `mount-sshfs.sh`
+
+Mounts the main server (`ai0`) at `$WS_DIR` via SSHFS.
+
+### `mount-volume.sh`
+
+Automatically mounts SMB services (macOS only).
+
+### `netdrones-install.sh`
+
+Installs NetDrones-specific packages and configuration.
+
+### `pandoc.sh`
+
+Wrapper for Pandoc document conversion.
+
+### `photos-backup.sh`
+
+Backs up photos to an external destination.
+
+### `pre-install.sh`
+
+Bootstrap script: downloads and runs `install.sh` with only the factory bash
+available on macOS. Must run on the factory bash (no Bash 4+ features).
+
+### `propagate-ssh-keys.sh`
+
+Propagates prebuild changes (SSH keys not in GitHub) to all hosts for
+bootstrapping and debugging.
+
+### `remove-accounts.sh`
+
+Removes a standard set of users from the machine.
+
+### `remove-agents.sh`
+
+Removes what was installed by `install-agents.sh`.
+
+### `remove-all.sh`
+
+Removes all standard users and cleans up the machine.
+
+### `remove-crontab.sh`
+
+Comments out crontab jobs.
+
+### `remove-git-file.sh`
+
+Removes a file (e.g., `.env`) that was accidentally committed to a git repo,
+rewriting history.
+
+### `remove-nvidia.sh`
+
+Removes proprietary NVIDIA drivers.
+
+### `remove-prebuild.sh`
+
+Removes prebuild artifacts such as injected `.bashrc` or `.bash_profile` lines.
+
+### `rm-port.sh`
+
+Removes all MacPorts packages; used when switching from MacPorts to Homebrew.
+
+### `rsync-and-hash.sh`
+
+Rsyncs a directory to a target and creates hashdeep integrity hashes.
+
+### `rsync-existing.sh`
+
+Copies only files that already exist in the target directory (`--existing
+--update`), useful for syncing a subset of a `bin` directory.
+
+### `run-benchmark.sh`
+
+Runs benchmarks using Phoronix Test Suite.
+
+### `run-ubuntu.sh`
+
+Runs Ubuntu from the command line (Docker), mounting the current working
+directory.
+
+### `run-vino.sh`
+
+Temporarily starts the Vino VNC server.
+
+### `secrets-bootstrap.sh`
+
+Bootstrap for a new hire's secrets: creates a Veracrypt volume on Dropbox and
+moves existing `.ssh` keys into it.
+
+### `secrets-create.sh`
+
+Creates a new secret in the secrets volume and symlinks it to the target
+directory (same layout as the target, enabling simple `stow`).
+
+### `secrets-find-file-sharing.sh`
+
+Locates Dropbox, Google Drive, or OneDrive, handling the corporate vs personal
+folder naming variants.
+
+### `secrets-generate.sh`
+
+Creates all SSH key files for a new developer, formatted for GitHub and other
+providers, wrapped in bcrypt format (OpenSSH 6.5+).
+
+### `secrets-keygen.sh`
+
+Creates SSH keys in `@rtong` syntax, wrapped in bcrypt format; optionally
+rewraps existing keys.
+
+### `secrets-mount-ecryptfs-and-dmg.sh`
+
+Mounts the private secrets folder from eCryptfs (Linux) or a macOS DMG.
+
+### `secrets-mount.sh`
+
+Mounts the private secrets folder from a Dropbox Veracrypt volume (simpler
+than the eCryptfs/DMG version).
+
+### `secrets-op.sh`
+
+Moves SSH keys to a new location (1Password integration helper).
+
+### `secrets-passwd.sh`
+
+Changes the password of a secrets volume; rewraps keys in bcrypt format.
+
+### `secrets-stow.sh`
+
+Stows secrets from the encrypted directory to `~/.ssh` and other destinations.
+
+### `secrets-to-veracrypt.sh`
+
+Moves `.ssh` keys into a Veracrypt vault, which can then be symlinked by
+`secrets-stow.sh`.
+
+### `set-console-or-graphical.sh`
+
+Switches Ubuntu 16.04+ between graphical (`systemctl set-default graphical`)
+and console (`multi-user`) targets.
+
+### `set-hostname.sh`
+
+Sets the pretty hostname using `hostnamectl`, following the
+[mnx.io naming scheme](https://mnx.io/blog/a-proper-server-naming-scheme/).
+
+### `set-passwd.sh`
+
+Sets SMB and login passwords.
+
+### `set-profile.sh`
+
+Configures shell profiles (`PATH`, etc.) safely, avoiding duplicate entries.
+Deprecated — use `config_setup`/`config_setup_end` instead.
+
+### `set-ssh-agent.sh`
+
+Finds or starts an `ssh-agent` and exports its socket; intended to be sourced.
+
+### `sphinx-configure.sh`
+
+Configures a Sphinx documentation directory.
+
+### `split-frames.sh`
+
+Splits video into individual frames.
+
+### `ssh-copy-ids.sh`
+
+Runs `ssh-copy-id` for all agents, using all authorized keys from the
+`public-keys` repo.
+
+### `start-vpn.sh`
+
+Starts the VPN connection to surround.io.
+
+### `stow-all.sh`
+
+Stows secrets and dotfiles using layered packages (os.major.minor) from minor
+to major for correct override priority.
+
+### `stress.sh`
+
+Stress-tests a Linux system.
+
+### `surround-install.sh`
+
+Installs surround.io-specific packages and configuration.
+
+### `surround.sh`
+
+Standard include (symlinked into each script directory); sources `include.sh`
+from the current working directory.
+
+### `system-run.sh`
+
+Runs the build from crontab, passing parameters to `wscons`. Behavior depends
+on `$USER`.
+
+### `upgrade-python.sh`
+
+Bumps from one Python minor version to the next (e.g., 3.9 → 3.10), handling
+`asdf`, `direnv`, and Homebrew.
+
+### `upgrade-release.sh`
+
+Upgrades Ubuntu between major releases (e.g., 14.04 → 16.04).
+
+### `upgrade.sh`
+
+Upgrades all installed package managers (Homebrew, apt, pip, etc.).
+
+### `veracrypt-create.sh`
+
+Creates a VeraCrypt hidden volume.
+
+### `veracrypt-find.sh`
+
+Locates the Veracrypt store across Dropbox, Google Drive, and cloud-sync
+variants with different folder names.
+
+### `veracrypt-mount.sh`
+
+Mounts a Veracrypt volume to a specified mount point.
+
+### `verify-docker.sh`
+
+Verifies that Docker is installed and running correctly.
+
+### `win-install.sh`
+
+Windows-specific installation to make the environment as Unix-like as possible
+(WSL, Scoop, Chocolatey).
+
+### `yaml-to-json.py`
+
+Converts YAML from stdin to JSON on stdout.
+
+### `zfs-add.sh`
+
+Adds drives to a ZFS pool.
+
+### `zfs-fix.sh`
+
+Applies post-upgrade ZFS fixes.
+
+### `zfs-rename.sh`
+
+Renames a ZFS pool (requires the pool to be offline).
+
+### `zfs-shapshot-rm.sh`
+
+Removes all ZFS snapshots.
+
+### `zfs-snapshot.sh`
+
+Takes a ZFS snapshot for today.

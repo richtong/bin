@@ -17,12 +17,13 @@ KIMI_K2="${KIMI_K2:-false}"
 QWEN3_CODER="${QWEN3_CODER:-false}"
 
 OPTIND=1
-while getopts "hdvkq-" opt; do
+while getopts "hdvkq" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
 			Run Claude code with different providers
-			usage: $SCRIPTNAME [ flags ] -- [ claude options ]]
+			usage: $SCRIPTNAME [ flags ] -- [ claude options ]
+			   All arguments after -- are passed directly to claude.
 			flags:
 				-h help
 				-d $($DEBUGGING && echo "no ")debugging
@@ -52,11 +53,6 @@ while getopts "hdvkq-" opt; do
 		QWEN3_CODER="$($QWEN3_CODER && echo false || echo true)"
 		export QWEN3_CODER
 		;;
-	-)
-		# the rest all claude options so pass along
-		shift
-		break
-		;;
 	*)
 		echo "no flag -$opt"
 		;;
@@ -66,6 +62,10 @@ shift $((OPTIND - 1))
 # shellcheck disable=SC1091
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 source_lib lib-util.sh
+
+if $VERBOSE && (($# > 0)); then
+	log_verbose "Passing arguments to claude: $*"
+fi
 
 if $KIMI_K2; then
 	# https://www.youtube.com/watch?v=EkNfythQNRg

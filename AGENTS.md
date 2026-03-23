@@ -26,11 +26,13 @@ bin/
 ├── remove-*.sh           # Uninstall / teardown scripts
 ├── run-*.sh              # Run wrappers for CLI tools (Whisper, Ubuntu, VNC, etc.)
 ├── create-*.sh           # Provisioning helpers (cloud, ML machines, SSL, etc.)
+├── upgrade-*.sh          # Upgrade helpers (Python, Ubuntu release, package managers)
 ├── *.sh                  # Top-level utility scripts
 ├── *.py                  # Python utilities (checkaws, install-vim, yaml-to-json, sshd)
 ├── *.ps1                 # Windows (Chocolatey, Scoop, SSH, Vim)
 ├── ccr-code              # Shim (no extension) for claude-squad + ccr
-├── docs/                 # Supplementary documentation
+├── docs/                 # Supplementary documentation (MkDocs source)
+├── .github/workflows/    # GitHub Actions (Claude Code review, triage, security)
 ├── TNE-CONTEXT/          # AI session memory (TNE Compass context files)
 ├── Makefile              # Build and repo-management targets
 ├── include.sh            # Shared shell library sourced by most scripts
@@ -160,6 +162,20 @@ workflow:
 | `run-whisper.sh`      | Run Whisper transcription                              |
 | `qwen.sh`             | Run Qwen model via Ollama                              |
 
+## GitHub Actions Workflows
+
+Four Claude Code GitHub Actions workflows live in `.github/workflows/`:
+
+| File                  | Trigger                       | Purpose                               |
+| --------------------- | ----------------------------- | ------------------------------------- |
+| `claude.yml`          | `@claude` comment on issue/PR | General-purpose Claude Code assistant |
+| `claude-review.yml`   | PR opened/updated             | Automated PR code review              |
+| `claude-security.yml` | Push / PR                     | Security-focused code scanning        |
+| `claude-triage.yml`   | Issue opened                  | Automatic issue triage and labelling  |
+
+These are distributed to all submodules by `git-submodule-bootstrap.sh` via
+`make install-repo`.
+
 ## TNE-CONTEXT
 
 The `TNE-CONTEXT/` directory contains session memory files used by TNE Compass
@@ -194,7 +210,7 @@ using the first`##` description line as the summary.
 Use **TNE Compass** (`/p-cto-eco1-add-feature`) to document the decision before
 modifying a script. The rationale is captured in `TNE-CONTEXT/cto/` for audit.
 
-## Pre-commit Hooks
+## Pre-commit and Pre-push Hooks
 
 The repo uses pre-commit for linting. Key hooks configured in
 `.pre-commit-config.yaml`:
@@ -203,6 +219,10 @@ The repo uses pre-commit for linting. Key hooks configured in
 - `markdownlint-cli2` — Markdown linting
 - `prettier` — Markdown formatting
 - `detect-secrets` — prevent credential commits
+
+A **pre-push** hook auto-updates documentation with Claude before every push:
+it runs Claude Code to refresh `README.md` and `AGENTS.md` from the current
+script headers and repo structure, then amends the commit if files changed.
 
 Run `pre-commit run --all-files` before pushing, or let `p-cco7-commit-push`
 handle it automatically.
