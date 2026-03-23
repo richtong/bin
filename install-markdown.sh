@@ -89,6 +89,7 @@ PACKAGE+=(
 	markdownlint-cli
 	markdownlint-cli2
 	markdown-toc
+	pango
 	zettlr
 )
 
