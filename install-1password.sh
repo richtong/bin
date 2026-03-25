@@ -325,7 +325,7 @@ declare -A OP_API_ITEM+=(
 	# [ANTHROPIC_API_KEY]="Anthropic API Key Dev"
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"
 	# [DIGITALOCEAN_ACCESS_TOKEN]="DigitalOcean Personal Access Token"
-	# [GITHUB_TOKEN]="GitHub Personal Access Token"
+	# [GITHUB_TOKEN]="GitHub Personal Access Token" # do not use, overrides gh auth login
 	# [GOOGLE_AI_API_KEY]="Google Gemini API Key Dev" # used by zed
 	# [LOCALSTACK_API_KEY]="LocalStack API Key"
 	# special code added so that if you have Max, you do not use this key
