@@ -641,50 +641,37 @@ log_verbose "Claude Code MCP servers moved to install-claude.sh"
 # https://github.com/opencode-ai/opencode
 # https://github.com/charmbracelet/crush do not use
 $FORCE && rm -f "$HOME/.config/crush/crush.json"
+mkdir -p "$HOME/.config/crush"
 if ! config_mark "$HOME/.config/crush/crush.json"; then
-	config_add "$HOME/.config/crush/crush.json" <<-EOF
-		      {
-		            "\$schema": "https://charm.land/crush.json",
-		          "lsp": {
-		            "go": {
-		              "disabled": false,
-		              "command": "gopls"
-		            },
-		            "typescript": {
-		              "disabled": false,
-		              "command": "typescript-language-server",
-		              "args": ["--stdio"]
-		            }
-		          },
-		        $MCP_SERVERS
-		      }
-
-	EOF
+	# Merge initial config into the _managed_by-seeded file; existing keys are preserved
+	jq --argjson mcp "$MCP_SERVERS" \
+		'. * {
+			"$schema": "https://charm.land/crush.json",
+			"lsp": {
+				"go":         {"disabled": false, "command": "gopls"},
+				"typescript": {"disabled": false, "command": "typescript-language-server", "args": ["--stdio"]}
+			}
+		} * $mcp' \
+		"$HOME/.config/crush/crush.json" >"$HOME/.config/crush/crush.json.tmp" &&
+		mv "$HOME/.config/crush/crush.json.tmp" "$HOME/.config/crush/crush.json"
 fi
 
 # https://github.com/sst/opencode
 # The TUI version of Claude Code
 $FORCE && rm -f "$HOME/.config/opencode/opencode.jsonc"
+mkdir -p "$HOME/.config/opencode"
 if ! config_mark "$HOME/.config/opencode/opencode.jsonc"; then
-	config_add "$HOME/.config/opencode/opencode.jsonc" <<-EOF
-		  {
-		    "\$schema": "https://opencode.ai/config.json",
-		    "agent": {
-		      "build": {
-		        "mode": "primary",
-		        "model": "anthropic/claude-sonnet-4.5",
-		        "description": "Full development work using Claude Sonnet 4.5"
-		      },
-		      "plan": {
-		        "mode": "primary",
-		        "model": "anthropic/claude-opus-4.5",
-		        "description": "Planning and analysis using Claude Opus 4.5"
-		      }
-		    },
-		    $MCP_SERVERS
-		  }
-
-	EOF
+	# Merge initial config into the _managed_by-seeded file; existing keys are preserved
+	jq --argjson mcp "$MCP_SERVERS" \
+		'. * {
+      "$schema": "https://opencode.ai/config.json",
+      "agent": {
+        "build": {"mode": "primary", "model": "anthropic/claude-sonnet-4.5", "description": "Full development work using Claude Sonnet 4.5"},
+        "plan":  {"mode": "primary", "model": "anthropic/claude-opus-4.5",   "description": "Planning and analysis using Claude Opus 4.5"}
+      }
+    } * $mcp' \
+		"$HOME/.config/opencode/opencode.jsonc" >"$HOME/.config/opencode/opencode.jsonc.tmp" &&
+		mv "$HOME/.config/opencode/opencode.jsonc.tmp" "$HOME/.config/opencode/opencode.jsonc"
 fi
 
 # note things like neovim code companion will use the first model

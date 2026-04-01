@@ -67,6 +67,61 @@ if $VERBOSE && (($# > 0)); then
 	log_verbose "Passing arguments to claude: $*"
 fi
 
+# Ensure required plugins, marketplaces, and settings are present before launch.
+# Silently repairs drift caused by settings.json resets or cache wipes.
+CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
+SETTINGS_FILE="$CLAUDE_DIR/settings.json"
+[[ -f "$SETTINGS_FILE" ]] || echo '{}' >"$SETTINGS_FILE"
+
+# Fix enabledPlugins — restore any missing required plugins
+declare -a REQUIRED_PLUGINS=(
+	"tne@tne-plugins"
+	"ralph-tne@tne-plugins"
+	"claude-mem@thedotmack"
+)
+for plugin in "${REQUIRED_PLUGINS[@]}"; do
+	if ! jq -e --arg p "$plugin" '.enabledPlugins[$p] == true' "$SETTINGS_FILE" >/dev/null 2>&1; then
+		log_verbose "enabledPlugins missing $plugin — restoring"
+		jq --arg p "$plugin" '.enabledPlugins //= {} | .enabledPlugins[$p] = true' \
+			"$SETTINGS_FILE" >"$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
+	fi
+done
+
+# Fix statusLine — restore if missing
+if ! jq -e '.statusLine' "$SETTINGS_FILE" >/dev/null 2>&1; then
+	log_verbose "statusLine missing — restoring"
+	jq --arg cmd "bash $CLAUDE_DIR/statusline-command.sh" \
+		'.statusLine = {"type": "command", "command": $cmd}' \
+		"$SETTINGS_FILE" >"$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
+fi
+
+# Ensure marketplaces exist
+declare -A REQUIRED_MARKETPLACES=(
+	["tne-plugins"]="tne-ai/tne-plugins"
+	["thedotmack"]="thedotmack/claude-mem"
+)
+for name in "${!REQUIRED_MARKETPLACES[@]}"; do
+	if [[ ! -d "$CLAUDE_DIR/plugins/marketplaces/$name" ]]; then
+		log_verbose "Marketplace $name missing — adding ${REQUIRED_MARKETPLACES[$name]}"
+		claude plugin marketplace add "${REQUIRED_MARKETPLACES[$name]}" >/dev/null 2>&1 ||
+			log_warning "marketplace $name failed to add"
+	fi
+done
+
+# Ensure plugin caches exist — install if wiped
+declare -A REQUIRED_PLUGIN_CACHES=(
+	["tne-plugins/tne"]="tne@tne-plugins"
+	["tne-plugins/ralph-tne"]="ralph-tne@tne-plugins"
+	["thedotmack/claude-mem"]="claude-mem@thedotmack"
+)
+for cache_path in "${!REQUIRED_PLUGIN_CACHES[@]}"; do
+	if [[ ! -d "$CLAUDE_DIR/plugins/cache/$cache_path" ]]; then
+		log_verbose "Plugin cache missing for $cache_path — installing ${REQUIRED_PLUGIN_CACHES[$cache_path]}"
+		claude plugin install "${REQUIRED_PLUGIN_CACHES[$cache_path]}" >/dev/null 2>&1 ||
+			log_warning "plugin ${REQUIRED_PLUGIN_CACHES[$cache_path]} failed to install"
+	fi
+done
+
 if $KIMI_K2; then
 	# https://www.youtube.com/watch?v=EkNfythQNRg
 	export ANTHROPIC_BASE_URL="https://api.moonshot.ai/anthropic"

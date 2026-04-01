@@ -171,15 +171,15 @@ TINYCLAW_WORKSPACE_DIR="${TINYCLAW_WORKSPACE_DIR:-$WS_DIR/git/src/sys/$TINYCLAW_
 TINYCLAW_CONFIG_DIR="${TINYCLAW_CONFIG_DIR:-$HOME/.tinyclaw}"
 mkdir -p "$TINYCLAW_CONFIG_DIR"
 SETTINGS_FILE="${SETTINGS_FILE:-$TINYCLAW_CONFIG_DIR/settings.json}"
-if [[ ! -f "$SETTINGS_FILE" ]]; then
-	log_verbose "Writing settings.json (all platforms enabled)"
-	# bot_token placeholders pass tinyclaw daemon validation;
-	# real secrets come from env vars (DISCORD_BOT_TOKEN, TELEGRAM_BOT_TOKEN)
-	# injected by 1Password via op inject in shell profiles.
-	# Agent working_directory values are relative to workspace.path.
-	jq -n \
-		--arg workspace_path "$TINYCLAW_WORKSPACE_DIR" \
-		'{
+log_verbose "Writing settings.json (all platforms enabled)"
+# bot_token placeholders pass tinyclaw daemon validation;
+# real secrets come from env vars (DISCORD_BOT_TOKEN, TELEGRAM_BOT_TOKEN)
+# injected by 1Password via op inject in shell profiles.
+# Agent working_directory values are relative to workspace.path.
+if ! config_mark "$SETTINGS_FILE"; then
+	# First run: merge initial structure into the _managed_by-seeded file
+	jq --arg workspace_path "$TINYCLAW_WORKSPACE_DIR" \
+		'. * {
 		  workspace: { path: $workspace_path },
 		  channels: {
 		    enabled: ["whatsapp", "telegram", "discord"],
@@ -214,11 +214,12 @@ if [[ ! -f "$SETTINGS_FILE" ]]; then
 		  monitoring: {
 		    heartbeat_interval: 3600
 		  }
-		}' >"$SETTINGS_FILE"
-	log_verbose "settings.json created"
+		}' "$SETTINGS_FILE" >"${SETTINGS_FILE}.tmp" &&
+		mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE"
+	log_verbose "settings.json initialised"
 else
-	# Ensure workspace.path is set correctly in existing settings
-	log_verbose "Updating workspace path in settings.json"
+	# Already initialised: ensure workspace.path reflects the current environment
+	log_verbose "Ensuring workspace.path in settings.json"
 	jq --arg workspace_path "$TINYCLAW_WORKSPACE_DIR" \
 		'.workspace.path = $workspace_path' "$SETTINGS_FILE" >"${SETTINGS_FILE}.tmp" &&
 		mv "${SETTINGS_FILE}.tmp" "$SETTINGS_FILE"
@@ -250,9 +251,11 @@ git_install_or_update "$TINYCLAW_WORKSPACE_REPO" "$TINYCLAW_WORKSPACE_ORG" "$WS_
 log_verbose "Agent workspace at $TINYCLAW_WORKSPACE_DIR"
 
 # --- Pairing allowlist ---
-if [[ ! -f "$TINYCLAW_CONFIG_DIR/pairing.json" ]]; then
-	echo '{"allowed_senders": []}' | jq . >"$TINYCLAW_CONFIG_DIR/pairing.json"
-	log_verbose "pairing.json created (add sender IDs after connecting)"
+if ! config_mark "$TINYCLAW_CONFIG_DIR/pairing.json"; then
+	jq '.allowed_senders = (.allowed_senders // [])' \
+		"$TINYCLAW_CONFIG_DIR/pairing.json" >"$TINYCLAW_CONFIG_DIR/pairing.json.tmp" &&
+		mv "$TINYCLAW_CONFIG_DIR/pairing.json.tmp" "$TINYCLAW_CONFIG_DIR/pairing.json"
+	log_verbose "pairing.json initialised (add sender IDs after connecting)"
 fi
 
 # --- CLI check ---

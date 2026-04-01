@@ -197,20 +197,13 @@ log_verbose "needed install if needed for pdfs"
 # nbdime extenstions enabled at install
 #nddime extensions --enable
 
-if [[ ! -e $HOME/.jupyter/nbconfig.json ]]; then
-	# https://stackoverflow.com/questions/36419342/how-to-wrap-code-text-in-jupyter-notebooks
-	log_verbose "Adding word wrap to cells"
-	mkdir -p "$HOME/.jupyter"
-	cat >"$HOME/.jupyter/nbconfig.json" <<-"EOF"
-		{
-		  "Cell": {
-			"cm_config": {
-			  "lineNumbers": false,
-			  "lineWrapping": true
-			}
-		  }
-		}
-	EOF
+# https://stackoverflow.com/questions/36419342/how-to-wrap-code-text-in-jupyter-notebooks
+log_verbose "Adding word wrap to cells"
+mkdir -p "$HOME/.jupyter"
+if ! config_mark "$HOME/.jupyter/nbconfig.json"; then
+	jq '.Cell.cm_config.lineNumbers = false | .Cell.cm_config.lineWrapping = true' \
+		"$HOME/.jupyter/nbconfig.json" >"$HOME/.jupyter/nbconfig.json.tmp" &&
+		mv "$HOME/.jupyter/nbconfig.json.tmp" "$HOME/.jupyter/nbconfig.json"
 fi
 
 # https://nbdime.readthedocs.io/en/latest/vcs.html#git-integration

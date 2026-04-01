@@ -84,11 +84,14 @@ PACKAGE+=(
 	# it let's non-LSP tools brdge in LSP to use telescope and trouble
 	# vimtex for Latex in LazyVim
 	biber
-	fd # better find used by LazyVim
+	fd  # better find used by LazyVim
+	fzf # fuzzy finder used by LazyVim picker
 	git
+	jq                # JSON processor used to inject lazyvim.json extras
 	hadolint          # Dockerfile linter
 	lazygit           # git in nvim
 	luarocks          # lua package manager
+	node              # node provider for neovim LSP servers via Mason
 	lynx              # web browser used by copilot-chat
 	markdownlint-cli2 # latest markdown linter
 	neovim            # used by LazyVim
@@ -192,6 +195,20 @@ if $LAZYVIM; then
 			      require("config.lazy")
 		EOF
 	fi
+	# Inject LazyVim extras into lazyvim.json so :LazyExtras picks them up.
+	# Stale/broken extras (codeium, supermaven, avante built-in) are intentionally omitted.
+	LAZYVIM_JSON="$HOME/.config/nvim/lazyvim.json"
+	LAZYVIM_EXTRAS=(
+		"lazyvim.plugins.extras.ai.copilot"
+		"lazyvim.plugins.extras.ai.copilot-chat"
+	)
+	if ! config_mark "$LAZYVIM_JSON"; then
+		for extra in "${LAZYVIM_EXTRAS[@]}"; do
+			log_verbose "Adding lazyvim extra: $extra"
+			config_add_json "$LAZYVIM_JSON" .extras "$extra"
+		done
+	fi
+
 	if ! config_mark "$HOME/.config/nvim/lua/config/lazy.lua" "--"; then
 		config_add "$HOME/.config/nvim/lua/config/lazy.lua" <<-EOF
 			local lazypath = vim.fn.stdpath("data") .. "/lazy/lazy.nvim"
