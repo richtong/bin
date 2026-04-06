@@ -68,7 +68,8 @@ if $VERBOSE && (($# > 0)); then
 fi
 
 # Ensure required plugins, marketplaces, and settings are present before launch.
-# Silently repairs drift caused by settings.json resets or cache wipes.
+# Silently repairs drift caused by settings.json resets or cache wipes (e.g. after
+# Claude Code auto-updates). install-claude.sh owns initial setup; this owns repair.
 CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
 SETTINGS_FILE="$CLAUDE_DIR/settings.json"
 [[ -f "$SETTINGS_FILE" ]] || echo '{}' >"$SETTINGS_FILE"

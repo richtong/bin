@@ -117,6 +117,13 @@ if ! config_mark "$(config_profile)" "# " "" "Claude Code experimental"; then
 	config_add "$(config_profile)" <<-'EOF'
 		export CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1
 		export SLASH_COMMAND_TOOL_CHAR_BUDGET=65536
+		# Marketplace resilience: fall back to cached marketplace on git pull failure
+		# (transient network errors, GitHub rate-limits, DNS hiccups)
+		export CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE=1
+		# Fail fast on marketplace git operations (default 120s causes long hangs)
+		export CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS=30000
+		# Prevent git from blocking on credential prompts when there is no TTY
+		export GIT_TERMINAL_PROMPT=0
 	EOF
 fi
 
@@ -302,12 +309,14 @@ npm_install -g "${NODE_PACKAGE[@]}"
 log_verbose "Adding Claude Code plugin marketplaces"
 
 declare -A MARKETPLACES=(
-	["claude-plugins-official"]="anthropics/claude-plugins-official"
+	# Official Anthropic
+	["anthropics-claude-plugins-official"]="anthropics/claude-plugins-official"
 	["anthropic-agent-skills"]="anthropics/skills"
-	["claude-code-plugins"]="anthropics/claude-code"
+	# Community
 	["thedotmack"]="thedotmack/claude-mem"
 	["piercelamb-plugins"]="piercelamb/deep-project"
-	["supermemory-plugins"]="supermemoryai/claude-supermemory"
+	["superpowers-marketplace"]="obra/superpowers-marketplace"
+	# TNE
 	["tne-plugins"]="tne-ai/tne-plugins"
 )
 
@@ -330,29 +339,25 @@ done
 log_verbose "Installing general Claude Code plugins"
 
 PLUGINS_ENABLED=(
-	# Official Anthropic
-	clangd-lsp@claude-plugins-official
-	claude-code-setup@claude-plugins-official
-	claude-md-management@claude-plugins-official
-	code-simplifier@claude-plugins-official
-	commit-commands@claude-plugins-official
-	gopls-lsp@claude-plugins-official
-	hookify@claude-plugins-official
-	lua-lsp@claude-plugins-official
-	pyright-lsp@claude-plugins-official
-	rust-analyzer-lsp@claude-plugins-official
-	superpowers@claude-plugins-official
-	typescript-lsp@claude-plugins-official
+	# Official Anthropic plugins
+	clangd-lsp@anthropics-claude-plugins-official
+	claude-code-setup@anthropics-claude-plugins-official
+	claude-md-management@anthropics-claude-plugins-official
+	code-simplifier@anthropics-claude-plugins-official
+	commit-commands@anthropics-claude-plugins-official
+	gopls-lsp@anthropics-claude-plugins-official
+	hookify@anthropics-claude-plugins-official
+	lua-lsp@anthropics-claude-plugins-official
+	pyright-lsp@anthropics-claude-plugins-official
+	rust-analyzer-lsp@anthropics-claude-plugins-official
+	typescript-lsp@anthropics-claude-plugins-official
 
-	# Anthropic demo/skills
+	# Official Anthropic skills
 	document-skills@anthropic-agent-skills
 	example-skills@anthropic-agent-skills
-	frontend-design@claude-code-plugins
-	plugin-dev@claude-code-plugins
 
 	# Community
 	claude-mem@thedotmack
-	claude-supermemory@supermemory-plugins
 	deep-implement@piercelamb-plugins
 	deep-plan@piercelamb-plugins
 	deep-project@piercelamb-plugins
@@ -443,6 +448,9 @@ done
 # $new_env is the base; existing .env values win (preserves user overrides)
 ENV_JQ='{
 	CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: "1",
+	CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS: "30000",
+	CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE: "1",
+	GIT_TERMINAL_PROMPT: "0",
 	SLASH_COMMAND_TOOL_CHAR_BUDGET: "65536"
 }'
 
@@ -459,6 +467,30 @@ echo "$EXISTING" | jq \
 	>"$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
 
 log_verbose "settings.json updated"
+
+# ───────────────────────────────────────────────────────────────────
+# Step 11: Subagent Bash permission helper
+# ───────────────────────────────────────────────────────────────────
+# Background Claude subagents (Agent tool, claude -p) are denied Bash when
+# settings.local.json has a specific allow-list — bypassPermissions alone is
+# insufficient. subagent-bash-perm.py dynamically adds/removes "Bash(*)" using
+# a reference-counted filelock semaphore. Call grant before spawning, revoke after.
+#
+# Usage pattern for any claude -p invocation added to this script:
+#
+#   TNE_PLUGINS_DIR="$HOME/ws/git/src/sys/tne-plugins"
+#   PERM_SCRIPT="$TNE_PLUGINS_DIR/scripts/subagent-bash-perm.py"
+#   SETTINGS_LOCAL="$TNE_PLUGINS_DIR/.claude/settings.local.json"
+#
+#   if [[ -f "$PERM_SCRIPT" ]]; then
+#     uv run --script "$PERM_SCRIPT" grant "$SETTINGS_LOCAL"
+#   fi
+#   claude -p "..." || true
+#   if [[ -f "$PERM_SCRIPT" ]]; then
+#     uv run --script "$PERM_SCRIPT" revoke "$SETTINGS_LOCAL"
+#   fi
+#
+log_verbose "Subagent Bash permission helper available at tne-plugins/scripts/subagent-bash-perm.py"
 
 # ───────────────────────────────────────────────────────────────────
 # Done

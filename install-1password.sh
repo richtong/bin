@@ -305,6 +305,7 @@ declare -A OP_API_ITEM+=(
 	[OPENAI_API_KEY]="OpenAI API Key Dev"
 	[OPENROUTER_API_KEY]="OpenRouter API Key Dev"
 	[OPENCODE_API_KEY]="OpenCode API Key Dev"
+	[PEXELS_API_KEY]="Pexels API Key Dev"
 	[PERPLEXITY_API_KEY]="Perplexity API Key Dev"
 	[QDRANT_API_KEY]="Qdrant API Key Dev"
 	[REPLICATE_API_KEY]="Replicate API Token Dev"
