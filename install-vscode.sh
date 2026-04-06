@@ -113,55 +113,30 @@ code_install "${EXTENSION[@]}"
 # Compass is the TNE.ai tool
 for S in "VSCodium" "Code" "Compass"; do
 	SETTING="$HOME/Library/Application Support/$S/User/settings.json"
-	# in vscode json two slashes are a comment
-	if ! config_mark "$SETTING" "//"; then
-		config_add "$SETTING" <<-EOF
-			  {
-			          "editor.accessibilitySupport": "off",
-			          "editor.wordWrap": "bounded",
-			          "files.autoSave": "onFocusChange",
-			          "workbench.startupEditor": "none",
-			          "security.workspace.trust.untrustedFiles": "open",
-			          "amazonQ.telemetry": false,
-			          "aws.telemetry": false,
-			          "extensions.experimental.affinity": {
-			            "asvetliakov.vscode-neovim": 1
-			          },
-					  "terminal.integrated.profiles.osx": {
-						"bash": {
-						"path": "bash",
-						"args": [
-							"-l"
-						],
-						"icon": "terminal-bash"
-						},
-						"zsh": {
-						"path": "zsh",
-						"args": [
-							"-l"
-						]
-						},
-						"fish": {
-						"path": "fish",
-						"args": [
-							"-l"
-						]
-						},
-						"tmux": {
-						"path": "tmux",
-						"icon": "terminal-tmux"
-						},
-						"pwsh": {
-						"path": "pwsh",
-						"icon": "terminal-powershell"
-						},
-						"bash (2)": {
-						"path": "/opt/homebrew/bin/bash"
-						}
-					},
-					// neede to make sure homebrew paths properly set
-				    "terminal.integrated.defaultProfile.osx": "bash (2)",
-			  }
-		EOF
-	fi
+	# Merge defaults into settings.json — existing user values win (existing * defaults pattern)
+	# $defaults below is a jq variable reference, not a shell variable
+	# shellcheck disable=SC2016
+	config_edit_json "$SETTING" --argjson defaults \
+		'{
+			"editor.accessibilitySupport": "off",
+			"editor.wordWrap": "bounded",
+			"files.autoSave": "onFocusChange",
+			"workbench.startupEditor": "none",
+			"security.workspace.trust.untrustedFiles": "open",
+			"amazonQ.telemetry": false,
+			"aws.telemetry": false,
+			"extensions.experimental.affinity": {
+				"asvetliakov.vscode-neovim": 1
+			},
+			"terminal.integrated.profiles.osx": {
+				"bash":     {"path": "bash",                    "args": ["-l"], "icon": "terminal-bash"},
+				"zsh":      {"path": "zsh",                     "args": ["-l"]},
+				"fish":     {"path": "fish",                    "args": ["-l"]},
+				"tmux":     {"path": "tmux",                    "icon": "terminal-tmux"},
+				"pwsh":     {"path": "pwsh",                    "icon": "terminal-powershell"},
+				"bash (2)": {"path": "/opt/homebrew/bin/bash"}
+			},
+			"terminal.integrated.defaultProfile.osx": "bash (2)"
+		}' \
+		'$defaults * .'
 done

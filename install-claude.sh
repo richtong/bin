@@ -143,7 +143,6 @@ fi
 # Step 5: Claude Code Router config
 # ───────────────────────────────────────────────────────────────────
 log_verbose "Install Claude Code Router config (assumes API keys set in environment)"
-log_verbose "Install the dashscope transformer (inline, ccr-dashscope is interactive)"
 
 mkdir -p "$HOME/.claude-code-router/plugins"
 cat >"$HOME/.claude-code-router/plugins/dashscope-transformer.js" <<'TRANSFORMER'
@@ -165,117 +164,58 @@ class DashScopeTransformer {
 module.exports = DashScopeTransformer;
 TRANSFORMER
 
-# ccr accepts JSONC (JSON with // comments)
-# Skip if config already exists unless -f (FORCE) is set — prevents duplicate
-# appends when re-running the installer (the original bug: config_mark checked
-# only for this script's marker, so files created by other scripts got a full
-# second copy appended).
 CCR_CONFIG="$HOME/.claude-code-router/config.json"
-if [[ -f "$CCR_CONFIG" ]] && ! $FORCE; then
-	log_verbose "Claude Code Router config already exists at $CCR_CONFIG — skipping (use -f to force)"
-else
-	$FORCE && rm -f "$CCR_CONFIG"
-	log_verbose "Writing Claude Code Router config to $CCR_CONFIG"
-	# Write header (with date expansion) then the JSON body (single-quoted heredoc
-	# keeps $-references as literal strings for use as runtime env var lookups)
-	printf '// Added by install-claude.sh on %s\n' "$(date)" >"$CCR_CONFIG"
-	cat >>"$CCR_CONFIG" <<-'EOF'
-		{
-		  "LOG": true,
-		  "transformers": [
-		    {
-		      "path": "$HOME/.claude-code-router/plugins/dashscope-transformer.js",
-		      "options": {
-		        "enable_thinking": false,
-		        "stream": true
-		      }
-		    }
-		  ],
-		  "Providers": [
-		    {
-		      "name": "z.ai",
-		      "api_base_url": "https://api.z.ai/api/anthropic/v1/messages",
-		      "api_key": "$Z_AI_API_KEY",
-		      "models": ["glm-5", "glm-4.7", "glm-4.7-flash"],
-		      "transformer": {
-		        "use": ["Anthropic"]
-		      }
-		    },
-		    {
-		      "name": "dashscope",
-		      "api_base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions",
-		      "api_key": "$DASHSCOPE_API_KEY",
-		      "models": ["qwen3-coder-plus", "qwen3-coder-flash"],
-		      "transformer": {
-		        "use": ["dashscope"]
-		      }
-		    },
-		    {
-		      "name": "openrouter",
-		      "api_base_url": "https://openrouter.ai/api/v1/chat/completions",
-		      "api_key": "$OPENROUTER_API_KEY",
-		      "models": [
-		        "qwen/qwen3-coder-next",
-		        "moonshotai/kimi-k2.5",
-		        "deepseek/deepseek-v3.2",
-		        "qwen/qwen3-coder-next:free",
-		        "deepseek/deepseek-v3.2:free"
-		      ],
-		      "transformer": {
-		        "use": ["openrouter"]
-		      }
-		    },
-		    {
-		      "name": "deepseek",
-		      "api_base_url": "https://api.deepseek.com/chat/completions",
-		      "api_key": "$DEEPSEEK_API_KEY",
-		      "models": ["deepseek-chat", "deepseek-reasoner"],
-		      "transformer": {
-		        "use": ["deepseek"],
-		        "deepseek-chat": {
-		          "use": ["tooluse"]
-		        }
-		      }
-		    },
-		    {
-		      "name": "ollama",
-		      "api_base_url": "http://localhost:11434/v1/chat/completions",
-		      "api_key": "ollama",
-		      "models": [
-		        "devstral",
-		        "qwen3-coder-next",
-		        "glm4.7",
-		        "cogito:32b"
-		      ]
-		    },
-		    {
-		      "name": "gemini",
-		      "api_base_url": "https://generativelanguage.googleapis.com/v1beta/models/",
-		      "api_key": "$GEMINI_API_KEY",
-		      "models": ["gemini-3-flash-preview", "gemini-3-pro-preview"],
-		      "transformer": {
-		        "use": ["gemini"]
-		      }
-		    }
-		  ],
-		  "Router": {
-		    "default": "z.ai,glm-5",
-		    "background": "z.ai,glm-4.7-flash",
-		    "think": "z.ai,glm-5",
-		    "longContext": "z.ai,glm-5",
-		    "longContextThreshold": 262000,
-		    "webSearch": "z.ai,glm-5",
-		    "image": "gemini,gemini-3-pro-preview"
-		  }
-		}
-	EOF
-	# Validate: strip // comment lines (jq only parses standard JSON) then parse
-	if ! grep -v '^\s*//' "$CCR_CONFIG" | jq . >/dev/null 2>&1; then
-		log_error "$CCR_CONFIG failed JSON validation — check for syntax errors"
-		exit 1
-	fi
-	log_verbose "$CCR_CONFIG written and validated OK"
+if $FORCE; then
+	log_verbose "Force flag set — resetting $CCR_CONFIG"
+	rm -f "$CCR_CONFIG"
 fi
+log_verbose "Merging CCR config into $CCR_CONFIG"
+
+# Scalar defaults (set only if key is absent)
+config_edit_json "$CCR_CONFIG" '.LOG //= true'
+
+# $ signs in JSON strings below are intentional literals — ccr expands them at runtime
+
+# Transformer: upsert by .path
+# shellcheck disable=SC2016
+config_upsert_json "$CCR_CONFIG" '.transformers' 'path' \
+	'{"path":"$HOME/.claude-code-router/plugins/dashscope-transformer.js","options":{"enable_thinking":false,"stream":true}}'
+
+# Providers: upsert by .name (add if absent, preserve user edits if present)
+# shellcheck disable=SC2016
+config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+	'{"name":"z.ai","api_base_url":"https://api.z.ai/api/anthropic/v1/messages","api_key":"$Z_AI_API_KEY","models":["glm-5","glm-4.7","glm-4.7-flash"],"transformer":{"use":["Anthropic"]}}'
+
+# shellcheck disable=SC2016
+config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+	'{"name":"dashscope","api_base_url":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions","api_key":"$DASHSCOPE_API_KEY","models":["qwen3-coder-plus","qwen3-coder-flash"],"transformer":{"use":["dashscope"]}}'
+
+# shellcheck disable=SC2016
+config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+	'{"name":"openrouter","api_base_url":"https://openrouter.ai/api/v1/chat/completions","api_key":"$OPENROUTER_API_KEY","models":["qwen/qwen3-coder-next","moonshotai/kimi-k2.5","deepseek/deepseek-v3.2","qwen/qwen3-coder-next:free","deepseek/deepseek-v3.2:free"],"transformer":{"use":["openrouter"]}}'
+
+# shellcheck disable=SC2016
+config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+	'{"name":"deepseek","api_base_url":"https://api.deepseek.com/chat/completions","api_key":"$DEEPSEEK_API_KEY","models":["deepseek-chat","deepseek-reasoner"],"transformer":{"use":["deepseek"],"deepseek-chat":{"use":["tooluse"]}}}'
+
+config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+	'{"name":"ollama","api_base_url":"http://localhost:11434/v1/chat/completions","api_key":"ollama","models":["devstral","qwen3-coder-next","glm4.7","cogito:32b"]}'
+
+# shellcheck disable=SC2016
+config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+	'{"name":"gemini","api_base_url":"https://generativelanguage.googleapis.com/v1beta/models/","api_key":"$GEMINI_API_KEY","models":["gemini-3-flash-preview","gemini-3-pro-preview"],"transformer":{"use":["gemini"]}}'
+
+# Router: script defaults merged under existing keys (existing user overrides win)
+# shellcheck disable=SC2016
+config_edit_json "$CCR_CONFIG" --argjson defaults \
+	'{"default":"z.ai,glm-5","background":"z.ai,glm-4.7-flash","think":"z.ai,glm-5","longContext":"z.ai,glm-5","longContextThreshold":262000,"webSearch":"z.ai,glm-5","image":"gemini,gemini-3-pro-preview"}' \
+	'.Router = ($defaults + (.Router // {}))'
+
+if ! jq . "$CCR_CONFIG" >/dev/null 2>&1; then
+	log_error "$CCR_CONFIG failed JSON validation — check for syntax errors"
+	exit 1
+fi
+log_verbose "$CCR_CONFIG written and validated OK"
 
 # ───────────────────────────────────────────────────────────────────
 # Step 6: Install required binaries
@@ -344,31 +284,36 @@ done
 log_verbose "Installing general Claude Code plugins"
 
 PLUGINS_ENABLED=(
-	# Official Anthropic plugins
+	# Official Anthropic LSP plugins
 	clangd-lsp@claude-plugins-official
-	claude-code-setup@claude-plugins-official
-	claude-md-management@claude-plugins-official
-	code-simplifier@claude-plugins-official
-	commit-commands@claude-plugins-official
 	gopls-lsp@claude-plugins-official
-	hookify@claude-plugins-official
 	lua-lsp@claude-plugins-official
 	pyright-lsp@claude-plugins-official
 	rust-analyzer-lsp@claude-plugins-official
 	typescript-lsp@claude-plugins-official
 
+	# Community
+	claude-mem@thedotmack
+)
+
+PLUGINS_DISABLED=(
+	# Official Anthropic non-LSP plugins
+	claude-code-setup@claude-plugins-official
+	claude-md-management@claude-plugins-official
+	code-simplifier@claude-plugins-official
+	commit-commands@claude-plugins-official
+	hookify@claude-plugins-official
+
 	# Official Anthropic skills
 	document-skills@anthropic-agent-skills
 	example-skills@anthropic-agent-skills
 
-	# Community
-	claude-mem@thedotmack
+	# Community deep-* plugins
 	deep-implement@piercelamb-plugins
 	deep-plan@piercelamb-plugins
 	deep-project@piercelamb-plugins
-)
 
-PLUGINS_DISABLED=(
+	# Other disabled
 	figma@claude-plugins-official
 	playwright@claude-plugins-official
 )
@@ -451,11 +396,11 @@ done
 # General Claude Code env vars
 # $new_env is the base; existing .env values win (preserves user overrides)
 ENV_JQ='{
-	CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS: "1",
-	CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS: "30000",
-	CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE: "1",
-	GIT_TERMINAL_PROMPT: "0",
-	SLASH_COMMAND_TOOL_CHAR_BUDGET: "65536"
+	"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+	"CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS": "30000",
+	"CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE": "1",
+	"GIT_TERMINAL_PROMPT": "0",
+	"SLASH_COMMAND_TOOL_CHAR_BUDGET": "65536"
 }'
 
 EXISTING="{}"

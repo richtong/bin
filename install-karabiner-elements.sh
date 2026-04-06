@@ -60,34 +60,5 @@ fi
 mkdir -p "$(dirname "$CONFIG")"
 touch "$CONFIG"
 
-if ! grep -q "Added by $SCRIPTNAME" "$CONFIG"; then
-	cat >>"$CONFIG" <<-EOF
-		{
-		    "comment" : "Added by $SCRIPTNAME on $(date)",
-		    "profile" : [
-		        {
-		            "name" : "Default profile",
-		            "selected" : true,
-		            "simple_modifications" : {
-		                "left_option" : "left_command",
-		                "left_command" : "left_option",
-		                "right_option" : "right_command",
-		                "right_command" : "right_option"
-		                "f1" : "vk_consumer_brightness_down",
-		                "f2" : "vk_consumer_brightness_up",
-		                "f3": "vk_mission_control",
-		                "f4" : "vk_launchpad",
-		                "f5" : "vk_illumination_down",
-		                "f6" : "vk_illumination_up",
-		                "f7" : "vk_consumer_previous",
-		                "f8" : "vk_consumer_play",
-		                "f9" : "vk_consumer_next",
-		                "f10" : "mute",
-		                "f11" : "volume_down",
-		                "f12" : "volume_up"
-		            }
-		        }
-		    ]
-		}
-	EOF
-fi
+config_upsert_json "$CONFIG" '.profiles' 'name' \
+	'{"name":"Default profile","selected":true,"simple_modifications":{"left_option":"left_command","left_command":"left_option","right_option":"right_command","right_command":"right_option","f1":"vk_consumer_brightness_down","f2":"vk_consumer_brightness_up","f3":"vk_mission_control","f4":"vk_launchpad","f5":"vk_illumination_down","f6":"vk_illumination_up","f7":"vk_consumer_previous","f8":"vk_consumer_play","f9":"vk_consumer_next","f10":"mute","f11":"volume_down","f12":"volume_up"}}'
