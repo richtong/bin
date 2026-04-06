@@ -310,14 +310,19 @@ log_verbose "Adding Claude Code plugin marketplaces"
 
 declare -A MARKETPLACES=(
 	# Official Anthropic
-	["anthropics-claude-plugins-official"]="anthropics/claude-plugins-official"
+	# NOTE: The Claude Code reconciler names marketplaces by convention:
+	#   - anthropics/* repos → repo slug only (e.g. "claude-plugins-official")
+	#   - other orgs         → org-repo hyphenated (e.g. "tne-ai-tne-plugins")
+	# Keys here MUST match that convention — otherwise the reconciler creates
+	# a second clone under its own name alongside ours.
+	["claude-plugins-official"]="anthropics/claude-plugins-official"
 	["anthropic-agent-skills"]="anthropics/skills"
 	# Community
 	["thedotmack"]="thedotmack/claude-mem"
 	["piercelamb-plugins"]="piercelamb/deep-project"
 	["superpowers-marketplace"]="obra/superpowers-marketplace"
-	# TNE
-	["tne-plugins"]="tne-ai/tne-plugins"
+	# TNE — reconciler names this "tne-ai-tne-plugins" (org-repo convention)
+	["tne-ai-tne-plugins"]="tne-ai/tne-plugins"
 )
 
 for name in "${!MARKETPLACES[@]}"; do
@@ -334,23 +339,23 @@ done
 # ───────────────────────────────────────────────────────────────────
 # Step 8: Install general plugins (non-TNE)
 # ───────────────────────────────────────────────────────────────────
-# TNE plugins (tne@tne-plugins, ralph-tne@tne-plugins, cdmc@tne-plugins)
+# TNE plugins (tne@tne-ai-tne-plugins, ralph-tne@tne-ai-tne-plugins, etc.)
 # are installed by tne-plugins/scripts/install-tne-plugins.sh in Step 11.
 log_verbose "Installing general Claude Code plugins"
 
 PLUGINS_ENABLED=(
 	# Official Anthropic plugins
-	clangd-lsp@anthropics-claude-plugins-official
-	claude-code-setup@anthropics-claude-plugins-official
-	claude-md-management@anthropics-claude-plugins-official
-	code-simplifier@anthropics-claude-plugins-official
-	commit-commands@anthropics-claude-plugins-official
-	gopls-lsp@anthropics-claude-plugins-official
-	hookify@anthropics-claude-plugins-official
-	lua-lsp@anthropics-claude-plugins-official
-	pyright-lsp@anthropics-claude-plugins-official
-	rust-analyzer-lsp@anthropics-claude-plugins-official
-	typescript-lsp@anthropics-claude-plugins-official
+	clangd-lsp@claude-plugins-official
+	claude-code-setup@claude-plugins-official
+	claude-md-management@claude-plugins-official
+	code-simplifier@claude-plugins-official
+	commit-commands@claude-plugins-official
+	gopls-lsp@claude-plugins-official
+	hookify@claude-plugins-official
+	lua-lsp@claude-plugins-official
+	pyright-lsp@claude-plugins-official
+	rust-analyzer-lsp@claude-plugins-official
+	typescript-lsp@claude-plugins-official
 
 	# Official Anthropic skills
 	document-skills@anthropic-agent-skills
@@ -366,7 +371,6 @@ PLUGINS_ENABLED=(
 PLUGINS_DISABLED=(
 	figma@claude-plugins-official
 	playwright@claude-plugins-official
-	security-guidance@claude-code-plugins
 )
 
 for plugin in "${PLUGINS_ENABLED[@]}"; do
