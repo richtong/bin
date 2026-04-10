@@ -516,18 +516,17 @@ fi
 
 	log_verbose "Special Anthropic Max code here, no API key if you have this key"
 	config_add "$profile_file" <<-EOF
-
 		# note that you need cat <<'EOF' because in a $() the EOF is captured by the
 		# subshell
 		echo "if any 1Password errors then no secrets are injected so make sure keys are correct"
 		eval "\$(cat <<'EOF' | op inject
 		export ANTHROPIC_MAX=true
-		if ! command -v claude >/dev/null && $ANTHROPIC_MAX; then
+		if ! command -v claude >/dev/null || ! $ANTHROPIC_MAX; then
 			# [[ -v ANTHROPIC_API_KEY ]] || export "ANTHROPIC_API_KEY"="$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 			[[ -v ANTHROPIC_API_KEY ]] || "ANTHROPIC_API_KEY"="op://<vault>/Anthropic API Key Dev/api key"
 		fi
-
 	EOF
+
 	for op_api_index in "${!OP_API_ITEM[@]}"; do
 		log_verbose "index $op_api_index"
 		log_verbose "item ${OP_API_ITEM[$op_api_index]}"

@@ -231,10 +231,11 @@ if in_os mac; then
 		# @anthropic-ai/claude-code        # command line ai -- use brew instead
 		# @musistudio/claude-code-router   # moved to install-claude.sh
 		# @dashscope-js/claude-code-config # moved to install-claude.sh
-		playwright         # browser automation
-		pptxgenjs          # Claude Code pptx skill uses this to generate PowerPoint decks
-		mulmocast          # graphAI based multimedia presentation, podcast and video tool
-		@google/gemini-cli # adding the gemini-cli
+		playwright           # browser automation
+		pptxgenjs            # Claude Code pptx skill uses this to generate PowerPoint decks
+		mulmocast            # graphAI based multimedia presentation, podcast and video tool
+		@google/gemini-cli   # adding the gemini-cli
+		@googleworkspace/cli # gws — Gmail, Drive, Calendar CLI for AI agent skills
 	)
 
 	DMG_PACKAGE+=(
