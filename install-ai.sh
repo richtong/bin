@@ -223,6 +223,7 @@ if in_os mac; then
 		open-interpreter       # let's LLMs run code locally
 		"docling-serve[ui]"    # docling
 		kaggle                 # download kaggle data make sure
+		temporalio             # Temporal workflow SDK — durable orchestration for tne-engine
 
 	)
 
