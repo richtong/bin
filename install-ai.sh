@@ -82,6 +82,7 @@ PACKAGE+=(
 	# cursor                  # pair programming using VScode, takes over the $(code)
 	ffmpeg     # needed by open-webui and whisper
 	gemini-cli # gemini coder
+	git-crypt  # at-rest encryption for PII data stores (r-cdao1 Principle IX)
 	llama.cpp  # underlying server to ollama
 	# llm                     # Simon Willison llm system
 	loom                  # screen and demo recording
