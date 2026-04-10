@@ -695,6 +695,43 @@ fi
 log_verbose "install Claude Code plugins, marketplaces, MCP servers, and config"
 "$BIN_DIR/install-claude.sh"
 
+# Model CLI OAuth verification — prefer plan-based logins over API keys.
+# API keys OVERRIDE OAuth credentials in the respective CLIs, causing calls to
+# bill against pay-as-you-go API quotas instead of flat-rate subscription plans.
+# See install-1password.sh OP_API_DISABLE for the matching plan flags.
+log_verbose "verify Gemini OAuth login (runs gemini /auth if not logged in)"
+if command -v gemini >/dev/null 2>&1; then
+	if [[ ! -f "$HOME/.gemini/oauth_creds.json" ]]; then
+		log_warning "Gemini OAuth not configured. Run: gemini /auth  (select 'Login with Google')"
+		log_warning "Then set GEMINI_OAUTH=true in your shell profile and unset GEMINI_API_KEY / GOOGLE_API_KEY"
+	else
+		log_verbose "Gemini OAuth credentials found at ~/.gemini/oauth_creds.json"
+		if [[ -v GEMINI_API_KEY ]] || [[ -v GOOGLE_API_KEY ]]; then
+			log_warning "GEMINI_API_KEY or GOOGLE_API_KEY is set — it will OVERRIDE the OAuth login."
+			log_warning "Unset these vars and set GEMINI_OAUTH=true to use the plan quota."
+		fi
+	fi
+fi
+
+log_verbose "verify Codex ChatGPT login (runs codex login if not logged in)"
+if command -v codex >/dev/null 2>&1; then
+	if ! codex login status 2>&1 | grep -q "Logged in"; then
+		log_warning "Codex not logged in. Run: codex login  (select 'Sign in with ChatGPT')"
+		log_warning "Then set CODEX_CHATGPT=true in your shell profile and unset OPENAI_API_KEY"
+	else
+		log_verbose "Codex is logged in: $(codex login status 2>&1)"
+		if [[ -v OPENAI_API_KEY ]]; then
+			log_warning "OPENAI_API_KEY is set — it may override the Codex ChatGPT session."
+			log_warning "Unset OPENAI_API_KEY and set CODEX_CHATGPT=true to use the plan quota."
+		fi
+	fi
+fi
+
+log_verbose "verify Claude Max login (handled by install-claude.sh)"
+if [[ -v ANTHROPIC_API_KEY ]] && [[ "${ANTHROPIC_MAX:-}" == "true" ]]; then
+	log_warning "ANTHROPIC_API_KEY is set while ANTHROPIC_MAX=true — unset the API key to use the Max plan."
+fi
+
 log_verbose "install OpenClaw bridge with Claude Code"
 "$BIN_DIR/install-openclaw.sh"
 

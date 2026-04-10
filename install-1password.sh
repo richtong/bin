@@ -290,7 +290,7 @@ declare -A OP_API_ITEM+=(
 	[EXA_API_KEY]="Exa API Key Dev"
 	[FAL_KEY]="FAL API Key Dev"
 	[FIRECRAWL_API_KEY]="firecrawl API Key Dev"
-	[GEMINI_API_KEY]="Google Gemini API Key Dev" # used by aider
+	# [GEMINI_API_KEY]="Google Gemini API Key Dev" # Disabled: use `gemini auth login` OAuth instead — API key overrides OAuth
 	[GITHUB_TOKEN_CLASSIC]="GitHub Personal Access Token Classic"
 	[GOOGLE_MAPS_API_KEY]="Google Maps API Key Dev"
 	[GROQ_API_KEY]="Groq API Key Dev"
@@ -302,7 +302,7 @@ declare -A OP_API_ITEM+=(
 	[MINIMAX_API_KEY]="Minimax API Key Dev"
 	[MISTRAL_API_KEY]="Mistral API Key Dev"
 	[MOONSHOT_API_KEY]="Moonshot API Key Dev"
-	[OPENAI_API_KEY]="OpenAI API Key Dev"
+	# [OPENAI_API_KEY]="OpenAI API Key Dev" # Disabled: use `codex login` ChatGPT OAuth instead — Codex plan includes Codex access
 	[OPENROUTER_API_KEY]="OpenRouter API Key Dev"
 	[OPENCODE_API_KEY]="OpenCode API Key Dev"
 	[PEXELS_API_KEY]="Pexels API Key Dev"
@@ -333,10 +333,18 @@ declare -A OP_API_ITEM+=(
 
 )
 
-# A subscription check where you should not use the key but the subscription
-# for Anthropic because Max includes claude code for free
+# A subscription check where you should not use the key but the subscription.
+# When the matching env var is set, the key is NOT loaded from 1Password.
+# - ANTHROPIC_MAX=true     → Claude Max plan (claude /login) covers Claude Code
+# - GEMINI_OAUTH=true      → Gemini OAuth (gemini auth login) covers Gemini CLI
+# - CODEX_CHATGPT=true     → ChatGPT OAuth (codex login) covers Codex CLI
+# These OAuth logins are preferred because API keys OVERRIDE OAuth credentials in
+# the respective CLIs, causing calls to bill against API quotas instead of plans.
 declare -A OP_API_DISABLE+=(
 	[ANTHROPIC_API_KEY]="ANTHROPIC_MAX"
+	[GEMINI_API_KEY]="GEMINI_OAUTH"
+	[GOOGLE_API_KEY]="GEMINI_OAUTH"
+	[OPENAI_API_KEY]="CODEX_CHATGPT"
 )
 
 # the field where the token lives in the item
@@ -514,13 +522,18 @@ fi
 	log_verbose "indices: ${!OP_API_ITEM[*]}"
 	log_verbose "values: ${OP_API_ITEM[*]}"
 
-	log_verbose "Special Anthropic Max code here, no API key if you have this key"
+	log_verbose "Plan/OAuth flags: do not load API keys if the matching plan login is active"
 	config_add "$profile_file" <<-EOF
 		# note that you need cat <<'EOF' because in a $() the EOF is captured by the
 		# subshell
 		echo "if any 1Password errors then no secrets are injected so make sure keys are correct"
 		eval "\$(cat <<'EOF' | op inject
-		export ANTHROPIC_MAX=true
+		# Plan/OAuth flags — set to true when using the subscription login rather than an API key.
+		# When set, install-1password.sh skips loading the corresponding API key from 1Password,
+		# and the respective CLI uses its stored OAuth credentials instead.
+		export ANTHROPIC_MAX=true     # claude /login — Claude Max plan covers Claude Code
+		export GEMINI_OAUTH=true      # gemini auth login — Google account / Gemini plan
+		export CODEX_CHATGPT=true     # codex login — ChatGPT plan covers Codex CLI
 		if ! command -v claude >/dev/null || ! $ANTHROPIC_MAX; then
 			# [[ -v ANTHROPIC_API_KEY ]] || export "ANTHROPIC_API_KEY"="$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 			[[ -v ANTHROPIC_API_KEY ]] || "ANTHROPIC_API_KEY"="op://<vault>/Anthropic API Key Dev/api key"
