@@ -127,6 +127,17 @@ if ! config_mark "$(config_profile)" "# " "" "Claude Code experimental"; then
 	EOF
 fi
 
+log_verbose "Set claude-mem context injection vars in login profile"
+if ! config_mark "$(config_profile)" "# " "" "claude-mem context"; then
+	config_add "$(config_profile)" <<-'EOF'
+		# claude-mem context injection — keep at 0/false to suppress auto-injection into system prompt
+		[[ -v CLAUDE_MEM_CONTEXT_OBSERVATIONS ]] || export CLAUDE_MEM_CONTEXT_OBSERVATIONS="0"
+		[[ -v CLAUDE_MEM_CONTEXT_FULL_COUNT ]] || export CLAUDE_MEM_CONTEXT_FULL_COUNT="0"
+		[[ -v CLAUDE_MEM_CONTEXT_SESSION_COUNT ]] || export CLAUDE_MEM_CONTEXT_SESSION_COUNT="0"
+		[[ -v CLAUDE_MEM_CONTEXT_SHOW_LAST_SUMMARY ]] || export CLAUDE_MEM_CONTEXT_SHOW_LAST_SUMMARY="false"
+	EOF
+fi
+
 # ───────────────────────────────────────────────────────────────────
 # Step 4: Claude Code authentication
 # ───────────────────────────────────────────────────────────────────

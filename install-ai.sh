@@ -401,6 +401,16 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 	ENVRC
 fi
 
+if ! config_mark "$(config_profile)"; then
+	config_add "$(config_profile)" <<-'EOF'
+		# claude-mem context injection settings — keep at 0/false to suppress auto-injection
+		[[ -v CLAUDE_MEM_CONTEXT_OBSERVATIONS ]] || export CLAUDE_MEM_CONTEXT_OBSERVATIONS="0"
+		[[ -v CLAUDE_MEM_CONTEXT_FULL_COUNT ]] || export CLAUDE_MEM_CONTEXT_FULL_COUNT="0"
+		[[ -v CLAUDE_MEM_CONTEXT_SESSION_COUNT ]] || export CLAUDE_MEM_CONTEXT_SESSION_COUNT="0"
+		[[ -v CLAUDE_MEM_CONTEXT_SHOW_LAST_SUMMARY ]] || export CLAUDE_MEM_CONTEXT_SHOW_LAST_SUMMARY="false"
+	EOF
+fi
+
 log_verbose "OpenClaw setup moved to install-openclaw.sh"
 # openclaw onboard moved to install-openclaw.sh
 
