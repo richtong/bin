@@ -149,6 +149,14 @@ if [[ -d "$CLAUDE_MEM_ROOT" ]]; then
 	fi
 fi
 
+# claude-mem context injection settings
+# Keep at 0/false to prevent claude-mem from injecting observations into context
+export CLAUDE_MEM_CONTEXT_OBSERVATIONS="${CLAUDE_MEM_CONTEXT_OBSERVATIONS:-0}"
+export CLAUDE_MEM_CONTEXT_FULL_COUNT="${CLAUDE_MEM_CONTEXT_FULL_COUNT:-0}"
+export CLAUDE_MEM_CONTEXT_SESSION_COUNT="${CLAUDE_MEM_CONTEXT_SESSION_COUNT:-0}"
+export CLAUDE_MEM_CONTEXT_SHOW_LAST_SUMMARY="${CLAUDE_MEM_CONTEXT_SHOW_LAST_SUMMARY:-false}"
+export CLAUDE_MEM_CONTEXT_SHOW_TERMINAL_OUTPUT="${CLAUDE_MEM_CONTEXT_SHOW_TERMINAL_OUTPUT:-false}"
+
 claude "$@"
 
 # Cleanup: kill claude-mem daemon if no other Claude sessions remain

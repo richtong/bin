@@ -97,7 +97,8 @@ PACKAGE+=(
 	# tika                    # Apache tika content extractor command line
 	# void                    # ai coder
 	# warp                    # ai-based shell
-	yt-dlp # Youtube Subtitles downloader
+	yt-dlp    # Youtube Subtitles downloader
+	bats-core # Bash Automated Testing System — shell script unit tests (r-cco91-shell-testing)
 	# zed                     # yet another ai editor
 
 )

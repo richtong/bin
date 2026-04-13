@@ -38,3 +38,34 @@
   Agent analyzed all bin scripts, identified 6 with JSON operations; 3 strong candidates for library refactoring.
 - _(refactor | 2026-04-01)_ **Refactored LazyVim Extras Configuration to Use Library Functions**
   Replaced manual jq manipulation with config_mark and config_add_json library functions for cleaner code.
+
+<!-- delta merge @ 2026-04-10 11:45 UTC -->
+
+- _(refactor | 2026-04-06)_ **Committed Installation Scripts Refactoring to Use JSON Helper Functions**
+  Three installation scripts converted from heredoc JSON overwrites to idempotent jq-based helpers with net reduction of 12 lines
+- _(refactor | 2026-04-06)_ **Consolidated Shellcheck Directive with Inline Explanation**
+  Combined shellcheck disable directive and explanation into single compact line before config_edit_json call
+- _(refactor | 2026-04-06)_ **Simplified Shellcheck Comment to Inline Documentation in install-vscode.sh**
+  Replaced shellcheck disable/enable directives with concise inline comment explaining jq variable reference
+- _(refactor | 2026-04-06)_ **Refined Shellcheck Suppression Pattern to Per-Line Directives**
+  Replaced block-level SC2016 suppression with granular per-line directives for each JSON config call containing dollar signs
+- _(refactor | 2026-04-06)_ **Build Configuration Refactored in lib Repository**
+  Moved logic from include.hugo.mk to lib-config.sh, simplifying Makefile includes with net reduction of 20 lines
+- _(refactor | 2026-04-06)_ **Installation Scripts Simplified and TNE-CONTEXT Documentation Updated**
+  Refactored three installation scripts and updated five TNE-CONTEXT documentation files with net reduction of 28 lines
+- _(refactor | 2026-04-06)_ **Refactored install-vscode.sh to use config_edit_json with merge semantics**
+  Replaced config_add with config_edit_json using jq merge pattern preserving existing user settings while adding defaults.
+- _(refactor | 2026-04-06)_ **Refactored install-karabiner-elements.sh to use config_upsert_json**
+  Replaced 31 lines of grep check and cat append with single config_upsert_json call, fixing JSON syntax error.
+- _(refactor | 2026-04-01)_ **Standardized error handling in config_add_json function**
+  Applied explicit if-then-else pattern to config_add_json, matching config_mark refactoring
+- _(refactor | 2026-04-01)_ **Improved error handling in config_mark JSON processing**
+  Converted shell && || chain to explicit if-then-else for better error handling clarity
+- _(refactor | 2026-04-01)_ **Eliminated redundant workspace.path update on first run in install-tinyclaw.sh**
+  Moved unconditional jq update into else block so it only runs when settings.json already exists
+- _(refactor | 2026-04-01)_ **Shell script standardization and idempotent config management improvements**
+  Converted install-jupyter.sh, install-nvim.sh, install-tinyclaw.sh to space indentation; added idempotent config updates
+- _(refactor | 2026-04-01)_ **Shell script indentation standardization and plugin drift auto-repair**
+  claude.sh and install-ai.sh refactored to use spaces; added automatic plugin/marketplace restoration on startup
+- _(refactor | 2026-04-01)_ **Refactored LazyVim Extras Configuration to Use Library Functions**
+  Replaced manual jq manipulation with config_mark and config_add_json library functions for cleaner code.

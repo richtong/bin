@@ -130,11 +130,15 @@ fi
 log_verbose "Set claude-mem context injection vars in login profile"
 if ! config_mark "$(config_profile)" "# " "" "claude-mem context"; then
 	config_add "$(config_profile)" <<-'EOF'
-		# claude-mem context injection — keep at 0/false to suppress auto-injection into system prompt
+		# claude-mem context injection — disabled because TNE-CONTEXT (TNE-CONTEXT/*.md files
+		# written by the TNE fleet) does the hard work of persisting session context.
+		# claude-mem observations are still recorded; they just aren't auto-injected into
+		# the system prompt on SessionStart (use /mem-search or get_observations to query).
 		[[ -v CLAUDE_MEM_CONTEXT_OBSERVATIONS ]] || export CLAUDE_MEM_CONTEXT_OBSERVATIONS="0"
 		[[ -v CLAUDE_MEM_CONTEXT_FULL_COUNT ]] || export CLAUDE_MEM_CONTEXT_FULL_COUNT="0"
 		[[ -v CLAUDE_MEM_CONTEXT_SESSION_COUNT ]] || export CLAUDE_MEM_CONTEXT_SESSION_COUNT="0"
 		[[ -v CLAUDE_MEM_CONTEXT_SHOW_LAST_SUMMARY ]] || export CLAUDE_MEM_CONTEXT_SHOW_LAST_SUMMARY="false"
+		[[ -v CLAUDE_MEM_CONTEXT_SHOW_TERMINAL_OUTPUT ]] || export CLAUDE_MEM_CONTEXT_SHOW_TERMINAL_OUTPUT="false"
 	EOF
 fi
 
