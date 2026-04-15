@@ -324,7 +324,10 @@ fi
 
 if ! config_mark "$(config_profile_nonexportable_zsh)"; then
 	config_add "$(config_profile_nonexportable_zsh)" <<-"EOF"
-		    [[ -e /Applications/Warp.app ]] && [[ "$-" == *i* ]] && printf 'P$f{"hook": "SourcedRcFileForWarp", "value": { "shell": "zsh", "uname": "Darwin" }}'
+		# Auto-Warpify -- only send hook when actually inside Warp.
+		# Without TERM_PROGRAM check this fires in iTerm2/Terminal too,
+		# causing p10k instant prompt warning (DCS escape sequence on stdout).
+		[[ -e /Applications/Warp.app ]] && [[ "$TERM_PROGRAM" == "WarpTerminal" ]] && [[ "$-" == *i* ]] && printf 'P$f{"hook": "SourcedRcFileForWarp", "value": { "shell": "zsh", "uname": "Darwin" }}'
 	EOF
 fi
 
