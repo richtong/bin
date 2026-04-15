@@ -70,9 +70,28 @@ if ! command -v brew >/dev/null; then
 	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 fi
 
-# no lib-config.sh/brew_profile_install so assume you are only doing path addition which gofi
-# .zshrc and .zprofile cannot have any output because powerline complains
-# into .profile so this hack is just copied from there
+# Shell profile chain scaffolding — see lib/lib-config.sh for full explanation.
+#
+# Goal: PATH (including ~/.local/bin for pipx tools) must be available in ALL
+# bash contexts: login shells, non-login subshells, pipenv, Claude Code, etc.
+#
+# The chain we build:
+#   .bash_profile → .profile → .bashrc   (login shells: Terminal, iTerm2, ssh)
+#   .bashrc → .profile → .bashrc         (non-login shells, via _PROFILE_SOURCED guard)
+#
+# Key insight: on macOS, Terminal/iTerm2 open LOGIN shells and read .bash_profile
+# first. Since .bash_profile exists, .profile is NEVER read directly — only via
+# our explicit `source .profile` in .bash_profile. Non-login shells (subshells,
+# pipenv, Claude Code) skip .bash_profile entirely and only read .bashrc.
+#
+# The _PROFILE_SOURCED guard closes the gap:
+#   .profile sets:   export _PROFILE_SOURCED=1
+#   .bashrc checks:  if [ -z "$_PROFILE_SOURCED" ]; then source .profile; fi
+# This ensures .profile runs exactly once regardless of shell type, without
+# infinite recursion (.profile sources .bashrc which would re-source .profile).
+#
+# .zshrc and .zprofile cannot have any output because p10k instant prompt
+# complains. zsh does not need the guard — .zshrc is always sourced.
 # implements the strategy in ./lib/lib-config.sh
 # .bash_profile -> .profile -> (if BASH) -> .bashrc
 pushd "$HOME" >/dev/null
@@ -91,6 +110,11 @@ for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 		.profile)
 			cat >>"$PROFILE" <<-'EOF'
 				echo ".profile called from $0"
+				# Guard: mark .profile as sourced so .bashrc can detect non-login shells.
+				# Chain: login shells go .bash_profile -> .profile -> .bashrc
+				#        non-login shells go .bashrc -> (sees _PROFILE_SOURCED unset) -> .profile -> .bashrc
+				#        The guard prevents the infinite loop when .profile re-sources .bashrc.
+				export _PROFILE_SOURCED=1
 				# add the check because asdf and pipenv override homebrew
 				if [ -z "$HOMEBREW_PREFIX" ] || ! command -v brew >/dev/null; then
 					HOMEBREW_PREFIX="/opt/homebrew"
@@ -126,6 +150,11 @@ for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 		.bashrc)
 			cat >>"$PROFILE" <<-'EOF'
 				echo ".bashrc: $BASH_SOURCE[0] called from $0"
+				# Non-login shells (subshells, Claude Code, pipenv) skip .bash_profile and
+				# .profile, so PATH (including ~/.local/bin for pipx) is never set.
+				# Source .profile here if it hasn't run yet. The _PROFILE_SOURCED guard
+				# in .profile prevents the infinite loop (.profile re-sources .bashrc).
+				if [ -z "$_PROFILE_SOURCED" ] && [ -f "$HOME/.profile" ]; then . "$HOME/.profile"; fi
 				# make sure to guard interactives with if [[ $- == *i* ]]; then XXX; fi
 			EOF
 			;;

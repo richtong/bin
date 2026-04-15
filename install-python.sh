@@ -97,11 +97,12 @@ PACKAGE+=(
 	mypy       # mypy - python type checking
 	postgresql # postgresql - database
 	redis
-	pipx               # run python cli in venv
-	pkgconfig          # pkgconfig used by build tools
-	python-argcomplete # argument parser
-	ruff               # fast linter replaces flake8, pydocstyle, black
-	tox                # tox - python test runner for different versions of python
+	pipx      # run python cli in venv
+	pkgconfig # pkgconfig used by build tools
+	# python-argcomplete removed: brew deprecated this formula (policy, not obsolete)
+	#                   use pipx install argcomplete instead (see PIPX_PACKAGE below)
+	ruff # fast linter replaces flake8, pydocstyle, black
+	tox  # tox - python test runner for different versions of python
 
 )
 
@@ -200,7 +201,9 @@ PIPX_PACKAGE+=(
 	# pytest-timeout
 	# pytest-xdist
 	# types-requests ## mypy needs this for checking
-	# argcomplete - removed: pipx isolates in venv, use brew python-argcomplete instead (line 102)
+	argcomplete # pipx shell tab completion — official method per `pipx completions`
+	# register-python-argcomplete is exposed globally via pipx bin dir
+	# must run eval "$(register-python-argcomplete pipx)" AFTER compinit in .zshrc
 
 )
 
