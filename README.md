@@ -41,6 +41,53 @@ bash grep -i "docker" install-*.sh `
 The primary installation script is `install.sh`, which handles core setup, while
 `pre-install.sh` bootstraps essential tools like Homebrew.
 
+## Shell Profile Chain
+
+`pre-install.sh` scaffolds a profile chain so that PATH and environment variables
+are available in **every** bash context — login shells, non-login subshells,
+pipenv, Claude Code, and scripted `bash -i` invocations.
+
+### The problem
+
+On macOS, Terminal.app and iTerm2 open **login shells**, which read `~/.bash_profile`.
+Since `~/.bash_profile` exists, `~/.profile` is **never** read directly — only via
+an explicit `source ~/.profile` inside `.bash_profile`. Non-login shells (subshells,
+pipenv, Claude Code) skip `.bash_profile` entirely and only read `~/.bashrc`, so
+PATH entries in `~/.profile` (e.g. `~/.local/bin` for pipx tools) are missing.
+
+Linux terminal emulators that open login shells have the same gap for non-login subshells.
+
+### The fix — `_PROFILE_SOURCED` guard
+
+`pre-install.sh` scaffolds all five profile files with this chain:
+
+```text
+Login shell (Terminal, iTerm2, ssh):
+  .bash_profile → .profile (export _PROFILE_SOURCED=1, PATH setup) → .bashrc
+  .bashrc sees _PROFILE_SOURCED set → skips re-sourcing .profile
+
+Non-login shell (subshell, pipenv, Claude Code):
+  .bashrc → _PROFILE_SOURCED unset → sources .profile
+  .profile sets _PROFILE_SOURCED=1, PATH → sources .bashrc
+  .bashrc sees _PROFILE_SOURCED set → skips (no infinite loop)
+```
+
+The guard variable prevents the infinite recursion that would otherwise occur
+because `.profile` sources `.bashrc` which would re-source `.profile`.
+
+### File roles
+
+| File            | Role                                                                                                                                      |
+| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `.profile`      | PATH and exported env vars. POSIX `sh` syntax only. Sets `_PROFILE_SOURCED=1`. Sources `.bashrc` when running under bash.                 |
+| `.bash_profile` | Sources `.profile`. Nearly empty — exists only for macOS login shell lookup. Do not put config here; pipenv subshells skip it.            |
+| `.bashrc`       | Aliases, functions, completions, history. Sources `.profile` via guard if not already sourced. Guard interactives with `[[ $- == *i* ]]`. |
+| `.zprofile`     | Sources `.profile` for zsh login shells.                                                                                                  |
+| `.zshrc`        | All zsh config. Always sourced by zsh (login and non-login), so no guard needed.                                                          |
+
+See [`lib/lib-config.sh`](../lib/lib-config.sh) for the full explanation and
+`pre-install.sh` for the scaffold implementation.
+
 ## Environment Management
 
 - **Version Management:** `asdf` is used to manage tool versions (Node, Python,
@@ -660,7 +707,52 @@ Installs Git LFS from package cloud.
 
 ### `install-git-tools.sh`
 
-Installs Git productivity tools (aliases, helpers, and diff utilities).
+Installs Git productivity tools (aliases, helpers, and diff utilities), `gh`
+CLI extensions, and configures GitHub Actions runners for the org.
+
+#### GitHub Actions: Blacksmith runners
+
+[Blacksmith](https://www.blacksmith.sh) provides 2× faster GitHub Actions
+runners with 3,000 free minutes/month for private repos (public repos always
+use free GitHub-hosted runners at no cost).
+
+`install-git-tools.sh` automatically sets the `RUNNER_LABEL` org-level
+Actions variable to `blacksmith-4vcpu-ubuntu-2404`. Any workflow that uses:
+
+```yaml
+runs-on: ${{ github.event.repository.visibility == 'public' && 'ubuntu-latest' || vars.RUNNER_LABEL || 'ubuntu-latest' }}
+```
+
+will pick up Blacksmith automatically for private repos, with a safe fallback
+to `ubuntu-latest` if the variable is unset.
+
+**Manual setup** (requires org admin rights):
+
+```bash
+# Via gh CLI
+gh variable set RUNNER_LABEL --org tne-ai --body "blacksmith-4vcpu-ubuntu-2404"
+
+# Via Makefile
+make runner-label
+
+# Via GitHub UI
+# https://github.com/organizations/tne-ai/settings/variables/actions
+```
+
+**What to run on Blacksmith** (set `runs-on: blacksmith-4vcpu-ubuntu-2404`
+or use `vars.RUNNER_LABEL`):
+
+| Workflow type                    | Runner          | Reason                                         |
+| -------------------------------- | --------------- | ---------------------------------------------- |
+| Pre-commit / lint (Python, Node) | Blacksmith      | Cold `pip`/`npm` installs — biggest speed win  |
+| Marketplace stamp                | Blacksmith      | `uv` + Python — benefits from fast CPU         |
+| Sync / deploy                    | Blacksmith      | Network-bound but faster start                 |
+| Pure shell / path checks         | `ubuntu-latest` | Fast regardless — save Blacksmith minutes      |
+| Public repos (any workflow)      | `ubuntu-latest` | Free on GitHub; no Blacksmith minutes consumed |
+
+**Push triggers:** Limit to `branches: [main, master]` (not `"**"`) to avoid
+burning minutes on every feature-branch push. PR checks via `pull_request:`
+trigger are sufficient for CI on feature branches.
 
 ### `install-gitter.sh`
 

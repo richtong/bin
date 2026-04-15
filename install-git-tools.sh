@@ -202,6 +202,23 @@ for extension in "${GH_EXTENSION[@]}"; do
 	log_verbose "Install gh extension $extension"
 	gh extension install "$extension"
 done
+
+# https://www.blacksmith.sh — 2x faster GitHub Actions runners, 3000 free min/mo
+# Set RUNNER_LABEL org variable so all private repo workflows using
+# ${{ vars.RUNNER_LABEL }} automatically get Blacksmith runners.
+# Requires org admin rights. Falls back with a warning if not available.
+ORG="${ORG:-tne-ai}"
+BLACKSMITH_RUNNER="${BLACKSMITH_RUNNER:-blacksmith-4vcpu-ubuntu-2404}"
+log_verbose "Setting GitHub Actions RUNNER_LABEL=$BLACKSMITH_RUNNER for org $ORG"
+if gh variable set RUNNER_LABEL \
+	--org "$ORG" \
+	--body "$BLACKSMITH_RUNNER" 2>/dev/null; then
+	log_verbose "RUNNER_LABEL set: org $ORG will use $BLACKSMITH_RUNNER for private repo workflows"
+else
+	log_warning "Could not set RUNNER_LABEL for org $ORG (need org admin rights)"
+	log_warning "Set manually: gh variable set RUNNER_LABEL --org $ORG --body $BLACKSMITH_RUNNER"
+	log_warning "Or via: https://github.com/organizations/$ORG/settings/variables/actions"
+fi
 # gh completion now handled by homebrew
 # https://cli.github.com/manual/gh_completion
 # eval "$(gh completion -s bash)"
