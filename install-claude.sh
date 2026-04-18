@@ -197,33 +197,48 @@ config_upsert_json "$CCR_CONFIG" '.transformers' 'path' \
 	'{"path":"$HOME/.claude-code-router/plugins/dashscope-transformer.js","options":{"enable_thinking":false,"stream":true}}'
 
 # Providers: upsert by .name (add if absent, preserve user edits if present)
-# shellcheck disable=SC2016
-config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"z.ai","api_base_url":"https://api.z.ai/api/anthropic/v1/messages","api_key":"$Z_AI_API_KEY","models":["glm-5","glm-4.7","glm-4.7-flash"],"transformer":{"use":["Anthropic"]}}'
 
+# GLM (Zhipu / Z.ai) — glm-5.1 released 2026-04-08 (~745B MoE), uses Anthropic-compat endpoint
 # shellcheck disable=SC2016
 config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"dashscope","api_base_url":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions","api_key":"$DASHSCOPE_API_KEY","models":["qwen3-coder-plus","qwen3-coder-flash"],"transformer":{"use":["dashscope"]}}'
+	'{"name":"z.ai","api_base_url":"https://api.z.ai/api/anthropic/v1/messages","api_key":"$Z_AI_API_KEY","models":["glm-5.1","glm-5","glm-5-turbo","glm-4.7-flash"],"transformer":{"use":["Anthropic"]}}'
 
+# Qwen (Alibaba DashScope) — qwen3-coder-next is mid-tier; plus=quality, flash=cheap
 # shellcheck disable=SC2016
 config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"openrouter","api_base_url":"https://openrouter.ai/api/v1/chat/completions","api_key":"$OPENROUTER_API_KEY","models":["qwen/qwen3-coder-next","moonshotai/kimi-k2.5","deepseek/deepseek-v3.2","qwen/qwen3-coder-next:free","deepseek/deepseek-v3.2:free"],"transformer":{"use":["openrouter"]}}'
+	'{"name":"dashscope","api_base_url":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions","api_key":"$DASHSCOPE_API_KEY","models":["qwen3-coder-plus","qwen3-coder-next","qwen3-coder-flash"],"transformer":{"use":["dashscope"]}}'
+
+# Kimi (Moonshot AI) — kimi-k2.5 latest flagship (256K ctx); turbo-preview for low-cost
+# shellcheck disable=SC2016
+config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+	'{"name":"kimi","api_base_url":"https://api.moonshot.cn/v1/chat/completions","api_key":"$MOONSHOT_API_KEY","models":["kimi-k2.5","kimi-k2-turbo-preview"],"transformer":{"use":["cleancache"]}}'
+
+# MiniMax — M2.7 latest (released 2026-03-18, 204K ctx); highspeed for background tasks
+# shellcheck disable=SC2016
+config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+	'{"name":"minimax","api_base_url":"https://api.minimax.io/v1/text/chatcompletion_v2","api_key":"$MINIMAX_API_KEY","models":["MiniMax-M2.7","MiniMax-M2.7-highspeed"]}'
+
+# OpenRouter — fallback aggregator; covers kimi/qwen/deepseek with :free tiers
+# shellcheck disable=SC2016
+config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+	'{"name":"openrouter","api_base_url":"https://openrouter.ai/api/v1/chat/completions","api_key":"$OPENROUTER_API_KEY","models":["moonshotai/kimi-k2.5","qwen/qwen3-coder-next","deepseek/deepseek-v3.2","qwen/qwen3-coder-next:free","deepseek/deepseek-v3.2:free"],"transformer":{"use":["openrouter"]}}'
 
 # shellcheck disable=SC2016
 config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
 	'{"name":"deepseek","api_base_url":"https://api.deepseek.com/chat/completions","api_key":"$DEEPSEEK_API_KEY","models":["deepseek-chat","deepseek-reasoner"],"transformer":{"use":["deepseek"],"deepseek-chat":{"use":["tooluse"]}}}'
 
 config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"ollama","api_base_url":"http://localhost:11434/v1/chat/completions","api_key":"ollama","models":["devstral","qwen3-coder-next","glm4.7","cogito:32b"]}'
+	'{"name":"ollama","api_base_url":"http://localhost:11434/v1/chat/completions","api_key":"ollama","models":["devstral","qwen3-coder-next","glm-5.1","cogito:32b"]}'
 
 # shellcheck disable=SC2016
 config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
 	'{"name":"gemini","api_base_url":"https://generativelanguage.googleapis.com/v1beta/models/","api_key":"$GEMINI_API_KEY","models":["gemini-3-flash-preview","gemini-3-pro-preview"],"transformer":{"use":["gemini"]}}'
 
 # Router: script defaults merged under existing keys (existing user overrides win)
+# default/think/longContext → glm-5.1 (latest flagship); background → glm-4.7-flash (cheap)
 # shellcheck disable=SC2016
 config_edit_json "$CCR_CONFIG" --argjson defaults \
-	'{"default":"z.ai,glm-5","background":"z.ai,glm-4.7-flash","think":"z.ai,glm-5","longContext":"z.ai,glm-5","longContextThreshold":262000,"webSearch":"z.ai,glm-5","image":"gemini,gemini-3-pro-preview"}' \
+	'{"default":"z.ai,glm-5.1","background":"z.ai,glm-4.7-flash","think":"kimi,kimi-k2.5","longContext":"kimi,kimi-k2.5","longContextThreshold":262000,"webSearch":"z.ai,glm-5.1","image":"gemini,gemini-3-pro-preview"}' \
 	'.Router = ($defaults + (.Router // {}))'
 
 if ! jq . "$CCR_CONFIG" >/dev/null 2>&1; then

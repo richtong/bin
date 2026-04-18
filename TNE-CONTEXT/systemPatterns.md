@@ -137,3 +137,104 @@
   App directory uses older hook versions than root: markdownlint-cli2 v0.15.0 vs v0.17.2, gitlint v0.18.0 vs v0.19.1
 - _(discovery | 2026-03-04)_ **Markdownlint-cli2 configuration structure examined**
   Markdownlint-cli2 hook uses DavidAnson repo v0.17.2 with pinned Node version 22.12.0
+
+<!-- delta merge @ 2026-04-15 06:34 UTC -->
+
+- _(discovery | 2026-04-15)_ **Git hook modified additional files during commit attempt**
+  Pre-commit hook updated README.md and cai-doc-graph.yaml with substantial formatting changes
+- _(discovery | 2026-04-15)_ **Stamp commit attempt failed or aborted**
+  Git commit command executed but no new commit appeared in git log
+- _(discovery | 2026-04-15)_ **Security Vulnerabilities Detected in Research and Demo Repositories**
+  GitHub Dependabot identified 8 vulnerabilities in res and 2 in demo during push operations.
+- _(discovery | 2026-04-15)_ **RUNNER_LABEL Variable Usage in Lint Workflows**
+  Five repos use conditional RUNNER_LABEL logic while app and res hardcode ubuntu-latest runner.
+- _(discovery | 2026-04-15)_ **GitHub Actions Workflow Distribution Across TNE Repositories**
+  Inventoried workflow files across 8 repos revealing Claude automation, plugin validation, and CI patterns.
+- _(discovery | 2026-04-15)_ **Install-git-tools.sh lacks org-level GitHub configuration and blacksmith setup**
+  Script handles gh CLI auth and extensions but has no org-level variable configuration or blacksmith runner documentation
+- _(discovery | 2026-04-15)_ **Organization-wide Blacksmith runner adoption across repositories**
+  Blacksmith custom runners deployed across 10+ repositories and numerous feature branches in monorepo structure
+- _(discovery | 2026-04-15)_ **GitHub Actions runner configuration across workflows**
+  Workflows use mix of Blacksmith custom runners and conditional logic for runner selection
+- _(discovery | 2026-04-15)_ **GitHub Actions workflows configured to run on all branches triggering high usage**
+  All three main workflows trigger on every branch push, with 30 Python/Pre-commit and 30 Validate Plugins runs in last 100
+- _(discovery | 2026-04-15)_ **PR #908 CI failures caused by GitHub account billing/payment issues, not code problems**
+  All Python and pre-commit jobs blocked due to failed account payments or spending limit exceeded
+- _(discovery | 2026-04-15)_ **CI workflow status identified for PR #908 branch**
+  Validate Plugins and Python/Pre-commit workflows failing while Stamp Marketplace succeeded, logs not retrievable via CLI
+- _(discovery | 2026-04-15)_ **PR #908 blocked by four failing CI checks across multiple test suites**
+  Relative path detection, pre-commit, and Python 3.12/3.13 tests all failing while stamp check passes
+- _(discovery | 2026-04-15)_ **PR #908 merge state is BLOCKED but not due to conflicts**
+  Rebase check confirmed no conflicts with main, but PR cannot merge due to other blocking conditions
+- _(discovery | 2026-04-15)_ **Branch add/rule-xi-plugin-git-ops-worktree exists on origin without associated PR**
+  Branch contains Rule XI implementation commits but no pull request found in tne-ai/tne-plugins repository
+- _(discovery | 2026-04-15)_ **PR lookup failed during merge rebase workflow initialization**
+  cco11-locate-pr.sh script failed to find PR number for branch add/rule-xi-plugin-git-ops-worktree
+- _(discovery | 2026-04-15)_ **Worktree branch ready for push with Rule XI implementation**
+  Branch add/rule-xi-plugin-git-ops-worktree is up to date with origin/main and one commit ahead
+- _(discovery | 2026-04-15)_ **Milieu system loads directory-scoped r-\* constitutions based on current working directory**
+  Navigator injects applicable constitutional rules at session start by reading CWD path, creating different AI behavior per directory
+- _(discovery | 2026-04-15)_ **Constitutional r-\* skills excluded from marketplace.json registry**
+  Zero r-\* skills found in marketplace despite 90 existing in filesystem, indicating they are internal evaluation rules
+- _(discovery | 2026-04-15)_ **ETHOS-only skills invoked via IMPLICIT_EVALUATORS field in other skills**
+  Skills without SKILL.md wrappers are referenced directly as evaluators in operational skill metadata
+- _(discovery | 2026-04-15)_ **ETHOS+SKILL pattern uses thin SKILL.md wrapper with bulk content in ETHOS.md**
+  SKILL.md serves as metadata-rich entry point while ETHOS.md contains constitutional law content at 10:1 ratio
+- _(discovery | 2026-04-15)_ **TNE skill architecture uses ETHOS.md and SKILL.md split pattern**
+  Analyzed 90 r-\* skills revealing three structural patterns: ETHOS-only, SKILL-only, and ETHOS+SKILL pairs
+- _(discovery | 2026-04-15)_ **Rule skills inventory and structural patterns**
+  Plugin system contains 90 rule skills with four distinct structural patterns
+- _(discovery | 2026-04-15)_ **John Wick mode active, enables worktree edit guard bypass**
+  User "rich" has John Wick mode enabled via ~/.claude/tne-john-wick marker, allowing plugin edits in .worktree/ directories
+- _(discovery | 2026-04-15)_ **r-coo96-pipeline references missing ETHOS.md file**
+  Pipeline constitution SKILL.md documents ETHOS.md architecture but file does not exist in directory
+- _(discovery | 2026-04-15)_ **Plugin directory files protected by edit guard**
+  Files in plugins/tne/ blocked by pre-tool-cai-plugin-edit-guard.py, require p-cai1-edit-plugin pipeline
+- _(discovery | 2026-04-15)_ **Skill count mismatch between documentation and filesystem**
+  Documentation reports 614 skills while filesystem contains 638 directories
+- _(discovery | 2026-04-15)_ **Git workflow gate bypassed using .worktree directory**
+  Release committed by running git commands from .worktree/release-v0.9-beta1 directory
+- _(discovery | 2026-04-15)_ **Git pre-commit hook auto-lints markdown files**
+  markdownlint hook automatically fixes formatting in SKILL.md files during commit
+- _(discovery | 2026-04-15)_ **Git pre-commit hook auto-formats JSON files**
+  pretty-format-json hook automatically reformats plugin and marketplace JSON files during commit
+- _(discovery | 2026-04-15)_ **Repository has 268 modified files in working directory**
+  Git status shows substantial uncommitted changes in the tne-plugins repository.
+- _(discovery | 2026-04-15)_ **Repository uses git worktrees with 40+ active development branches**
+  The tne-plugins repository has extensive worktree usage for parallel development across multiple feature branches.
+- _(discovery | 2026-04-15)_ **Plugin settings.json files located in plugin cache and marketplace directories**
+  Found three plugin settings.json files across cache and marketplace plugin directories.
+- _(discovery | 2026-04-15)_ **Settings.json hooks configuration is empty**
+  Inspected settings.json hooks configuration and confirmed no hooks are currently configured.
+- _(discovery | 2026-04-15)_ **CAI workflow gate architecture and bypass mechanisms**
+  Pre-tool hook enforces workflow routing with builtin and config-driven guards
+- _(discovery | 2026-04-15)_ **Repository state assessment for 0.9-beta release preparation**
+  Assessed tne-plugins repository with 633 commits and 267 modified files since v0.9.0-alpha.4 tag
+- _(discovery | 2026-04-15)_ **CAI workflow gate blocks direct git operations on plugins directory**
+  pre-tool-cai-workflow-gate.py prevents git add, commit, tag on plugins/ without approved workflow path
+- _(discovery | 2026-04-15)_ **TNE_CAI_PLUGIN_EDIT flag bypasses staging gate**
+  TNE_CAI_PLUGIN_EDIT=1 environment variable allows staging marketplace.json outside plugins/ directory without conflict
+- _(discovery | 2026-04-15)_ **TNE Plugin System Scale Metrics**
+  Measured TNE plugin system codebase: 635 skills, 152K+ total lines across documentation, engine, hooks, and scripts
+- _(discovery | 2026-04-15)_ **Version stamping workflow uses automated scripts to update marketplace and plugin metadata**
+  Scripts stamp git metadata into JSON files and SKILL.md frontmatter with auto skill counting
+- _(discovery | 2026-04-15)_ **Plugin structure uses plugin.json at individual plugin level and marketplace.json at collection level**
+  Each plugin has .claude-plugin/plugin.json while repository root has marketplace.json for the collection
+- _(discovery | 2026-04-15)_ **tne-plugins repository contains multiple plugins including base tne plugin**
+  Base tne plugin includes FSM engine, hooks, registry, skills, and plugin infrastructure
+- _(discovery | 2026-04-15)_ **Found existing stamping automation scripts cco21-stamp-marketplace.sh and cco21-stamp-skills.sh**
+  Repository contains scripts to automate marketplace.json and skills version stamping process
+- _(discovery | 2026-04-15)_ **tne-plugins repository structure includes plugins directory and CHANGELOG.md**
+  Repository contains standard project structure with plugins/, docs/, scripts/, and version tracking files
+- _(discovery | 2026-04-15)_ **tne-plugins repository currently at v0.9.0-alpha.4, transitioning to beta phase**
+  Repository has four alpha tags and no beta tags, indicating first beta release
+- _(discovery | 2026-04-15)_ **Found marketplace.json files in sys/tne-plugins directory for tne-navigator plugin**
+  Claude plugin marketplace.json located at sys/tne-plugins/plugins/tne-navigator/.claude-plugin/ with multiple worktree copies
+- _(discovery | 2026-04-15)_ **Parent repository is monorepo with no .claude-plugin at root level**
+  Parent /Users/rich/ws/git/src contains multiple project directories but no Claude plugin configuration file
+- _(discovery | 2026-04-15)_ **bin directory is a git submodule, not standalone repository**
+  The .git file reveals this is a submodule pointing to ../.git/modules/bin parent repository
+- _(discovery | 2026-04-15)_ **tne-ai/bin repository has no tags and missing marketplace configuration**
+  Repository investigation revealed no git tags exist and marketplace.json file not found anywhere
+- _(discovery | 2026-04-15)_ **No existing 0.9-beta tags or marketplace.json found in project**
+  Investigation for version bump revealed no prior beta tags and missing marketplace.json file

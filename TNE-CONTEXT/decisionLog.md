@@ -24,3 +24,8 @@
   User needs git submodule commit and push to handle untracked files automatically
 - _(discovery | 2026-02-27)_ **OrbStack Installation Section Located in Docker Alternatives Script**
   Script installs OrbStack via Homebrew cask with automatic Docker CLI compatibility on macOS
+
+<!-- delta merge @ 2026-04-15 06:34 UTC -->
+
+- _(decision | 2026-04-15)_ **Standardized r-\* constitutions on ETHOS+SKILL split pattern as canonical architecture**
+  Analyzed three structural patterns and decided SKILL.md as metadata engine plus ETHOS.md as law content optimally separates concerns

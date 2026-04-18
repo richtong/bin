@@ -91,6 +91,9 @@ PACKAGE+=(
 	markdown-toc
 	pango
 	zettlr
+	# mark-text: preferred markdown editor; brew cask deprecated (Gatekeeper issue,
+	# disabled 2026-09-01) — install manually from https://github.com/marktext/marktext
+	# mark-text
 )
 
 package_install "${PACKAGE[@]}"
@@ -123,13 +126,20 @@ if [[ -f "$MARKDOWNLINT_CLI2_BASE" ]]; then
 	fi
 fi
 
-# Set Zettlr as the default editor for all markdown file types
-# duti uses UTI (Uniform Type Identifier) and file extensions
-# com.zettlr.app is the Zettlr bundle identifier
+# Set MarkText as the default editor for all markdown file types
+# MarkText (com.github.marktext.marktext) is the preferred markdown editor.
+# Falls back to Zettlr (com.zettlr.app) if MarkText is not installed.
+# duti uses UTI (Uniform Type Identifier) and file extensions.
 # https://github.com/moretension/duti
 if command -v duti >/dev/null 2>&1; then
-	ZETTLR_BUNDLE_ID="com.zettlr.app"
-	log_verbose "Setting Zettlr as default editor for markdown files"
+	# Prefer MarkText; fall back to Zettlr
+	if open -Ra "MarkText" 2>/dev/null; then
+		MARKDOWN_BUNDLE_ID="com.github.marktext.marktext"
+		log_verbose "Setting MarkText as default editor for markdown files"
+	else
+		MARKDOWN_BUNDLE_ID="com.zettlr.app"
+		log_verbose "MarkText not found — setting Zettlr as default editor for markdown files"
+	fi
 	# markdown extensions: .md .markdown .mdown .mkdn .mkd .mdwn .mdtxt .mdtext .rmd
 	MARKDOWN_EXTENSIONS=(
 		.md
@@ -143,11 +153,11 @@ if command -v duti >/dev/null 2>&1; then
 		.rmd
 	)
 	for ext in "${MARKDOWN_EXTENSIONS[@]}"; do
-		log_verbose "Setting Zettlr as default for $ext"
-		duti -s "$ZETTLR_BUNDLE_ID" "$ext" all 2>/dev/null || true
+		log_verbose "Setting $MARKDOWN_BUNDLE_ID as default for $ext"
+		duti -s "$MARKDOWN_BUNDLE_ID" "$ext" all 2>/dev/null || true
 	done
 	# Also set for the net.daringfireball.markdown UTI if available
-	duti -s "$ZETTLR_BUNDLE_ID" net.daringfireball.markdown all 2>/dev/null || true
+	duti -s "$MARKDOWN_BUNDLE_ID" net.daringfireball.markdown all 2>/dev/null || true
 	# Note: not setting public.plain-text as that would override the default for .txt files
 fi
 

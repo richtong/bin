@@ -81,7 +81,9 @@ log_verbose "Global mise settings"
 if ! config_mark "$HOME/.config/mise/config.toml"; then
 	config_add "$HOME/.config/mise/config.toml" <<-EOF
 		min_version = "2024.9.5"
+
 		[env]
+		WS_DIR = '$HOME/ws'
 
 		[tools]
 		node = ['20', '22', '24']
@@ -97,9 +99,6 @@ if ! config_mark "$HOME/.config/mise/config.toml"; then
 		not_found_auto_install = true
 		# use uv environment if .python-version is set
 		python.uv_venv_auto = true
-
-		[env]
-		WS_DIR = '$HOME/ws'
 	EOF
 fi
 

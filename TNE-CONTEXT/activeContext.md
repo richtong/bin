@@ -69,3 +69,20 @@
   claude.sh and install-ai.sh refactored to use spaces; added automatic plugin/marketplace restoration on startup
 - _(refactor | 2026-04-01)_ **Refactored LazyVim Extras Configuration to Use Library Functions**
   Replaced manual jq manipulation with config_mark and config_add_json library functions for cleaner code.
+
+<!-- session @ 2026-04-15 shell-profile-fixes -->
+
+- _(bugfix | 2026-04-15)_ **Fixed argcomplete missing in non-login shells**
+  Migrated `python-argcomplete` from brew (deprecated formula) to `pipx install argcomplete`; `register-python-argcomplete` now lives in `~/.local/bin` via pipx bin dir
+- _(bugfix | 2026-04-15)_ **Fixed `~/.local/bin` missing from PATH in non-login shells**
+  Added `_PROFILE_SOURCED` guard to `.bashrc` so non-login shells (Claude Code, pipenv, subshells) source `.profile` exactly once, picking up `brew shellenv` and `~/.local/bin` PATH
+- _(bugfix | 2026-04-15)_ **Fixed p10k instant prompt warning from argcomplete in zsh**
+  Moved `register-python-argcomplete` eval to after `compinit` in `.zshrc`; `compdef` requires `compinit` to have run first
+- _(bugfix | 2026-04-15)_ **Fixed Warp DCS escape sequence firing in non-Warp terminals**
+  Added `TERM_PROGRAM=WarpTerminal` guard to Warp auto-warpify line in `install-ai.sh`; previously fired in iTerm2/Terminal whenever Warp.app was installed, causing p10k instant prompt warning
+- _(change | 2026-04-15)_ **Updated install-python.sh: argcomplete via pipx**
+  Removed `python-argcomplete` from brew PACKAGE array (deprecated), added `argcomplete` to PIPX_PACKAGE with explanatory comments
+- _(change | 2026-04-15)_ **Documented shell profile chain in pre-install.sh and README.md**
+  Added extensive comments in `pre-install.sh` explaining login vs non-login shell chain and `_PROFILE_SOURCED` guard; added "Shell Profile Chain" section to README.md
+- _(change | 2026-04-15)_ **Committed and pushed all shell profile fixes**
+  bin: fa8d1aa fix(warp) TERM_PROGRAM guard, lib: 7d63f72 docs(lib-config) rewrite, src: cb9bdd1 chore(submodules) update bin, dotfiles: 92f5f14 fix(zshrc) Warp TERM_PROGRAM guard
