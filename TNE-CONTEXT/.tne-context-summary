@@ -1,14 +1,1 @@
-I'm your **Navigator** — TNE.ai Agent Fleet.
-
-## What's in flight
-
-- Copied dependabot.automerge.workflow.yaml from lib/workflow.base to bin/.github/workflows
-- - *(bugfix | 2026-03-04)*  **Pre-commit config installation script fails with install command errors**
-- git-submodule-install-lib.sh encounters "target is not a directory" errors when attempting to overwrite existing configuration files
-
-## Next steps
-
-<!-- cai45 @ 2026-04-06 05:26 UTC -->
-
----
-What would you like to tackle first?
+Post-merge cleanup pending in bin repo: CCR provider updates (install-claude.sh unstaged), new install-tne.sh staged, ready for p-cto5 model ranking run. What do you want to do?

@@ -1,31 +1,33 @@
 # Decision Log
 
-<!-- cai45 @ 2026-04-06 05:26 UTC -->
+## [2026-04-06] — Use config_upsert_json/config_edit_json helpers in all install scripts
 
-- _(feature | 2026-04-01)_ **Documented Law XI-B for safe configuration file handling**
-  Added coding principle prohibiting config file overwrites with required idempotent patterns
-- _(discovery | 2026-04-01)_ **Efficiency review identifies redundant jq invocations and validates atomic write pattern**
-  Agent found config_add_json uses 3 jq calls collapsible to 1 and install-tinyclaw.sh redundantly writes workspace.path on first run
-- _(discovery | 2026-04-01)_ **Code reuse analysis reveals inconsistent JSON config update patterns**
-  Agent review identified three different atomic write patterns and mixed jq merge/property-set usage across install scripts
-- _(discovery | 2026-04-01)_ **Comprehensive JSON Manipulation Audit via Agent Analysis**
-  Agent analyzed all bin scripts, identified 6 with JSON operations; 3 strong candidates for library refactoring.
-- _(discovery | 2026-04-01)_ **Deprecated LazyVim AI Extras Identified**
-  ai.codeium, supermaven-nvim, and avante.nvim extras are broken or unmaintained; use Sidekick, claudecode, or CopilotChat instead.
-- _(discovery | 2026-04-01)_ **AI Coding Plugins for LazyVim Research**
-  Identified top AI coding plugins: CodeCompanion, Sidekick, Avante.nvim, Claude Code, and Blink.cmp with Codeium.
-- _(discovery | 2026-03-04)_ **Version drift detected across pre-commit configurations**
-  App directory uses older hook versions than root: markdownlint-cli2 v0.15.0 vs v0.17.2, gitlint v0.18.0 vs v0.19.1
-- _(discovery | 2026-03-04)_ **Identified rbubley/mirrors-prettier as active pre-commit hook for prettier v3.8.1**
-  Original pre-commit/mirrors-prettier is archived; rbubley fork tracks stable releases with latest v3.8.1
-- _(decision | 2026-02-27)_ **Requirement to add untracked file handling to git-submodule-commit-push script**
-  User wants git-submodule-commit-push.sh modified to automatically stage and commit untracked files in submodules
-- _(discovery | 2026-02-27)_ **Git submodule workflow requirement identified**
-  User needs git submodule commit and push to handle untracked files automatically
-- _(discovery | 2026-02-27)_ **OrbStack Installation Section Located in Docker Alternatives Script**
-  Script installs OrbStack via Homebrew cask with automatic Docker CLI compatibility on macOS
+**Decision**: Replace heredoc JSON overwrites with `config_upsert_json` (add-if-absent) and `config_edit_json` (merge-edit) from lib-config.sh
+**Context**: Install scripts were overwriting user-edited config files on re-run
+**Rationale**: Idempotent upsert pattern preserves user customisations; keyed by `.name` or path
+**Alternatives rejected**: Heredoc overwrite (destructive), jq inline (verbose, not reusable)
+**Implications**: All future install-\*.sh additions must use these helpers, never raw jq overwrites
 
-<!-- delta merge @ 2026-04-15 06:34 UTC -->
+## [2026-04-15] — Blacksmith as default CI runner for private repos
 
-- _(decision | 2026-04-15)_ **Standardized r-\* constitutions on ETHOS+SKILL split pattern as canonical architecture**
-  Analyzed three structural patterns and decided SKILL.md as metadata engine plus ETHOS.md as law content optimally separates concerns
+**Decision**: Set `RUNNER_LABEL=blacksmith-4vcpu-ubuntu-2404` at org level; use conditional `runs-on` pattern in workflows
+**Context**: GitHub-hosted runners for private repos consume paid minutes; Blacksmith offers 3000 free min/month at 2x speed
+**Rationale**: Cost + speed win for private repos; public repos continue using free `ubuntu-latest`
+**Alternatives rejected**: Universal Blacksmith (would cost for public repos), manual per-repo override (not maintainable)
+**Implications**: New workflows should use the 3-way conditional runs-on pattern; `install-git-tools.sh` sets org variable
+
+## [2026-04-17] (retrospective) — p-cai-ccr-rank-models reassigned to p-cto5 namespace
+
+**Decision**: Renamed skill from `p-cai-ccr-rank-models` (no number, wrong namespace) to `p-cto5-rank-ccr-models`
+**Context**: Skill was hand-written outside p-cai1 pipeline, bypassing naming validation; CCR model ranking is a CTO/infrastructure decision, not a plugin-editing concern
+**Rationale**: r-cai96 requires a number (N1 mandatory fail without one); `p-cto` is the correct domain for technical stack decisions
+**Alternatives rejected**: `p-cai` namespace (wrong domain), no rename (would fail all evaluators)
+**Implications**: CTO-domain skills (ccr, infra, stack decisions) use `p-cto` prefix; next available is `p-cto6`
+
+## [2026-04-18] — config.local.yaml moved to .gitignore
+
+**Decision**: Add `config.local.yaml` to `.gitignore` and untrack from git in tne-plugins
+**Context**: Navigator auto-updates this file every session (intro_count, last_session), making it perpetually dirty; pre-commit was stashing it before running bats, causing exit 2 failures after 19+ stash accumulations
+**Rationale**: Local session state should never be git-tracked; `.nav-cache.json` was already gitignored, `config.local.yaml` should follow the same pattern
+**Alternatives rejected**: Committing the file on each session (noise in history), adding pre-commit exception (masks root cause)
+**Implications**: Any new auto-managed local state files (session caches, last-seen markers) must be added to .gitignore before first commit
