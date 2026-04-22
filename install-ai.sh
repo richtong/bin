@@ -80,10 +80,11 @@ PACKAGE+=(
 	codex # openai cli tool
 	# comfyui                 # ComfyUI - local audio/video
 	# cursor                  # pair programming using VScode, takes over the $(code)
-	ffmpeg     # needed by open-webui and whisper
-	gemini-cli # gemini coder
-	git-crypt  # at-rest encryption for PII data stores (r-cdao1 Principle IX)
-	llama.cpp  # underlying server to ollama
+	ffmpeg        # needed by open-webui and whisper
+	google-gemini # Desktop app
+	gemini-cli    # gemini coder
+	git-crypt     # at-rest encryption for PII data stores (r-cdao1 Principle IX)
+	llama.cpp     # underlying server to ollama
 	# llm                     # Simon Willison llm system
 	loom                  # screen and demo recording
 	ollama                # ollama replacing with llama.cpp or mlx

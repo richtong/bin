@@ -613,8 +613,8 @@ if ! config_mark "$(config_profile_nonexportable)"; then
 	EOF
 	if $SHELL_PROFILE; then
 		config_add "$(config_profile_nonexportable)" <<-EOF
-			# only run if interactive as op calls 1password for authentication
-			if [[ \$- == *i* ]]; then
+			# only run if stdout is a real terminal (not a Claude Code hook subprocess)
+			if [[ -t 1 ]]; then
 		EOF
 		log_verbose "adding 1password_export"
 		1password_export "$(config_profile_nonexportable)"
@@ -636,8 +636,8 @@ if ! config_mark "$(config_profile_nonexportable_zsh)"; then
 
 	if $SHELL_PROFILE; then
 		config_add "$(config_profile_nonexportable_zsh)" <<-EOF
-			# only run if interactive as op calls 1password for authentication
-			if [[ -o login ]]; then
+			# only run if stdout is a real terminal (not a Claude Code hook subprocess)
+			if [[ -t 1 ]]; then
 		EOF
 		log_verbose "adding 1password_export"
 		1password_export "$(config_profile_nonexportable_zsh)"
