@@ -274,6 +274,11 @@ for package in "${NODE_PACKAGE[@]+"${NODE_PACKAGE[@]}"}"; do
 	npm_install -g "$package"
 done
 
+# Install Playwright browser binaries (chromium) for CLI screenshot/visual evaluation
+# Skills use: npx playwright screenshot --browser chromium --full-page <url> <out.png>
+log_verbose "playwright install chromium"
+playwright install chromium 2>/dev/null || true
+
 log_verbose "claude-code-router install moved to install-claude.sh"
 
 # No longer required I think
