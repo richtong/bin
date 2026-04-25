@@ -86,7 +86,9 @@ PACKAGE+=(
 	git-crypt     # at-rest encryption for PII data stores (r-cdao1 Principle IX)
 	llama.cpp     # underlying server to ollama
 	# llm                     # Simon Willison llm system
-	loom                  # screen and demo recording
+	loom                  # screen and demo recording (GUI, macOS/Windows)
+	asciinema             # TUI/terminal session recording → shareable player
+	charmbracelet/tap/vhs # TUI→GIF/MP4 from a .tape script (CI-friendly)
 	ollama                # ollama replacing with llama.cpp or mlx
 	microsoft-edge        # browser has ai features in it
 	google-chrome         # has google ai features in it
@@ -235,7 +237,8 @@ if in_os mac; then
 		# @anthropic-ai/claude-code        # command line ai -- use brew instead
 		# @musistudio/claude-code-router   # moved to install-claude.sh
 		# @dashscope-js/claude-code-config # moved to install-claude.sh
-		playwright           # browser automation
+		playwright           # browser automation (web; built-in video recording for demos)
+		"@nut-tree/nut-js"   # cross-platform desktop automation CLI (macOS/Linux/Windows)
 		pptxgenjs            # Claude Code pptx skill uses this to generate PowerPoint decks
 		mulmocast            # graphAI based multimedia presentation, podcast and video tool
 		@google/gemini-cli   # adding the gemini-cli
@@ -276,8 +279,20 @@ done
 
 # Install Playwright browser binaries (chromium) for CLI screenshot/visual evaluation
 # Skills use: npx playwright screenshot --browser chromium --full-page <url> <out.png>
+# Playwright also records demo videos natively: use { video: 'on' } in config → WebM output
 log_verbose "playwright install chromium"
 playwright install chromium 2>/dev/null || true
+
+# nut.js — cross-platform desktop automation (screenshot, mouse, keyboard, window mgmt)
+# Portable replacement for computer-use MCP (macOS+Windows only) — works on Linux too
+# Native deps: macOS needs Xcode CLT; Linux needs libxtst-dev libpng++-dev
+# Usage: npx @nut-tree/nut-js (or import in Node scripts for desktop automation/demos)
+log_verbose "nut.js native deps check"
+if in_os mac; then
+	xcode-select -p &>/dev/null || xcode-select --install 2>/dev/null || true
+elif in_os linux; then
+	log_verbose "nut.js on Linux requires: sudo apt-get install -y libxtst-dev libpng++-dev"
+fi
 
 log_verbose "claude-code-router install moved to install-claude.sh"
 
