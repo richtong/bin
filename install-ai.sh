@@ -15,6 +15,13 @@ COMFYUI_USER_DIR="${COMFYUI_USER_DIR:-"$HOME/ComfyUI"}"
 EXTRAS="${EXTRAS:-false}"
 FORCE="${FORCE:-false}"
 
+# AI observability stack settings
+PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,glm}"
+MLFLOW_PORT="${MLFLOW_PORT:-5001}"
+LITELLM_PORT="${LITELLM_PORT:-4000}"
+GEMINI_SUB="${GEMINI_SUB:-false}"
+TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
+
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
@@ -92,6 +99,7 @@ PACKAGE+=(
 	ollama                # ollama replacing with llama.cpp or mlx
 	microsoft-edge        # browser has ai features in it
 	google-chrome         # has google ai features in it
+	googleworkspace-cli   # gws — Gmail, Drive, Calendar CLI for AI agent skills (cio21)
 	mostlygeek/llama-swap # dynamic swap llama.cpp
 	opencode              # opencode not to be confused with charm
 	# raycast                 # spotlight super charged -- free till Aug 2026
@@ -190,6 +198,15 @@ if in_os mac; then
 		# vincelwt-chatgpt - ChatGPT in menubar (not using)
 	)
 
+	# Grafana Alloy — OTel collector for Gemini CLI Google One subscription path
+	# Only needed when routing Gemini via OAuth plan (not API key); set GEMINI_SUB=true to install
+	GEMINI_SUB="${GEMINI_SUB:-false}"
+	if [[ "$GEMINI_SUB" == "true" ]]; then
+		PACKAGE+=(grafana/grafana/alloy) # native OTel collector (no Docker); port 4318 OTLP + 12345 UI
+		brew_install grafana/grafana/alloy
+		log_verbose "Grafana Alloy installed — configure alloy-config.alloy for Gemini OTel pipeline"
+	fi
+
 	if $EXTRAS; then
 		PACKAGE+=(
 			# ollama-app          # Mac app version of ollama cli does not ollama restarts
@@ -221,6 +238,7 @@ if in_os mac; then
 		"huggingface_hub[cli]" # download huggingface models
 		kimi-cli               # Moonshot AI Kimi Code CLI agent (command: kimi)
 		"litellm[proxy]"       # litellm enables cost and routing
+		mlflow                 # MLflow tracking server — AI CLI token usage dashboard (:5001)
 		mcpo                   # openAPI/swagger interface to mcp servers using claude-desktop.json
 		"mcp[cli]"             # cli for mcp for managing claude-desktop.json (not for roo code)
 		mlx                    # Apple silicon optimized LMM
@@ -230,6 +248,14 @@ if in_os mac; then
 		kaggle                 # download kaggle data make sure
 		temporalio             # Temporal workflow SDK — durable orchestration for tne-engine
 
+		# cio ExternalSystem adapter SDKs (cio21-27 skills — r-cio91 domain)
+		# cio23-github-adapter: uses gh CLI (already installed) — no PyGithub needed
+		tweepy    # cio25-x-twitter-adapter: X/Twitter API v2 stream + search
+		atproto   # cio27-bluesky-adapter: AT Protocol / Bluesky SDK
+		py-trello # cio24-trello-adapter: Trello cards/boards management
+		# linkedin-api         # cio26-linkedin-adapter: uses direct HTTP (requests), no extra SDK
+		# google-api-python-client already installed via google-cloud-aiplatform
+
 	)
 
 	NODE_PACKAGE+=(
@@ -237,12 +263,13 @@ if in_os mac; then
 		# @anthropic-ai/claude-code        # command line ai -- use brew instead
 		# @musistudio/claude-code-router   # moved to install-claude.sh
 		# @dashscope-js/claude-code-config # moved to install-claude.sh
-		playwright           # browser automation (web; built-in video recording for demos)
-		"@nut-tree/nut-js"   # cross-platform desktop automation CLI (macOS/Linux/Windows)
-		pptxgenjs            # Claude Code pptx skill uses this to generate PowerPoint decks
-		mulmocast            # graphAI based multimedia presentation, podcast and video tool
-		@google/gemini-cli   # adding the gemini-cli
-		@googleworkspace/cli # gws — Gmail, Drive, Calendar CLI for AI agent skills
+		ccusage            # AI CLI token usage parser — Claude Code + Codex log aggregator
+		playwright         # browser automation (web; built-in video recording for demos)
+		"@nut-tree/nut-js" # cross-platform desktop automation CLI (macOS/Linux/Windows)
+		pptxgenjs          # Claude Code pptx skill uses this to generate PowerPoint decks
+		mulmocast          # graphAI based multimedia presentation, podcast and video tool
+		@google/gemini-cli # adding the gemini-cli
+		# @googleworkspace/cli # moved to BREW_PACKAGE — brew install googleworkspace-cli
 	)
 
 	DMG_PACKAGE+=(
@@ -440,6 +467,138 @@ log_verbose "OpenClaw setup moved to install-openclaw.sh"
 # openclaw onboard moved to install-openclaw.sh
 
 log_verbose "Claude code router config moved to install-claude.sh"
+
+# ── AI Observability + Routing: generate litellm_config.yaml ─────────────────
+# LiteLLM replaces CCR as the unified proxy for all AI coding plans.
+# Claude Code points to LiteLLM via ANTHROPIC_BASE_URL=http://localhost:4000.
+#
+# ALWAYS USE CODING PLANS — never raw API keys for primary workload.
+# Coding plans give flat-rate monthly quotas; API keys bill per token.
+# Priority order (best value first):
+#
+#   # | Provider     | Plan                    | Price/mo | Req/5hr | Top Model          | Compatible Tools           | Notes
+#   --|--------------|-------------------------|----------|---------|--------------------|----------------------------|--------------------------------
+#   1 | Qwen         | Alibaba Model Studio Pro| $50      | 6,000   | qwen3.6-plus       | Claude Code, Cursor, Cline | Anthropic-compat URL; Lite $10 discontinued
+#   2 | Kimi         | Kimi Code               | $19      | 1,200   | kimi-k2.6          | Claude Code, Kimi CLI      | Anthropic-protocol native; platform.kimi.ai
+#   3 | GLM / Z.ai   | GLM Coding Plan         | $10      | 300     | glm-5.1            | Claude Code, 10+ tools     | Anthropic-protocol native; z.ai
+#   4 | MiniMax      | MiniMax Token Plan      | $10      | 100     | MiniMax-M2.7       | Claude Code, Cursor        | OpenAI-compat
+#   5 | Volcengine   | Doubao Pro (Ark)        | ~$28     | 6,000   | Doubao-Seed-2.0    | Claude Code, Cline         | Multi-model: Kimi/GLM/MiniMax included
+#   6 | Tencent      | Tencent Cloud Pro       | ~$28     | 6,000   | HY 2.0             | Claude Code, Cursor        | Multi-model bundle
+#   7 | Gemini       | Google AI Pro           | $20      | —       | gemini-2.5-flash   | Claude Code, Gemini CLI    | API key or OAuth
+#   8 | Claude       | Claude Max              | $100     | —       | claude-sonnet-4-6  | Claude Code (native)       | OAuth passthrough via LiteLLM
+#   9 | Codex (OAI)  | ChatGPT Pro + CLIProxy  | $200     | —       | gpt-4.1            | Claude Code via CLIProxyAPI| CLIProxyAPI wraps codex CLI as OpenAI endpoint
+#  10 | LM Studio    | local                   | free     | —       | any GGUF           | Claude Code                | Offline fallback; localhost:1234
+#  11 | Ollama       | local                   | free     | —       | devstral           | Claude Code                | Offline fallback; localhost:11434
+#
+# Qwen Coding Plan API base (Anthropic-compatible):
+#   https://coding-intl.dashscope.aliyuncs.com/apps/anthropic
+#   API key format: sk-sp-xxxxx  (plan-specific key from Model Studio)
+#
+# CLIProxyAPI wraps the Codex CLI as an OpenAI-compatible API endpoint:
+#   https://github.com/router-for-me/CLIProxyAPI  (runs at localhost:3100)
+#
+log_verbose "Generating litellm_config.yaml at $TNE_REPO"
+if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
+	# Install to XDG standard location; keep repo copy as template
+	mkdir -p "$HOME/.config/litellm"
+	LITELLM_CFG="$HOME/.config/litellm/config.yaml"
+	# Seed from repo template if not yet present
+	if [[ ! -f "$LITELLM_CFG" && -f "$TNE_REPO/litellm_config.yaml" ]]; then
+		cp "$TNE_REPO/litellm_config.yaml" "$LITELLM_CFG"
+		log_verbose "Seeded $LITELLM_CFG from repo template"
+	fi
+
+	# general_settings — master key (resolved from 1Password at install time)
+	_LITELLM_MASTER_KEY="$(op read "op://<vault>/LiteLLM Auth Token Dev/api key" 2>/dev/null || echo "sk-tne-local")"
+	config_set_yaml "$LITELLM_CFG" '.general_settings.master_key' "\"$_LITELLM_MASTER_KEY\""
+	config_set_yaml "$LITELLM_CFG" '.general_settings.port' "${LITELLM_PORT:-4000}"
+	config_set_yaml "$LITELLM_CFG" '.litellm_settings.forward_client_headers_to_llm_api' 'true'
+	config_set_yaml "$LITELLM_CFG" '.litellm_settings.drop_params' 'true'
+
+	# MLflow observability callback
+	config_set_yaml "$LITELLM_CFG" '.litellm_settings.success_callback[0]' '"mlflow"'
+	config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_tracking_uri' "\"http://localhost:${MLFLOW_PORT}\""
+	config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_experiment_name' '"ai-cli-usage"'
+
+	# Provider model_list entries — keyed by PROVIDERS list token
+	# Priority: qwen > kimi > glm > minimax > gemini > claude > codex > lmstudio > ollama
+	# Always prefer coding-plan API keys/URLs over raw PAYG API keys.
+	# qwen:   Alibaba Model Studio Coding Plan Pro ($50/mo) — Anthropic-compat URL
+	# kimi:   Kimi Code plan ($19/mo) — Anthropic-protocol native
+	# glm:    GLM Coding Plan ($10/mo, z.ai) — Anthropic-protocol native
+	# minimax: MiniMax Token Plan ($10/mo) — OpenAI-compat
+	# gemini: Google AI Pro ($20/mo) — API key or OAuth
+	# claude: Claude Max ($100/mo) — OAuth forwarded from client via LiteLLM
+	# codex:  CLIProxyAPI wrapping codex CLI at localhost:3100 (ChatGPT Pro $200/mo)
+	declare -A _LITELLM_PROVIDERS=(
+		[qwen]='{"model_name":"qwen3.6-plus","litellm_params":{"model":"openai/qwen3.6-plus","api_base":"https://coding-intl.dashscope.aliyuncs.com/apps/anthropic","api_key":"os.environ/QWEN_CODING_API_KEY"}}'
+		[kimi]='{"model_name":"kimi-k2.6","litellm_params":{"model":"openai/kimi-k2.6","api_base":"https://api.moonshot.cn/v1","api_key":"os.environ/MOONSHOT_API_KEY"}}'
+		[glm]='{"model_name":"glm-5.1","litellm_params":{"model":"openai/glm-5.1","api_base":"https://api.z.ai/api/anthropic/v1/messages","api_key":"os.environ/ZHIPUAI_API_KEY"}}'
+		[minimax]='{"model_name":"minimax-m2.7","litellm_params":{"model":"openai/MiniMax-M2.7","api_base":"https://api.minimax.io/v1","api_key":"os.environ/MINIMAX_API_KEY"}}'
+		[gemini]='{"model_name":"gemini-2.5-flash","litellm_params":{"model":"gemini/gemini-2.5-flash","api_key":"os.environ/GEMINI_API_KEY"}}'
+		[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
+		[codex]='{"model_name":"codex-cli","litellm_params":{"model":"openai/gpt-4.1","api_base":"http://localhost:3100/v1","api_key":"os.environ/OPENAI_API_KEY"}}'
+		[lmstudio]='{"model_name":"lms-local","litellm_params":{"model":"openai/local","api_base":"http://localhost:1234/v1","api_key":"os.environ/LM_STUDIO_API_TOKEN"}}'
+		[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
+	)
+
+	IFS=',' read -ra _PROVIDER_LIST <<<"$PROVIDERS"
+	for _p in "${_PROVIDER_LIST[@]}"; do
+		_p="${_p// /}" # trim whitespace
+		if [[ -n "${_LITELLM_PROVIDERS[$_p]:-}" ]]; then
+			config_upsert_yaml "$LITELLM_CFG" .model_list model_name "${_LITELLM_PROVIDERS[$_p]}"
+			log_verbose "litellm_config.yaml: upserted provider $_p"
+		fi
+	done
+
+	log_verbose "litellm_config.yaml written to $LITELLM_CFG"
+
+	# ── ANTHROPIC_BASE_URL: point Claude Code at LiteLLM ─────────────────────
+	# Inject into ~/.config/fish/conf.d/tne-ai.fish and ~/.zshrc.local if present
+	_LITELLM_URL="http://localhost:${LITELLM_PORT:-4000}"
+	for _shell_cfg in \
+		"$HOME/.config/fish/conf.d/tne-ai.fish" \
+		"$HOME/.zshrc.local" \
+		"$HOME/.bashrc.local"; do
+		if [[ -f "$_shell_cfg" ]]; then
+			if ! grep -q "ANTHROPIC_BASE_URL" "$_shell_cfg"; then
+				if [[ "$_shell_cfg" == *.fish ]]; then
+					printf '\n# LiteLLM proxy — Claude Code routes through localhost\nset -gx ANTHROPIC_BASE_URL "%s"\nset -gx ANTHROPIC_AUTH_TOKEN "sk-tne-local"\n' "$_LITELLM_URL" >>"$_shell_cfg"
+				else
+					printf '\n# LiteLLM proxy — Claude Code routes through localhost\nexport ANTHROPIC_BASE_URL="%s"\nexport ANTHROPIC_AUTH_TOKEN="sk-tne-local"\n' "$_LITELLM_URL" >>"$_shell_cfg"
+				fi
+				log_verbose "ANTHROPIC_BASE_URL set in $_shell_cfg"
+			else
+				log_verbose "ANTHROPIC_BASE_URL already set in $_shell_cfg"
+			fi
+		fi
+	done
+
+else
+	log_warning "Skipping litellm_config.yaml generation: TNE_REPO=$TNE_REPO not found or yq missing"
+fi
+
+# ── LiteLLM API key env var wiring ───────────────────────────────────────────
+# Inject LiteLLM-specific keys that are not already in standard op-inject blocks.
+# DEEPSEEK_API_KEY, OPENROUTER_API_KEY, Z_AI_API_KEY are already in .envrc.
+# These three (ALIBABA, LM_STUDIO, LITELLM_MASTER) are added here.
+declare -A _LITELLM_KEY_INJECTIONS=(
+	[ALIBABA_API_KEY]="op://<vault>/Alibaba Dashscope API Key Dev/api key"
+	[QWEN_CODING_API_KEY]="op://<vault>/Alibaba Model Studio Coding Plan Dev/api key"
+	[LM_STUDIO_API_TOKEN]="op://<vault>/LM Studio API Token Dev/api token"
+	[LITELLM_MASTER_KEY]="op://<vault>/LiteLLM Auth Token Dev/api key"
+)
+for _sh_cfg in "$HOME/.zshrc" "$HOME/.bash_profile" "$WS_DIR/git/src/.envrc"; do
+	[[ -f "$_sh_cfg" ]] || continue
+	for _var in "${!_LITELLM_KEY_INJECTIONS[@]}"; do
+		if ! grep -q "$_var" "$_sh_cfg"; then
+			_op_path="${_LITELLM_KEY_INJECTIONS[$_var]}"
+			sed -i '' "/SKILL_SIGNER_KEY_ID/a\\
+  [[ -v $_var ]] || export $_var=\"$_op_path\"" "$_sh_cfg"
+			log_verbose "$_var wired into $_sh_cfg"
+		fi
+	done
+done
 
 log_verbose "Install MCP protocols using and insert 1Password secrets"
 log_verbose "Playwrite needs extension to use tabs"
