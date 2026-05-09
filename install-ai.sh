@@ -201,6 +201,12 @@ if in_os mac; then
 	# Grafana Alloy — OTel collector for Gemini CLI Google One subscription path
 	# Only needed when routing Gemini via OAuth plan (not API key); set GEMINI_SUB=true to install
 	GEMINI_SUB="${GEMINI_SUB:-false}"
+	# LiteLLM sidecar deps — postgres for spend tracking, redis for caching
+	PACKAGE+=(
+		postgresql@17 # LiteLLM spend logs + budget guardrails
+		redis         # LiteLLM response cache (TTL 3600s)
+	)
+
 	if [[ "$GEMINI_SUB" == "true" ]]; then
 		PACKAGE+=(grafana/grafana/alloy) # native OTel collector (no Docker); port 4318 OTLP + 12345 UI
 		brew_install grafana/grafana/alloy
@@ -237,7 +243,8 @@ if in_os mac; then
 		"crawl4ai[all]"        # crwl https://tongfamily.com --deep-crawl bfs --max-pages 10
 		"huggingface_hub[cli]" # download huggingface models
 		kimi-cli               # Moonshot AI Kimi Code CLI agent (command: kimi)
-		"litellm[proxy]"       # litellm enables cost and routing
+		"litellm[proxy]"       # litellm proxy: cost routing, caching, fallback chains
+		"routellm[serve]"      # RouteLLM: learned router (query difficulty → model selection)
 		mlflow                 # MLflow tracking server — AI CLI token usage dashboard (:5001)
 		mcpo                   # openAPI/swagger interface to mcp servers using claude-desktop.json
 		"mcp[cli]"             # cli for mcp for managing claude-desktop.json (not for roo code)
@@ -508,9 +515,12 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 		log_verbose "Seeded $LITELLM_CFG from repo template"
 	fi
 
-	# general_settings — master key (resolved from 1Password at install time)
-	_LITELLM_MASTER_KEY="$(op read "op://<vault>/LiteLLM Auth Token Dev/api key" 2>/dev/null || echo "sk-tne-local")"
-	config_set_yaml "$LITELLM_CFG" '.general_settings.master_key' "\"$_LITELLM_MASTER_KEY\""
+	# general_settings — no master_key for local single-user use.
+	# master_key requires Prisma DB initialization (DATABASE_URL env var + litellm db migrate).
+	# Without it, LiteLLM returns 400 "No connected db" on every request.
+	# To add auth later: set DATABASE_URL, run `litellm --db_url ... --config ...` once, then
+	# add master_key back. For now, local proxy is unauthenticated (safe for localhost-only).
+	config_set_yaml "$LITELLM_CFG" '.general_settings' '{}'
 	config_set_yaml "$LITELLM_CFG" '.general_settings.port' "${LITELLM_PORT:-4000}"
 	config_set_yaml "$LITELLM_CFG" '.litellm_settings.forward_client_headers_to_llm_api' 'true'
 	config_set_yaml "$LITELLM_CFG" '.litellm_settings.drop_params' 'true'
@@ -551,7 +561,129 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 		fi
 	done
 
+	# ── RouteLLM config — learned difficulty router ──────────────────────────
+	# RouteLLM classifies prompt difficulty and routes to weak/strong model.
+	# Runs as a separate OpenAI-compatible server on :6060.
+	# Add 'routellm' to PROVIDERS list to include it in the model_list.
+	# Start: python -m routellm.server --config ~/.config/routellm/config.yaml --port 6060
+	ROUTELLM_CFG="$HOME/.config/routellm/config.yaml"
+	mkdir -p "$(dirname "$ROUTELLM_CFG")"
+	if [[ ! -f "$ROUTELLM_CFG" ]]; then
+		cat >"$ROUTELLM_CFG" <<-'ROUTELLM_EOF'
+			# RouteLLM config — learned difficulty-based router
+			# Docs: https://github.com/lm-sys/RouteLLM
+			# Start: python -m routellm.server --config ~/.config/routellm/config.yaml --port 6060
+			#
+			# Integration with LiteLLM:
+			#   Add to litellm config.yaml model_list:
+			#     - model_name: routellm
+			#       litellm_params:
+			#         model: openai/router-mf-strong-weak
+			#         api_base: http://localhost:6060/v1
+			#         api_key: dummy
+			#   Then: claude.sh -c routellm
+			#
+			# Router model format: router-<type>-<strong>-<weak>
+			#   mf  = matrix factorization (fastest, default)
+			#   sw  = similarity weighted (good quality signal)
+			#   casc = cascade (simple threshold)
+
+			routers:
+			  mf:
+			    # Matrix factorization router — best cost/quality tradeoff
+			    strong_model: http://localhost:4000/v1   # LiteLLM — routes to claude-sonnet-4-6
+			    weak_model: http://localhost:4000/v1     # LiteLLM — routes to kimi-k2.6 or gemini-2.5-flash
+			    strong_model_name: claude-sonnet-4-6
+			    weak_model_name: kimi-k2.6
+			    # Threshold: 0.0 = always weak, 1.0 = always strong, 0.116 = ~28% cost vs strong-only
+			    threshold: 0.116
+
+			server:
+			  host: localhost
+			  port: 6060
+		ROUTELLM_EOF
+		log_verbose "RouteLLM config written to $ROUTELLM_CFG"
+	else
+		log_verbose "RouteLLM config already exists at $ROUTELLM_CFG — skipping"
+	fi
+
+	# Add routellm model entry to litellm config (routes via RouteLLM server)
+	_ROUTELLM_ENTRY='{"model_name":"routellm","litellm_params":{"model":"openai/router-mf-claude-sonnet-4-6-kimi-k2.6","api_base":"http://localhost:6060/v1","api_key":"dummy"}}'
+	config_upsert_yaml "$LITELLM_CFG" .model_list model_name "$_ROUTELLM_ENTRY"
+	log_verbose "litellm_config.yaml: upserted routellm entry"
+
 	log_verbose "litellm_config.yaml written to $LITELLM_CFG"
+
+	# ── Verify litellm config entries ────────────────────────────────────────
+	# Check required sections exist and warn on missing env vars
+	log_verbose "Verifying litellm config entries"
+	_cfg_ok=true
+	# Required top-level sections
+	for _section in model_list litellm_settings general_settings; do
+		if ! yq ".$_section" "$LITELLM_CFG" | grep -q .; then
+			log_warning "litellm config missing section: $_section"
+			_cfg_ok=false
+		fi
+	done
+	# Required litellm_settings keys
+	for _key in forward_client_headers_to_llm_api drop_params; do
+		if [[ "$(yq ".litellm_settings.$_key" "$LITELLM_CFG")" == "null" ]]; then
+			log_warning "litellm_settings.$_key not set in $LITELLM_CFG"
+			_cfg_ok=false
+		fi
+	done
+	# Check forward_client_headers is true (required for Max plan OAuth passthrough)
+	_fwd=$(yq '.litellm_settings.forward_client_headers_to_llm_api' "$LITELLM_CFG")
+	if [[ "$_fwd" != "true" ]]; then
+		log_warning "forward_client_headers_to_llm_api=$_fwd — must be true for Max plan OAuth passthrough"
+		_cfg_ok=false
+	fi
+	# Warn if ANTHROPIC_API_KEY is set (would override Max plan OAuth)
+	if [[ -v ANTHROPIC_API_KEY ]] && [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
+		log_warning "ANTHROPIC_API_KEY is set — this overrides Claude Max plan OAuth and enables PAYG billing."
+		log_warning "Unset ANTHROPIC_API_KEY to use the Max plan. See: docs.litellm.ai/docs/tutorials/claude_code_max_subscription"
+	fi
+	# Verify each configured provider has its env var available
+	_provider_env_map=(
+		"MOONSHOT_API_KEY:kimi"
+		"QWEN_CODING_API_KEY:qwen/coding-plan"
+		"ALIBABA_API_KEY:qwen/payg"
+		"Z_AI_API_KEY:glm"
+		"MINIMAX_API_KEY:minimax"
+		"GEMINI_API_KEY:gemini"
+		"DEEPSEEK_API_KEY:deepseek"
+		"OPENROUTER_API_KEY:openrouter"
+		"LM_STUDIO_API_TOKEN:lms-local"
+	)
+	for _entry in "${_provider_env_map[@]}"; do
+		_env_var="${_entry%%:*}"
+		_provider="${_entry##*:}"
+		# Only warn if the model_list references this var
+		if grep -q "$_env_var" "$LITELLM_CFG"; then
+			if [[ -z "${!_env_var:-}" ]]; then
+				log_warning "$_env_var not set — $_provider models in litellm config will fail"
+			else
+				log_verbose "$_env_var: ok (provider: $_provider)"
+			fi
+		fi
+	done
+	# Check Redis is reachable (caching)
+	if redis-cli ping 2>/dev/null | grep -q PONG; then
+		log_verbose "Redis: ok (caching enabled)"
+	else
+		log_warning "Redis not running — LiteLLM caching disabled. Run: brew services start redis"
+	fi
+	# Check PostgreSQL is reachable (spend tracking + budget guardrails)
+	if pg_isready -q 2>/dev/null; then
+		log_verbose "PostgreSQL: ok (spend tracking enabled)"
+	else
+		log_warning "PostgreSQL not running — LiteLLM spend tracking disabled. Run: brew services start postgresql@17"
+	fi
+	if $_cfg_ok; then
+		log_verbose "litellm config verification passed"
+	else
+		log_warning "litellm config has issues — check warnings above"
+	fi
 
 	# ── ANTHROPIC_BASE_URL: point Claude Code at LiteLLM ─────────────────────
 	# Inject into ~/.config/fish/conf.d/tne-ai.fish and ~/.zshrc.local if present

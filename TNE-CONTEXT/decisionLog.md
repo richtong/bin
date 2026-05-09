@@ -31,3 +31,10 @@
 **Rationale**: Local session state should never be git-tracked; `.nav-cache.json` was already gitignored, `config.local.yaml` should follow the same pattern
 **Alternatives rejected**: Committing the file on each session (noise in history), adding pre-commit exception (masks root cause)
 **Implications**: Any new auto-managed local state files (session caches, last-seen markers) must be added to .gitignore before first commit
+
+<!-- delta merge @ 2026-04-25 11:14 UTC -->
+
+- _(decision | 2026-04-18)_ **CCR Arena Profiles Feature Design**
+  Designed p-cto6-arena-ccr-models skill and p-cto5 improvements to add live testing and profile switching.
+- _(decision | 2026-04-17)_ **Resolved rebase conflicts by accepting main branch versions**
+  Used checkout --theirs strategy to accept upstream changes for documentation and plugin config files

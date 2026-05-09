@@ -2,30 +2,28 @@
 
 ## Current Focus
 
-Post-merge cleanup after two sessions (Apr 17–18). What shipped:
-
-1. **install-claude.sh CCR providers updated** — added Kimi (kimi-k2.5), MiniMax (MiniMax-M2.7), updated Qwen (qwen3-coder-next), updated GLM (glm-5.1); Router defaults updated to point think/longContext → kimi-k2.5, default → glm-5.1. Changes unstaged in bin repo.
-2. **p-cto5-rank-ccr-models skill** — merged PR #945 (`12c0f8c5b`). Dynamic CCR model ranking skill with TTL cache, approval checkpoints (vendors then models), dated rationale file, upsert-ccr-providers.sh helper.
-3. **bats-smoke-tests pre-commit fix** — merged `e8961916d`. `config.local.yaml` added to `.gitignore` and untracked; navigator flock key scoped to `ppid-$$` when no session ID. Cleared 19 stale worktree stashes.
-4. **install-tne.sh** — new file staged in bin repo, not yet committed.
+SessionStart service health. KTAP timeout fix shipped (PR #1809, 2026-05-09): `session_start_cio_services.sh` timeout increased 10→60s so `uv run ktap serve` cold-start completes before hook is killed. MLflow auto-start gap remains open.
 
 ## Open Blockers
 
-None currently.
+- MLflow does **not** auto-start — `session_start_cio_services.sh` starts it via `nohup mlflow server`, but the process may not survive if timeout was also the issue; verify on next session start
+- PR #1806 (CCR URL trailing slash fix in `_session_start_cai_session_init.py`) — status unknown; check if merged
 
 ## Active Decisions
 
-None open.
+- `session_start_cio_services.sh` hook timeout set to 60s (up from 10s) to allow uv run cold-starts for all services
 
 ## Next Steps
 
-1. Commit bin repo: `install-tne.sh` (staged A), `install-claude.sh` (unstaged M), `install-mise.sh` (staged M), `install-markdown.sh` (unstaged M)
-2. Reload tne-plugins cache: `/plugin reload tne-plugins`
-3. Run Task #1: `p-cto5-rank-ccr-models` to select and apply CCR model providers
+1. Verify ktap auto-starts cleanly on next session open
+2. Check PR #1806 status — merge if still open
+3. Verify MLflow auto-starts on next session (port 5001); if not, investigate whether same timeout issue applies
+4. Commit pending bin repo files: `install-tne.sh` (A), `install-claude.sh` (M), `install-mise.sh` (M), `install-markdown.sh` (M)
+5. Run `p-cto5-rank-ccr-models` to refresh CCR model selection (requires plugin cache reload first)
 
 ## Patterns Noticed
 
-- `config.local.yaml` (navigator local state) must never be git-tracked — it's updated every session and causes pre-commit stash loops if tracked
-- Pre-commit stash accumulation (19+ stashes) corrupts working tree state; periodic `git stash clear` in worktrees is good hygiene
-- bats tests pass when run directly from worktree but fail via pre-commit when a tracked auto-managed file is dirty
+- `session_start_cio_services.sh` uses `nohup uv run` for Python services — cold-start (venv resolution) easily exceeds 10s; 60s is the safe floor
+- SessionStart hook timeout applies to the entire script, not per-service; all services share the budget
+- `config.local.yaml` (navigator local state) must never be git-tracked — causes pre-commit stash loops if tracked
 - `app` repo has branch protection on `main` — merges require PR + approval; use `tne-ops` account for admin merges

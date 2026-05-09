@@ -323,7 +323,13 @@ declare -A OP_API_ITEM+=(
 	[WEBUI_SECRET_KEY]="Open WebUI Secret Key Dev"
 	[Z_AI_API_KEY]="Z.ai API Key Dev"
 	[SKILL_SIGNER_KEY_ID]="GPG Skill Signer"
-	# [ANTHROPIC_API_KEY]="Anthropic API Key Dev"
+	# LiteLLM master key — doubles as ANTHROPIC_API_KEY when routing via LiteLLM proxy.
+	# Claude Code sends ANTHROPIC_API_KEY as Bearer to ANTHROPIC_BASE_URL (localhost:4000).
+	# LiteLLM validates it against master_key, then strips it and forwards with OAuth.
+	# ANTHROPIC_API_KEY_REAL stashes the direct Anthropic key for bypass use.
+	[LITELLM_MASTER_KEY]="LiteLLM Auth Token Dev"
+	[ANTHROPIC_API_KEY_REAL]="Anthropic API Key Dev"
+	# [ANTHROPIC_API_KEY]="Anthropic API Key Dev" # Not loaded directly — set equal to LITELLM_MASTER_KEY below
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"
 	# [DIGITALOCEAN_ACCESS_TOKEN]="DigitalOcean Personal Access Token"
 	# [GITHUB_TOKEN]="GitHub Personal Access Token" # do not use, overrides gh auth login
@@ -404,6 +410,8 @@ declare -A OP_API_FIELD+=(
 	[WEBUI_SECRET_KEY]="secret key"
 	[Z_AI_API_KEY]="api key"
 	[SKILL_SIGNER_KEY_ID]="Key Id"
+	[LITELLM_MASTER_KEY]="api key"
+	[ANTHROPIC_API_KEY_REAL]="api key"
 
 	[default]="api key"
 	# [CIVITAI_TOKEN]="api key"
@@ -466,6 +474,8 @@ declare -A OP_API_VAULT=(
 	[WEBUI_SECRET_KEY]="DevOps"
 	[Z_AI_API_KEY]="DevOps"
 	[SKILL_SIGNER_KEY_ID]="DevOps"
+	[LITELLM_MASTER_KEY]="DevOps"
+	[ANTHROPIC_API_KEY_REAL]="DevOps"
 
 	[default]="DevOps"
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"
@@ -478,6 +488,11 @@ declare -A OP_API_VAULT=(
 declare -A OP_API_KEY_EQUIVALENT+=(
 	[ZHIPU_API_KEY]=Z_AI_API_KEY
 	[GOOGLE_AI_API_KEY]=GEMINI_API_KEY
+	# When routing through LiteLLM proxy (ANTHROPIC_BASE_URL=localhost:4000),
+	# ANTHROPIC_API_KEY must equal LITELLM_MASTER_KEY so Claude Code passes LiteLLM's
+	# auth gate. LiteLLM strips it before forwarding to Anthropic via Max plan OAuth.
+	# Use ANTHROPIC_API_KEY_REAL for direct Anthropic access (bypassing LiteLLM).
+	[ANTHROPIC_API_KEY]=LITELLM_MASTER_KEY
 
 )
 

@@ -4,6 +4,12 @@
 ## install pomatez a free open-source Pomodoro timer for Mac
 ## https://github.com/zidoro/pomatez
 ##
+## Known bugs (Electron app):
+##   - Swallows ESC key globally via globalShortcut — transient; quit/relaunch fixes it
+##     Symptom: ESC stops working in vim, Claude Code, iTerm2; `cat` shows nothing on ESC press
+##   - Timer hangs on wait/break cycles — app freezes; force-quit and relaunch required
+##     See: https://github.com/roldanjr/pomatez/issues/133
+##
 ##@author Rich Tong
 ##@returns 0 on success
 #

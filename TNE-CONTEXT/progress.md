@@ -2,6 +2,7 @@
 
 ## Shipped
 
+- **2026-05-09** `hooks.json` ktap SessionStart timeout fix — increased `session_start_cio_services.sh` timeout 10→60s so `uv run` cold-start completes; PR #1809 merged to tne-plugins main
 - **2026-04-06** Refactored installation scripts to use `config_upsert_json` / `config_edit_json` JSON helpers (lib-config.sh) — heredoc overwrites eliminated across all install-\*.sh scripts
 - **2026-04-15** `install-git-tools.sh`: Blacksmith GitHub Actions runner setup — sets `RUNNER_LABEL` org variable (`blacksmith-4vcpu-ubuntu-2404`), README updated with decision table and workflow YAML pattern
 - **2026-04-17** `install-claude.sh`: CCR providers updated — Kimi (kimi-k2.5, cleancache transformer), MiniMax (MiniMax-M2.7), Qwen (+qwen3-coder-next), GLM (glm-5.1); Router defaults updated
@@ -15,6 +16,8 @@
 - **install-mise.sh** — staged (M) in bin repo, not yet committed
 - **install-markdown.sh** — unstaged (M) in bin repo, not yet committed
 - **Task #1** — Run `p-cto5-rank-ccr-models` to apply live CCR model selection (prereq: `/plugin reload tne-plugins`)
+- **PR #1806** — CCR URL trailing slash fix in `_session_start_cai_session_init.py` — status unknown, check if merged
+- **MLflow auto-start** — verify on next session start; timeout fix (PR #1809) may have resolved it
 
 ## Known Issues
 
@@ -23,3 +26,136 @@
 ## Upcoming
 
 - Narrow GitHub Actions push triggers from `**` to `[main, master]` across bin-adjacent repos to conserve CI minutes
+
+<!-- delta merge @ 2026-04-25 11:14 UTC -->
+
+- _(change | 2026-04-19)_ **Build artifacts stamped with commit metadata and skill hashes**
+  Stamped marketplace.json and 18 plugin.json files with commit hash 853acd76a and updated 13 skill hashes
+- _(change | 2026-04-19)_ **PR #1044 Successfully Merged to Main**
+  p-cto7 tune-skill-models GEPA orchestrator merged into main after rebase resolved conflicts
+- _(bugfix | 2026-04-19)_ **Resolved PR #1044 Merge Conflicts Through Rebase**
+  Rebased p-cto7 tune-skill-models branch onto main, resolving conflicts in auto-generated files
+- _(change | 2026-04-19)_ **Pushed Strategic Documentation to Remote Main Branch**
+  Deployed commit 23e3b47 with frontier-cache and GEPA skill tuning docs, bypassing PR requirements
+- _(change | 2026-04-19)_ **Committed Frontier Cache and GEPA Skill Tuning Strategic Documentation**
+  Added feature analysis and technical design docs for frontier-cache (USP 9/10 GO) and GEPA skill tuning
+- _(feature | 2026-04-19)_ **Added p-cto7 tune-skill-models GEPA orchestrator skill**
+  New skill orchestrates model tuning loop by running GEPA per vendor and writing tuning nodes with improvement gate.
+- _(feature | 2026-04-19)_ **Created p-cto7-tune-skill-models skill for GEPA prompt optimization workflow**
+  New skill orchestrates multi-vendor GEPA tuning with cai-opt3 optimization and cai-run8 evaluation across CCR providers
+- _(change | 2026-04-19)_ **Git worktree created for p-cto7-tune-skill-models skill development**
+  Isolated workspace established with branch edit/create-p-cto7-tune-skill-models-20260419 for editing plugin skill
+- _(change | 2026-04-18)_ **Computed KLOC metrics and stamped plugin.json with skill statistics**
+  TNE plugin library now reports 159.4K lines across 680 skills in plugin metadata
+- _(change | 2026-04-18)_ **Stamped per-skill hash checksums into SKILL.md files**
+  Updated hash stamps in 5 skills while 652 remained unchanged
+- _(change | 2026-04-18)_ **Stamped marketplace and plugin metadata with commit fa5b85b61**
+  Updated marketplace.json and 17 plugin.json files with git hash and timestamp; tne plugin now shows 666 skills.
+- _(feature | 2026-04-18)_ **Merged 5 data layer CTO skill tuning skills to main via PR #1025**
+  Five d-cto-skill-tuning skills covering schema, access, lifecycle, enrichment, and query merged after rebase and admin override.
+- _(change | 2026-04-18)_ **Created GitHub PR #1025 for d-cto-skill-tuning data layer**
+  Pull request proposes five-skill data layer with test plan covering frontmatter, security preamble, and lifecycle mapping
+- _(change | 2026-04-18)_ **Pushed d-cto-skill-tuning branch to GitHub for PR review**
+  Five-skill data layer pushed to remote branch create-d-cto-skill-tuning at tne-ai/tne-plugins repository
+- _(change | 2026-04-18)_ **Committed d-cto-skill-tuning data layer to create-d-cto-skill-tuning branch**
+  Five-skill data layer committed with auto-generated documentation, passing all pre-commit hooks and fleet checks
+- _(change | 2026-04-18)_ **Integrated d-cto-skill-tuning skills into TNE plugin system**
+  Five data layer skills added to git with auto-generated READMEs and updated plugin.json, doc-graph
+- _(feature | 2026-04-18)_ **Implemented d-cto-skill-tuning5-query with r-cai98 reconstruction algorithm**
+  Query interface provides five operations including get_tuned_prompt implementing Principle VI diff chain reconstruction
+- _(feature | 2026-04-18)_ **Implemented d-cto-skill-tuning2-access with single-writer RBAC model**
+  Access control grants write permissions to p-cto7-tune-skill-models only, read-only for all p-_ and e-_ skills
+- _(feature | 2026-04-18)_ **Implemented d-cto-skill-tuning3-lifecycle with six-state transition machine**
+  Lifecycle defines baseline-init → experiment → evaluate → committed/abandoned → tombstoned flow with 30-day TTL
+- _(feature | 2026-04-18)_ **Implemented d-cto-skill-tuning4-enrichment with eight derived field computations**
+  Enrichment rules compute pass_rate_delta, node_path, gepa_key, committed flag, and tombstone metadata from source data
+- _(feature | 2026-04-18)_ **Implemented d-cto-skill-tuning1-schema with six entity types**
+  Schema defines TuningTree, VendorBranch, HarnessNode, GEPACrossProduct, AbandonedNode, and ModelTombstone entities
+- _(feature | 2026-04-18)_ **Started d-cto-skill-tuning data layer for skill tuning registry**
+  Created 5-skill data layer pattern to govern skill tuning metadata, diff chains, and GEPA nodes
+- _(feature | 2026-04-18)_ **Skill-tuning data layer subsystem with 5 interconnected skills**
+  Complete data layer for skill tuning: schema, RBAC, lifecycle, enrichment, and query interface.
+- _(feature | 2026-04-18)_ **Scaffolded d-cto70-74 skill-tuning data layer in worktree branch**
+  Created worktree branch and directory structure for five-skill data layer governing skill tuning storage.
+- _(feature | 2026-04-18)_ **Three new CCR providers added: minimax, kimi, and openai**
+  claude-code-router now supports MiniMax, Moonshot Kimi, and OpenAI models with provider-specific configurations
+- _(change | 2026-04-18)_ **CCR Router routing rules updated with composite benchmark winners**
+  Router now routes to minimax for default/webSearch, gemini for think/longContext/image, dashscope for background tasks
+- _(feature | 2026-04-18)_ **Per-provider routing profiles created for CCR**
+  Six provider-specific profile JSONs allow users to lock routing to a single provider with task-appropriate model selection
+- _(change | 2026-04-18)_ **CCR config expanded with new frontier models**
+  Added glm-5.1, qwen3-coder-next, and Gemini 3.1/2.5 variants to claude-code-router provider configuration
+- _(change | 2026-04-18)_ **Claude Code Router configuration updated with 6 providers and new routing assignments**
+  Background agent launched to configure CCR with gemini, minimax, dashscope, kimi, z.ai, and openai providers
+- _(feature | 2026-04-18)_ **Skill-tuning data layer and GEPA orchestrator pipeline**
+  Implemented complete skill-tuning infrastructure from schema to orchestration across d-cto70–74 and p-cto7
+- _(feature | 2026-04-18)_ **Skill-tuning system committed to git worktree with all validations passing**
+  Six new skills committed (d-cto70–74, p-cto7) with 5720 insertions across 28 files after passing comprehensive pre-commit validation suite
+- _(feature | 2026-04-18)_ **p-cto7-tune-skill-models orchestrator and supporting scripts completed**
+  Implemented GEPA tuning orchestrator with enrichment, query layer, and ten bash scripts for end-to-end per-vendor prompt optimization workflow
+- _(feature | 2026-04-18)_ **Skill-tuning data layer implemented for GEPA prompt optimization**
+  Created schema, access control, lifecycle, and mutation API for storing vendor-specific prompt tuning nodes per r-cai98 constitution
+- _(change | 2026-04-18)_ **PR #1012 merged to main with admin override after CI passed**
+  r-cto97-frontier-cache constitution now shipped to main branch after successful CI checks and manual merge
+- _(change | 2026-04-18)_ **Second rebase of r-cto97-frontier-cache resolves new cai-doc-graph.yaml conflict**
+  Accepted main branch version of auto-generated cai-doc-graph.yaml, rebase completed with commit 25886afe4
+- _(change | 2026-04-18)_ **Rebased r-cto97-frontier-cache branch to resolve conflicts, PR now mergeable**
+  Rebase completed successfully with regenerated auto-files, PR #1012 status changed from CONFLICTING to MERGEABLE
+- _(change | 2026-04-18)_ **Opened PR #1012 for r-cto97-frontier-cache constitution and resolved merge conflicts**
+  Committed constitution with 8 files changed, created GitHub PR, resolved conflicts on auto-generated files
+- _(feature | 2026-04-18)_ **Implemented r-cto97-frontier-cache constitution with eight governing principles**
+  Defines DISCOVER→RANK→CACHE→APPLY→REFRESH lifecycle, domain registry, TTL rules, and FRONTIER_DOMAINS frontmatter pattern
+- _(feature | 2026-04-18)_ **Created r-cto97-frontier-cache constitution skill**
+  Governing constitution for TTL-cached frontier domain validation pattern across CCR models, skill tuning, and best practices
+- _(feature | 2026-04-18)_ **Frontier-Cache Feature Documentation with Competitive Analysis**
+  Documented frontier-cache feature with USP score 9/10 showing zero competitive equivalents for TTL-governed SOTA validation.
+- _(feature | 2026-04-18)_ **p-cto7-tune-skill-models feature design completed via p-cto3 lite workflow**
+  Designed GEPA-based per-vendor skill prompt tuning orchestrator that populates r-cai98 tuning tree nodes
+- _(feature | 2026-04-18)_ **p-cto6-arena-ccr-models Skill Created**
+  Implemented live CCR provider benchmarking with 10-prompt battery, quality scoring, and latency ranking.
+- _(change | 2026-04-18)_ **Pushed TOP_N_PROVIDERS configuration update to remote main branch**
+  Deployed p-cto5 provider selection change to GitHub; 1 moderate vulnerability flagged by Dependabot
+- _(change | 2026-04-18)_ **Committed TOP_N_PROVIDERS configuration update to main branch**
+  Merged p-cto5 provider selection default from 5 to 6 with rationale documentation
+- _(change | 2026-04-18)_ **Updated TOP_N_PROVIDERS default from 5 to 6 in p-cto5-rank-ccr-models skill**
+  Modified skill documentation to increase default foundation model provider selection count
+- _(change | 2026-04-18)_ **Resolved merge conflicts in auto-generated plugin metadata files**
+  Accepted upstream versions of conflicted files and re-ran stamp script to generate fresh commit hashes.
+- _(feature | 2026-04-18)_ **CCO11 squash-merge now defaults RUN_TESTS_AFTER_MERGE to true with unconditional stamp Phase 3c**
+  Changed test default to true and added Phase 3c stamp to ensure cco21-build-stamp runs on every successful merge.
+- _(change | 2026-04-18)_ **TNE.AI plugin metadata updated to reflect 635 skills**
+  Plugin description in plugin.json updated with new skill count increased from 633 to 635.
+- _(change | 2026-04-18)_ **cco11-manage-squash-merge: Add Phase 3c to Scripts table**
+  Scripts table now documents Phase 3c unconditional stamp operation.
+- _(change | 2026-04-18)_ **cco11-manage-squash-merge: Update Output section stamp status**
+  Output table now explicitly documents dual stamp paths based on RUN_TESTS_AFTER_MERGE setting.
+- _(change | 2026-04-18)_ **cco11-manage-squash-merge: Clarify Phase 4.4 stamp gate control**
+  Step 4.4 explicitly controls stamp when tests enabled; Phase 3c handles stamp when tests disabled.
+- _(change | 2026-04-18)_ **cco11-manage-squash-merge: Add Phase 3c unconditional stamp gate**
+  Stamp runs unconditionally when tests disabled, conditionally controlled by Phase 4 when tests enabled.
+- _(change | 2026-04-18)_ **cco11-manage-squash-merge: RUN_TESTS_AFTER_MERGE now defaults to true**
+  Post-merge fixture tests enabled by default instead of requiring explicit opt-in.
+- _(feature | 2026-04-18)_ **Added plugin cache operations skill to TNE plugins**
+  New r-cai204-plugin-cache-ops skill integrated into tne-plugins repository with documentation
+- _(feature | 2026-04-18)_ **r-cai204-plugin-cache-ops constitution added to TNE plugins**
+  Establishes governance rules for all Claude plugin marketplace cache read/write operations.
+- _(feature | 2026-04-18)_ **Created R-CAI204 Plugin Cache Operations Constitution**
+  New constitution skill governs all reads and writes to Claude plugin marketplace cache
+- _(change | 2026-04-17)_ **Merged PR #945 for CCR rank models skill using admin squash-merge**
+  Squash-merged CCR model provider ranking feature to main branch using admin override
+- _(change | 2026-04-17)_ **Force-pushed rebased CCR rank models branch to remote**
+  Successfully pushed feat/p-cai-ccr-rank-models with forced update, GitHub detected one moderate vulnerability
+- _(change | 2026-04-17)_ **Resolved autostash conflicts by accepting current context and removing local config**
+  Applied theirs strategy for autogenerated context summary and removed untracked local config file
+- _(feature | 2026-04-17)_ **Successfully rebased CCR rank models skill feature onto main**
+  Integrated skill for ranking and applying top 5 CCR model providers with 3872 insertions across 6 files
+- _(bugfix | 2026-04-17)_ **Fixed bats-smoke-tests pre-commit hook failure caused by config.local.yaml stashing**
+  Navigator auto-updates caused perpetual dirty state leading to stash conflicts in worktrees
+- _(bugfix | 2026-04-17)_ **Fixed flock collision between pre-commit hooks and live Claude sessions**
+  Navigator script now scopes lock to PPID when TNE_SESSION_ID is absent
+- _(change | 2026-04-17)_ **Resolved merge conflicts on auto-generated plugin files**
+  Used git checkout --theirs strategy for plugin.json and README.md during merge
+- _(change | 2026-04-17)_ **Removed config.local.yaml from git index**
+  Untracked previously-committed auto-managed navigator state file after adding to gitignore
+- _(change | 2026-04-17)_ **Added config.local.yaml to gitignore**
+  Navigator's auto-managed local state file now excluded from git tracking alongside nav-cache.json

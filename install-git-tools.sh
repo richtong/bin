@@ -86,6 +86,7 @@ declare -A VAR+=(
 	[ff.only]="only"
 	[rebase.autoStash]="true"
 	[checkout.defaultRemote]="origin"
+	[log.date]="relative"
 )
 # Git is changing its default and this gets rid of warning messages
 # There is no simple in git 1.7
