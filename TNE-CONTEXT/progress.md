@@ -11,6 +11,8 @@
 - **2026-04-17** `p-cto5-rank-ccr-models` skill merged (PR #945, `12c0f8c5b`) — dynamic CCR model ranking with TTL cache, vendor+model approval checkpoints, dated rationale file, upsert-ccr-providers.sh
 - **2026-04-18** `bats-smoke-tests` pre-commit fix merged (`e8961916d`) — `config.local.yaml` gitignored+untracked; navigator flock scoped to `ppid-$$` when no session ID
 
+- **2026-05-10** `1password/zinit/zshrc` fix — diagnosed claude-mem `$SHELL -lc` triggering 1Password biometric auth via OMZP::1password in non-interactive login shells. Fixed `~/.zshrc` with `[[ -o interactive ]]` guard; mirrored to `install-zsh.sh` with own `config_mark` sentinel. Removed duplicate `plugins+=(1password)` from install-1password.sh block. Removed duplicate `git` from native `plugins=()`. Researched zinit-broken plugins (verified: vi-mode, macos, wd, zsh-navigation-tools; cleared: emoji, encode6, git-escape-magic, rg). Split `install-zsh.sh` OMZ_PLUGIN into two labelled lists with staleness recheck note. Added `id-token: write` to claude-review.yml + claude-security.yml. Created r-cto-dev109-installer-sync + r-cto-dev110-workflow-source ethos skills (tne-plugins PR #1825). Open: bin PR #21, tne-plugins PR #1825.
+
 ## In Flight
 
 - **install-tne.sh** — new file, staged (A) in bin repo, not yet committed
@@ -170,3 +172,72 @@
   Created skill directory and generator sentinel file in worktree for new ethos rule development
 - _(change | 2026-05-10)_ **Created worktree for r-cto-dev105-dotfiles ethos rule**
   New git worktree established on branch edit/add-r-cto-dev105-dotfiles for chezmoi dotfile management ethos
+
+<!-- delta merge @ 2026-05-10 19:17 UTC -->
+
+- _(change | 2026-05-10)_ **Updated r-cto-dev108 skill description to emphasize incremental complexity principle**
+  Description metadata now leads with general rule before listing specific patterns, aligning with principle-first teaching approach.
+- _(change | 2026-05-10)_ **Elevated r-cto-dev108 ethos from specific patterns to general principle of incremental complexity**
+  Reframed process detachment patterns as applications of universal rule: start simple, add complexity only for proven failure modes.
+- _(change | 2026-05-10)_ **Implemented specialized server startup macros for different daemon types**
+  include.ai.mk now provides four distinct server startup macros optimized for Python ASGI/WSGI, native binaries, brew services, and self-managing daemons.
+- _(change | 2026-05-10)_ **Added Law 6 to r-cto-dev109-installer-sync documenting zinit plugin loading precedence**
+  New law establishes zinit as primary loader with plugins+=() as fallback for incompatible plugins only
+- _(bugfix | 2026-05-10)_ **Removed duplicate git plugin loading from native OMZ plugins array**
+  Changed plugins=(git) to empty array; git now loaded only via deferred zinit OMZP::git
+- _(change | 2026-05-10)_ **PR 1826 created for hook naming refactoring**
+  Created and pushed PR to rename snake_case CIO hooks to kebab-case with ethos updates
+- _(change | 2026-05-10)_ **PR 1826 merged using admin override**
+  Force merged hook naming refactoring PR despite BLOCKED status using admin privileges
+- _(change | 2026-05-10)_ **Completed hook rename workflow with cleanup**
+  Pulled merged main branch and cleaned up worktree and local branch after merge
+- _(change | 2026-05-10)_ **Documented double-fork pattern for Python ASGI/WSGI servers in r-cto-dev108-os-process ethos**
+  Updated process detachment ethos to distinguish native binary simple orphan from Python server double-fork pattern with sidecar classification table
+- _(bugfix | 2026-05-10)_ **Removed duplicate 1password plugin loading in .zshrc**
+  Eliminated redundant plugins+=(1password) that duplicated the guarded zinit snippet OMZP::1password
+- _(change | 2026-05-10)_ **Staged hook rename refactoring for commit**
+  Git staged renamed kebab-case hooks, updated configuration, and ethos documentation changes
+- _(change | 2026-05-10)_ **Codified kebab-case rule for all hook files in r-cai197 ethos**
+  Added explicit file case rule mandating kebab-case for both .sh and .py hook files
+- _(change | 2026-05-10)_ **Updated hooks.json to reference kebab-case hook filenames**
+  Modified hooks.json SessionStart entries to call renamed kebab-case CIO hook files
+- _(bugfix | 2026-05-10)_ **Added nohup and disown to start_server macro to prevent premature LiteLLM shutdown**
+  Modified start_server to use nohup and disown inside setsid bash session to fully detach background processes
+- _(change | 2026-05-10)_ **Completed PR 1824 merge workflow with cleanup**
+  Pulled merged changes to main and cleaned up worktree and branch
+- _(feature | 2026-05-10)_ **r-cto-dev110-workflow-source ethos created**
+  New CTO DevOps ethos enforces canonical GitHub Actions workflow source in lib/workflow.base/
+- _(feature | 2026-05-10)_ **r-cto-dev109-installer-sync ethos created**
+  New CTO DevOps ethos enforces sync between live shell configs and installer scripts
+- _(change | 2026-05-10)_ **Force merged PR 1824 using admin override**
+  Bypassed merge block on PR 1824 using cto-dev11-squash-merge admin mode
+- _(change | 2026-05-10)_ **Established lib/workflow.base as canonical source for GitHub Actions workflows**
+  Created cross-repo workflow template system with claude-review, claude-security, and claude-triage templates including OIDC permissions
+- _(feature | 2026-05-10)_ **Added OS process detachment ethos**
+  Created r-cto-dev108-os-process ethos governing service process lifecycle and detachment patterns
+- _(bugfix | 2026-05-10)_ **LiteLLM hook uses setsid for proper process detachment**
+  session_start_cio_services hook now launches LiteLLM with setsid and DATABASE_URL for service persistence
+- _(bugfix | 2026-05-10)_ **Added id-token: write permission to Claude Code review workflows**
+  Fixed OIDC token authentication failure by adding required id-token: write permission to workflow configurations
+- _(bugfix | 2026-05-10)_ **PR #20 guards 1password omz plugin for interactive shells only**
+  Fixes bun startup prompting for 1password access by restricting plugin to interactive sessions
+- _(change | 2026-05-10)_ **Created PR #20 for zsh/1password interactive guard fix**
+  Pull request opened in tne-ai/bin repo with fix, shellcheck suppression, and governance rule
+- _(change | 2026-05-10)_ **Pushed fix/zsh-1password-interactive-guard branch to GitHub**
+  Two commits pushed to origin with shellcheck passing, ready for PR creation
+- _(change | 2026-05-10)_ **Added shellcheck SC1091 disable for include.sh source**
+  Suppressed shellcheck warning about not following sourced include.sh file
+- _(change | 2026-05-10)_ **Committed zsh/1password interactive guard fix to feature branch**
+  Created commit fdcec01 on fix/zsh-1password-interactive-guard branch with 3 files changed
+- _(change | 2026-05-10)_ **Shell config sync rule and 1password biometric fix committed to bin repo**
+  Added r-bin-config-sync rule to AGENTS.md and patched install-zsh.sh to guard 1password plugin loading
+- _(bugfix | 2026-05-10)_ **LiteLLM successfully started on port 4000 using setsid and longer startup wait**
+  Using make litellm with proper daemonization and 13-second startup wait resolves port 4000 availability
+- _(bugfix | 2026-05-10)_ **Stale LiteLLM process blocking port 4000 killed to enable fresh startup**
+  Terminated PIDs 57656 and 57652 to clear port conflict preventing new LiteLLM instance
+- _(change | 2026-05-10)_ **Started development on r-cto-dev108-os-process ethos skill**
+  Created git worktree and skill directory for new CTO development ethos about OS process management
+- _(bugfix | 2026-05-10)_ **Fixed sidecar server immediate shutdown by redirecting stdin from /dev/null**
+  Replaced broken disown with stdin redirection to prevent uvicorn EOF-triggered shutdown
+- _(change | 2026-05-10)_ **Scaffolding r-cto-dev108-os-primitives ethos skill**
+  Created git worktree and directory structure for new CTO development ethos skill covering OS primitives
