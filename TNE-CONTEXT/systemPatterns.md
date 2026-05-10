@@ -120,3 +120,11 @@ Do NOT use `rsync -a --delete` to sync the tne plugin cache. The `--delete` flag
   Rebase onto main encountered conflicts in README.md, plugin config, and doc graph files
 - _(discovery | 2026-04-17)_ **Pre-commit uses markdownlint-cli2 v0.21.0 while npx defaults to v0.22.0**
   Version mismatch between local tooling and pre-commit hooks can cause formatting drift
+
+<!-- migrated from native memory @ 2026-05-10 07:13 UTC — No standalone stamp after cto-dev11 merge -->
+
+Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-merges. The pre-commit hook stamps automatically during the merge commit, so a separate stamp step creates a redundant extra commit.
+
+**Why:** User corrected this explicitly — stamp-as-separate-commit is the old pattern; the pre-commit hook now handles it.
+
+**How to apply:** After `gh pr merge --squash --delete-branch` succeeds in cto-dev11, skip the standalone cto-dev21 call. Only use cto-dev21 standalone when the pre-commit hook genuinely did not run (e.g. GitHub UI merge with no local hooks).

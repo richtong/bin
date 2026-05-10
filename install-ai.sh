@@ -345,6 +345,13 @@ for package in "${PYTHON_PACKAGE[@]+"${PYTHON_PACKAGE[@]}"}"; do
 	pipx_install ${PYTHON_PACKAGE_FLAG[$package]:-} "$package"
 done
 
+# mlflow is installed standalone (above) AND injected into the litellm venv so
+# litellm's success_callback: mlflow can import it at runtime without a ModuleNotFoundError.
+if pipx list | grep -q "^package litellm"; then
+	log_verbose "pipx inject litellm mlflow — makes mlflow importable inside litellm venv"
+	pipx inject litellm mlflow
+fi
+
 # guard: DMG_PACKAGE only populated inside "if in_os mac", unset on non-Mac
 for download in "${DMG_PACKAGE[@]+"${DMG_PACKAGE[@]}"}"; do
 	log_verbose "download_url_open $download"
@@ -685,21 +692,34 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 		log_warning "litellm config has issues — check warnings above"
 	fi
 
-	# ── ANTHROPIC_BASE_URL: point Claude Code at LiteLLM ─────────────────────
-	# Inject into ~/.config/fish/conf.d/tne-ai.fish and ~/.zshrc.local if present
+	# ── ANTHROPIC_BASE_URL + ANTHROPIC_CUSTOM_HEADERS: point Claude Code at LiteLLM ──
+	# How Claude Code Max plan passthrough works:
+	#   1. Claude Code sends its Max plan OAuth token as the Authorization header.
+	#   2. ANTHROPIC_CUSTOM_HEADERS passes x-litellm-api-key for proxy authentication.
+	#   3. LiteLLM validates x-litellm-api-key against master_key, then forwards the
+	#      original Authorization (OAuth token) to Anthropic via forward_client_headers_to_llm_api.
+	#   4. Anthropic sees the real OAuth token → Max plan billing, not PAYG.
+	# ANTHROPIC_API_KEY must NOT be set — it would override OAuth with API key mode.
+	# Ref: https://docs.litellm.ai/docs/tutorials/claude_code_max_subscription
 	_LITELLM_URL="http://localhost:${LITELLM_PORT:-4000}"
+	# LITELLM_MASTER_KEY is resolved at shell login via op inject (install-1password.sh).
+	# We reference it as $LITELLM_MASTER_KEY here so the shell expands it at runtime.
 	for _shell_cfg in \
 		"$HOME/.config/fish/conf.d/tne-ai.fish" \
+		"$HOME/.zshrc" \
 		"$HOME/.zshrc.local" \
 		"$HOME/.bashrc.local"; do
 		if [[ -f "$_shell_cfg" ]]; then
 			if ! grep -q "ANTHROPIC_BASE_URL" "$_shell_cfg"; then
+				# SC2016: $LITELLM_MASTER_KEY intentionally unexpanded here — it must
+				# expand at shell startup after op inject resolves it, not at install time.
+				# shellcheck disable=SC2016
 				if [[ "$_shell_cfg" == *.fish ]]; then
-					printf '\n# LiteLLM proxy — Claude Code routes through localhost\nset -gx ANTHROPIC_BASE_URL "%s"\nset -gx ANTHROPIC_AUTH_TOKEN "sk-tne-local"\n' "$_LITELLM_URL" >>"$_shell_cfg"
+					printf '\n# LiteLLM proxy — Claude Code Max plan passthrough\n# Ref: https://docs.litellm.ai/docs/tutorials/claude_code_max_subscription\nset -gx ANTHROPIC_BASE_URL "%s"\nset -gx ANTHROPIC_CUSTOM_HEADERS "x-litellm-api-key: Bearer $LITELLM_MASTER_KEY"\n' "$_LITELLM_URL" >>"$_shell_cfg"
 				else
-					printf '\n# LiteLLM proxy — Claude Code routes through localhost\nexport ANTHROPIC_BASE_URL="%s"\nexport ANTHROPIC_AUTH_TOKEN="sk-tne-local"\n' "$_LITELLM_URL" >>"$_shell_cfg"
+					printf '\n# LiteLLM proxy — Claude Code Max plan passthrough\n# Ref: https://docs.litellm.ai/docs/tutorials/claude_code_max_subscription\nexport ANTHROPIC_BASE_URL="%s"\nexport ANTHROPIC_CUSTOM_HEADERS="x-litellm-api-key: Bearer $LITELLM_MASTER_KEY"\n' "$_LITELLM_URL" >>"$_shell_cfg"
 				fi
-				log_verbose "ANTHROPIC_BASE_URL set in $_shell_cfg"
+				log_verbose "ANTHROPIC_BASE_URL + ANTHROPIC_CUSTOM_HEADERS set in $_shell_cfg"
 			else
 				log_verbose "ANTHROPIC_BASE_URL already set in $_shell_cfg"
 			fi
@@ -710,9 +730,10 @@ else
 	log_warning "Skipping litellm_config.yaml generation: TNE_REPO=$TNE_REPO not found or yq missing"
 fi
 
-# LiteLLM API key wiring is handled by install-1password.sh (r-cto-ops91-injection-guard).
-# LITELLM_MASTER_KEY, ALIBABA_API_KEY, QWEN_CODING_API_KEY, LM_STUDIO_API_TOKEN are all
-# injected via the op inject block in ~/.zshrc / ~/.bash_profile / .envrc at login.
+# LiteLLM secret wiring: LITELLM_MASTER_KEY, ALIBABA_API_KEY, QWEN_CODING_API_KEY,
+# LM_STUDIO_API_TOKEN, and ANTHROPIC_API_KEY_REAL are resolved at login via the
+# op inject block in ~/.zshrc (added by install-1password.sh). ANTHROPIC_CUSTOM_HEADERS
+# references $LITELLM_MASTER_KEY — the shell expands it after op inject runs.
 # Do NOT add op:// references or sed-inject into shell profiles here.
 
 log_verbose "Install MCP protocols using and insert 1Password secrets"
