@@ -539,6 +539,9 @@ fi
 
 	log_verbose "Plan/OAuth flags: do not load API keys if the matching plan login is active"
 	config_add "$profile_file" <<-EOF
+		# Guard: skip re-injection if already done in this process tree (r-cto-ops91-injection-guard)
+		if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
+		export _TNE_SECRETS_LOADED=1
 		# note that you need cat <<'EOF' because in a $() the EOF is captured by the
 		# subshell
 		echo "if any 1Password errors then no secrets are injected so make sure keys are correct"
@@ -549,10 +552,6 @@ fi
 		export ANTHROPIC_MAX=true     # claude /login — Claude Max plan covers Claude Code
 		export GEMINI_OAUTH=true      # gemini auth login — Google account / Gemini plan
 		export CODEX_CHATGPT=true     # codex login — ChatGPT plan covers Codex CLI
-		if ! command -v claude >/dev/null || ! $ANTHROPIC_MAX; then
-			# [[ -v ANTHROPIC_API_KEY ]] || export "ANTHROPIC_API_KEY"="$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-			[[ -v ANTHROPIC_API_KEY ]] || "ANTHROPIC_API_KEY"="op://<vault>/Anthropic API Key Dev/api key"
-		fi
 	EOF
 
 	for op_api_index in "${!OP_API_ITEM[@]}"; do
@@ -597,6 +596,7 @@ fi
 	config_add "$profile_file" <<-INSERTEOF
 		EOF
 		)"
+		fi # _TNE_SECRETS_LOADED guard
 	INSERTEOF
 
 	log_verbose "Adding key equivalents"

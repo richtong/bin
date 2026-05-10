@@ -244,6 +244,7 @@ if in_os mac; then
 		"huggingface_hub[cli]" # download huggingface models
 		kimi-cli               # Moonshot AI Kimi Code CLI agent (command: kimi)
 		"litellm[proxy]"       # litellm proxy: cost routing, caching, fallback chains
+		prisma                 # prisma-client-py ORM: used by litellm for spend tracking (DATABASE_URL=postgresql://$USER@localhost/litellm)
 		"routellm[serve]"      # RouteLLM: learned router (query difficulty → model selection)
 		mlflow                 # MLflow tracking server — AI CLI token usage dashboard (:5001)
 		mcpo                   # openAPI/swagger interface to mcp servers using claude-desktop.json
@@ -270,7 +271,6 @@ if in_os mac; then
 		# @anthropic-ai/claude-code        # command line ai -- use brew instead
 		# @musistudio/claude-code-router   # moved to install-claude.sh
 		# @dashscope-js/claude-code-config # moved to install-claude.sh
-		ccusage            # AI CLI token usage parser — Claude Code + Codex log aggregator
 		playwright         # browser automation (web; built-in video recording for demos)
 		"@nut-tree/nut-js" # cross-platform desktop automation CLI (macOS/Linux/Windows)
 		pptxgenjs          # Claude Code pptx skill uses this to generate PowerPoint decks
@@ -515,13 +515,12 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 		log_verbose "Seeded $LITELLM_CFG from repo template"
 	fi
 
-	# general_settings — no master_key for local single-user use.
-	# master_key requires Prisma DB initialization (DATABASE_URL env var + litellm db migrate).
-	# Without it, LiteLLM returns 400 "No connected db" on every request.
-	# To add auth later: set DATABASE_URL, run `litellm --db_url ... --config ...` once, then
-	# add master_key back. For now, local proxy is unauthenticated (safe for localhost-only).
+	# general_settings — database_url reads from DATABASE_URL env var (set at runtime by Makefile
+	# as postgresql://$USER@localhost/litellm so no username is hardcoded in config).
+	# master_key optional for local single-user use; prisma generate + db must be set up first.
 	config_set_yaml "$LITELLM_CFG" '.general_settings' '{}'
 	config_set_yaml "$LITELLM_CFG" '.general_settings.port' "${LITELLM_PORT:-4000}"
+	config_set_yaml "$LITELLM_CFG" '.general_settings.database_url' '"os.environ/DATABASE_URL"'
 	config_set_yaml "$LITELLM_CFG" '.litellm_settings.forward_client_headers_to_llm_api' 'true'
 	config_set_yaml "$LITELLM_CFG" '.litellm_settings.drop_params' 'true'
 
@@ -638,11 +637,7 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 		log_warning "forward_client_headers_to_llm_api=$_fwd — must be true for Max plan OAuth passthrough"
 		_cfg_ok=false
 	fi
-	# Warn if ANTHROPIC_API_KEY is set (would override Max plan OAuth)
-	if [[ -v ANTHROPIC_API_KEY ]] && [[ -n "${ANTHROPIC_API_KEY:-}" ]]; then
-		log_warning "ANTHROPIC_API_KEY is set — this overrides Claude Max plan OAuth and enables PAYG billing."
-		log_warning "Unset ANTHROPIC_API_KEY to use the Max plan. See: docs.litellm.ai/docs/tutorials/claude_code_max_subscription"
-	fi
+	# ANTHROPIC_API_KEY guard is handled by install-1password.sh via OP_API_DISABLE[ANTHROPIC_API_KEY]=ANTHROPIC_MAX
 	# Verify each configured provider has its env var available
 	_provider_env_map=(
 		"MOONSHOT_API_KEY:kimi"
@@ -709,28 +704,6 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 else
 	log_warning "Skipping litellm_config.yaml generation: TNE_REPO=$TNE_REPO not found or yq missing"
 fi
-
-# ── LiteLLM API key env var wiring ───────────────────────────────────────────
-# Inject LiteLLM-specific keys that are not already in standard op-inject blocks.
-# DEEPSEEK_API_KEY, OPENROUTER_API_KEY, Z_AI_API_KEY are already in .envrc.
-# These three (ALIBABA, LM_STUDIO, LITELLM_MASTER) are added here.
-declare -A _LITELLM_KEY_INJECTIONS=(
-	[ALIBABA_API_KEY]="op://<vault>/Alibaba Dashscope API Key Dev/api key"
-	[QWEN_CODING_API_KEY]="op://<vault>/Alibaba Model Studio Coding Plan Dev/api key"
-	[LM_STUDIO_API_TOKEN]="op://<vault>/LM Studio API Token Dev/api token"
-	[LITELLM_MASTER_KEY]="op://<vault>/LiteLLM Auth Token Dev/api key"
-)
-for _sh_cfg in "$HOME/.zshrc" "$HOME/.bash_profile" "$WS_DIR/git/src/.envrc"; do
-	[[ -f "$_sh_cfg" ]] || continue
-	for _var in "${!_LITELLM_KEY_INJECTIONS[@]}"; do
-		if ! grep -q "$_var" "$_sh_cfg"; then
-			_op_path="${_LITELLM_KEY_INJECTIONS[$_var]}"
-			sed -i '' "/SKILL_SIGNER_KEY_ID/a\\
-  [[ -v $_var ]] || export $_var=\"$_op_path\"" "$_sh_cfg"
-			log_verbose "$_var wired into $_sh_cfg"
-		fi
-	done
-done
 
 log_verbose "Install MCP protocols using and insert 1Password secrets"
 log_verbose "Playwrite needs extension to use tabs"
@@ -1054,9 +1027,7 @@ if command -v codex >/dev/null 2>&1; then
 fi
 
 log_verbose "verify Claude Max login (handled by install-claude.sh)"
-if [[ -v ANTHROPIC_API_KEY ]] && [[ "${ANTHROPIC_MAX:-}" == "true" ]]; then
-	log_warning "ANTHROPIC_API_KEY is set while ANTHROPIC_MAX=true — unset the API key to use the Max plan."
-fi
+log_verbose "ANTHROPIC_API_KEY guard handled by install-1password.sh (OP_API_DISABLE[ANTHROPIC_API_KEY]=ANTHROPIC_MAX)"
 
 log_verbose "install OpenClaw bridge with Claude Code"
 "$BIN_DIR/install-openclaw.sh"
