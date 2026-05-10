@@ -345,8 +345,14 @@ declare -A OP_API_ITEM+=(
 # - CODEX_CHATGPT=true     → ChatGPT OAuth (codex login) covers Codex CLI
 # These OAuth logins are preferred because API keys OVERRIDE OAuth credentials in
 # the respective CLIs, causing calls to bill against API quotas instead of plans.
+# WARNING: Never add ANTHROPIC_API_KEY or ANTHROPIC_API_KEY_REAL (or any variant) here
+# without the ANTHROPIC_MAX disable guard. Setting ANY Anthropic API key in the environment
+# while on Claude Max plan causes: (1) Claude Code to switch from OAuth → API key billing
+# (PAYG charges instead of Max plan), (2) child processes (claude-mem bun worker, LiteLLM)
+# to inherit the key and trigger 1Password prompts when resolving op:// references.
 declare -A OP_API_DISABLE+=(
 	[ANTHROPIC_API_KEY]="ANTHROPIC_MAX"
+	[ANTHROPIC_API_KEY_REAL]="ANTHROPIC_MAX"
 	[GEMINI_API_KEY]="GEMINI_OAUTH"
 	[GOOGLE_API_KEY]="GEMINI_OAUTH"
 	[OPENAI_API_KEY]="CODEX_CHATGPT"

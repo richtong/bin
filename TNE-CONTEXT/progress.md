@@ -2,6 +2,8 @@
 
 ## Shipped
 
+- **2026-05-10** `zsh/p10k gitstatus` fix — diagnosed `[ERROR]: gitstatus failed to initialize` caused by stale p10k instant prompt cache after `.zshrc` edits; cleared cache to resolve; added staleness check to `~/.zshrc` and `install-zsh.sh` (via `config_mark` idempotent block) so new installs auto-clear stale cache on startup
+
 - **2026-05-09** `hooks.json` ktap SessionStart timeout fix — increased `session_start_cio_services.sh` timeout 10→60s so `uv run` cold-start completes; PR #1809 merged to tne-plugins main
 - **2026-04-06** Refactored installation scripts to use `config_upsert_json` / `config_edit_json` JSON helpers (lib-config.sh) — heredoc overwrites eliminated across all install-\*.sh scripts
 - **2026-04-15** `install-git-tools.sh`: Blacksmith GitHub Actions runner setup — sets `RUNNER_LABEL` org variable (`blacksmith-4vcpu-ubuntu-2404`), README updated with decision table and workflow YAML pattern
@@ -159,3 +161,12 @@
   Untracked previously-committed auto-managed navigator state file after adding to gitignore
 - _(change | 2026-04-17)_ **Added config.local.yaml to gitignore**
   Navigator's auto-managed local state file now excluded from git tracking alongside nav-cache.json
+
+<!-- delta merge @ 2026-05-10 13:08 UTC -->
+
+- _(feature | 2026-05-10)_ **Created r-cto-dev105-dotfiles ethos for chezmoi-managed dotfiles**
+  New ethos rule mandates chezmoi for all $HOME config files with five laws governing creation, editing, and sync
+- _(change | 2026-05-10)_ **Initialized r-cto-dev105-dotfiles skill directory structure**
+  Created skill directory and generator sentinel file in worktree for new ethos rule development
+- _(change | 2026-05-10)_ **Created worktree for r-cto-dev105-dotfiles ethos rule**
+  New git worktree established on branch edit/add-r-cto-dev105-dotfiles for chezmoi dotfile management ethos

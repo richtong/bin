@@ -205,6 +205,32 @@ using the first`##` description line as the summary.
 5. Run `make install-repo` (or `git-submodule-bootstrap.sh`) to propagate any
    Makefile or workflow changes.
 
+## Rule: Shell Config Fixes Must Mirror the Installer
+
+**r-bin-config-sync**: Any change to a user config file (`.zshrc`, `.bashrc`,
+`.gitconfig`, `~/.config/**`, etc.) that fixes a bug or tunes behaviour **must
+also be reflected in the corresponding `install-*.sh` script** in this repo.
+
+The purpose of `bin/` is to reproduce a correct environment on a naked machine.
+If `.zshrc` diverges from what `install-zsh.sh` would generate, the next fresh
+install will re-introduce the bug.
+
+**Workflow for every config fix:**
+
+1. Apply the fix to the live config file (e.g. `~/.zshrc`).
+2. Find the `install-*.sh` that originally wrote that section (grep for the
+   marker string or the config key).
+3. Apply the equivalent fix there — either guard the generated snippet, change
+   the variable, or add a `config_add` block with the corrected content.
+4. Add a comment in `install-*.sh` referencing the bug (link to `BUGS.md` or
+   a commit message) so future readers know why the guard exists.
+
+**Example**: the `1password` omz plugin triggers biometric auth in non-interactive
+login shells (see `~/ws/git/src/sys/tne-plugins/BUGS.md`). The live `.zshrc` fix
+adds `[[ -o interactive ]]`; the matching change in `install-zsh.sh` removes
+`1password` from `PLUGIN+=()` and appends a guarded `zinit snippet OMZP::1password`
+via a separate `config_add`.
+
 ## Modifying Existing Scripts
 
 Use **TNE Compass** (`/p-cto-eco1-add-feature`) to document the decision before

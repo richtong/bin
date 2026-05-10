@@ -128,3 +128,14 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
 **Why:** User corrected this explicitly — stamp-as-separate-commit is the old pattern; the pre-commit hook now handles it.
 
 **How to apply:** After `gh pr merge --squash --delete-branch` succeeds in cto-dev11, skip the standalone cto-dev21 call. Only use cto-dev21 standalone when the pre-commit hook genuinely did not run (e.g. GitHub UI merge with no local hooks).
+
+<!-- delta merge @ 2026-05-10 13:08 UTC -->
+
+- _(discovery | 2026-05-10)_ **GitHub Dependabot flagged 16 vulnerabilities on tne-plugins default branch**
+  Security scan found 4 high, 11 moderate, and 1 low severity vulnerabilities during push
+- _(discovery | 2026-05-10)_ **Local main branch diverged from origin after PR merge**
+  Fast-forward pull failed because local main is 8 commits ahead of origin/main with diverging history
+- _(discovery | 2026-05-10)_ **Git rebase conflict on tne-plugins repository**
+  Pull rebase failed on commit 70625453c with merge conflicts requiring manual resolution
+- _(discovery | 2026-05-10)_ **API credential management via 1Password and LiteLLM proxy**
+  Environment variables reference 1Password secrets with LiteLLM acting as authentication proxy for API requests

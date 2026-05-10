@@ -52,6 +52,7 @@ while getopts "hdvc" opt; do
 done
 shift $((OPTIND - 1))
 # shellcheck source=./include.sh
+# shellcheck disable=SC1091
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 source_lib lib-util.sh lib-config.sh lib-install.sh
@@ -122,8 +123,11 @@ OMZ_PLUGIN+=(
 
 # these can be zinit plugins
 PLUGIN+=(
-	vi-mode      # vi-mode overwrites ^r so it must come before fzf
-	1password    # opswd wraps the op command so opswd github will put your us
+	vi-mode # vi-mode overwrites ^r so it must come before fzf
+	# 1password loaded separately below with [[ -o interactive ]] guard —
+	# the omz plugin runs `op completion zsh` which triggers 1Password biometric
+	# auth even in non-interactive login shells (e.g. claude-mem hook uses
+	# $SHELL -lc 'echo $PATH' which sources .zshrc). See ~/ws/git/src/sys/tne-plugins/BUGS.md.
 	alias-finder # if there is an alias for a command it suggests it
 	aliases      # acs shows all alias by group
 	mise         # mise - completions for universal version manager
@@ -215,6 +219,17 @@ log_verbose "adding zinit plugins must be done early in installation"
 # https://stackoverflow.com/questions/12137431/test-if-a-command-outputs-an-empty-string
 # note that compaudit does not always exist so check for it and then its output
 
+# Auto-clear stale p10k instant prompt cache when .zshrc is newer.
+# Prevents gitstatus failed to initialize errors after .zshrc edits.
+if ! config_mark "$(config_profile_interactive_zsh)" "#" "" "p10k cache staleness check"; then
+	config_add "$(config_profile_interactive_zsh)" <<-'EOF'
+		() {
+		  local cache=(${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-*.zsh(N))
+		  [[ -n $cache && ~/.zshrc -nt $cache[1] ]] && rm -f $cache
+		}
+	EOF
+fi
+
 if ! config_mark "$(config_profile_interactive_zsh)"; then
 	config_add "$(config_profile_interactive_zsh)" <<-EOF
 		command -v compaudit >/dev/null && [[ \$(compaudit) ]] && compaudit | xargs chmod g-w,o-w
@@ -236,6 +251,18 @@ if ! config_mark "$(config_profile_interactive_zsh)"; then
 		zinit light romkatv/powerlevel10k
 		zinit light joel-porquet/zsh-dircolors-solarized
 		setupsolarized
+	EOF
+fi
+
+# 1password omz plugin loaded separately with interactive guard.
+# The plugin runs `op completion zsh` which triggers 1Password biometric auth even in
+# non-interactive login subshells (e.g. claude-mem hooks use $SHELL -lc 'echo $PATH'
+# which sources .zshrc). Cannot be guarded inside zinit's wait-for block — must be a
+# standalone statement. Uses its own config_mark so it is idempotent on re-runs.
+# See ~/ws/git/src/sys/tne-plugins/BUGS.md for full root-cause analysis.
+if ! config_mark "$(config_profile_interactive_zsh)" "#" "" "1password interactive guard"; then
+	config_add "$(config_profile_interactive_zsh)" <<-'EOF'
+		[[ -o interactive ]] && zinit snippet OMZP::1password
 	EOF
 fi
 
