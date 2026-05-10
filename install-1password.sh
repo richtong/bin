@@ -275,6 +275,12 @@ ENTRY+=(
 # do not use AWS_SECRET_ACCESS_KEY, use AWS_SECRET_ACCESS_KEY use aws ssologin
 declare -A OP_API_ITEM+=(
 
+	# LiteLLM master key — doubles as ANTHROPIC_API_KEY when routing via LiteLLM proxy.
+	# Claude Code sends ANTHROPIC_API_KEY as Bearer to ANTHROPIC_BASE_URL (localhost:4000).
+	# LiteLLM validates it against master_key, then strips it and forwards with OAuth.
+	# ANTHROPIC_API_KEY_REAL stashes the direct Anthropic key for bypass use.
+	# ANTHROPIC_API_KEY is NOT loaded directly — gated by ANTHROPIC_MAX; see OP_API_DISABLE.
+	[ANTHROPIC_API_KEY_REAL]="Anthropic API Key Dev"
 	[AWS_ACCESS_KEY_ID]="AWS Access Key"
 	[AWS_SECRET_ACCESS_KEY]="AWS Access Key"
 	[BRAVE_SEARCH_API_KEY]="Brave Search API Key Dev"
@@ -294,23 +300,25 @@ declare -A OP_API_ITEM+=(
 	[GITHUB_TOKEN_CLASSIC]="GitHub Personal Access Token Classic"
 	[GOOGLE_MAPS_API_KEY]="Google Maps API Key Dev"
 	[GROQ_API_KEY]="Groq API Key Dev"
-	[KAGI_API_KEY]="kagi API Key Dev"
 	[HF_TOKEN]="Hugging Face API Token Dev"
+	[KAGI_API_KEY]="kagi API Key Dev"
 	[LAMINI_API_TOKEN]="LAMINI API Token Dev"
+	[LITELLM_MASTER_KEY]="LiteLLM Auth Token Dev"
 	[MCPO_API_KEY]="MCPO Server API Key Local"
 	[MEM0_API_KEY]="Mem0 API Key Dev"
 	[MINIMAX_API_KEY]="Minimax API Key Dev"
 	[MISTRAL_API_KEY]="Mistral API Key Dev"
 	[MOONSHOT_API_KEY]="Moonshot API Key Dev"
 	# [OPENAI_API_KEY]="OpenAI API Key Dev" # Disabled: use `codex login` ChatGPT OAuth instead — Codex plan includes Codex access
-	[OPENROUTER_API_KEY]="OpenRouter API Key Dev"
 	[OPENCODE_API_KEY]="OpenCode API Key Dev"
-	[PEXELS_API_KEY]="Pexels API Key Dev"
+	[OPENROUTER_API_KEY]="OpenRouter API Key Dev"
 	[PERPLEXITY_API_KEY]="Perplexity API Key Dev"
+	[PEXELS_API_KEY]="Pexels API Key Dev"
 	[QDRANT_API_KEY]="Qdrant API Key Dev"
 	[REPLICATE_API_KEY]="Replicate API Token Dev"
 	[SAMBANOVA_API_KEY]="Sambanova API Token Dev"
 	[SERPAPI_API_KEY]="SerpApi API Key Dev"
+	[SKILL_SIGNER_KEY_ID]="GPG Skill Signer"
 	[SLASHGPT_ENV_WEBPILOT_UID]="Webpilot UID Dev"
 	[STEPFUN_API_KEY]="StepFun API Key Dev"
 	[SUPERMEMORY_CC_API_KEY]="Supermemory API Key Dev"
@@ -322,20 +330,11 @@ declare -A OP_API_ITEM+=(
 	[WEBUI_API_KEY]="Open WebUI API Key Dev"
 	[WEBUI_SECRET_KEY]="Open WebUI Secret Key Dev"
 	[Z_AI_API_KEY]="Z.ai API Key Dev"
-	[SKILL_SIGNER_KEY_ID]="GPG Skill Signer"
-	# LiteLLM master key — doubles as ANTHROPIC_API_KEY when routing via LiteLLM proxy.
-	# Claude Code sends ANTHROPIC_API_KEY as Bearer to ANTHROPIC_BASE_URL (localhost:4000).
-	# LiteLLM validates it against master_key, then strips it and forwards with OAuth.
-	# ANTHROPIC_API_KEY_REAL stashes the direct Anthropic key for bypass use.
-	[LITELLM_MASTER_KEY]="LiteLLM Auth Token Dev"
-	[ANTHROPIC_API_KEY_REAL]="Anthropic API Key Dev"
-	# [ANTHROPIC_API_KEY]="Anthropic API Key Dev" # Not loaded directly — set equal to LITELLM_MASTER_KEY below
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"
 	# [DIGITALOCEAN_ACCESS_TOKEN]="DigitalOcean Personal Access Token"
 	# [GITHUB_TOKEN]="GitHub Personal Access Token" # do not use, overrides gh auth login
 	# [GOOGLE_AI_API_KEY]="Google Gemini API Key Dev" # used by zed
 	# [LOCALSTACK_API_KEY]="LocalStack API Key"
-	# special code added so that if you have Max, you do not use this key
 
 )
 
@@ -363,12 +362,13 @@ declare -A OP_API_DISABLE+=(
 declare -A OP_API_FIELD+=(
 
 	[ANTHROPIC_API_KEY]="api key"
+	[ANTHROPIC_API_KEY_REAL]="api key"
 	[AWS_ACCESS_KEY_ID]="access key id"
 	[AWS_SECRET_ACCESS_KEY]="secret access key"
-	[BRAVE_SEARCH_API_KEY]="api	key"
+	[BRAVE_SEARCH_API_KEY]="api key"
 	[BROWSERBASE_API_KEY]="api key"
 	[BROWSERBASE_PROJECT_ID]="project id"
-	[BROWSERLESS_API_TOKEN]="api key" # yes this is correct mulmocast names it token not key
+	[BROWSERLESS_API_TOKEN]="api key" # yes this is correct — mulmocast names it token not key
 	[CEREBRAS_API_KEY]="api key"
 	[COMFYUI_API_KEY]="api key"
 	[DASHSCOPE_API_KEY]="api key"
@@ -382,9 +382,10 @@ declare -A OP_API_FIELD+=(
 	[GITHUB_TOKEN_CLASSIC]="token" # must be named 'token' for op plugin gh compatibility
 	[GOOGLE_MAPS_API_KEY]="api key"
 	[GROQ_API_KEY]="api key"
-	[KAGI_API_KEY]="api key"
 	[HF_TOKEN]="user access token"
+	[KAGI_API_KEY]="api key"
 	[LAMINI_API_TOKEN]="api token"
+	[LITELLM_MASTER_KEY]="auth token"
 	[MCPO_API_KEY]="api key"
 	[MEM0_API_KEY]="api key"
 	[MINIMAX_API_KEY]="MiniMax API Key Dev"
@@ -394,10 +395,12 @@ declare -A OP_API_FIELD+=(
 	[OPENCODE_API_KEY]="api key"
 	[OPENROUTER_API_KEY]="key"
 	[PERPLEXITY_API_KEY]="api key"
+	[PEXELS_API_KEY]="api key"
 	[QDRANT_API_KEY]="api key"
 	[REPLICATE_API_KEY]="api token"
 	[SAMBANOVA_API_KEY]="api token"
 	[SERPAPI_API_KEY]="api key"
+	[SKILL_SIGNER_KEY_ID]="Key Id"
 	[SLASHGPT_ENV_WEBPILOT_UID]=key
 	[STEPFUN_API_KEY]="interface key"
 	[SUPERMEMORY_CC_API_KEY]="api key"
@@ -409,9 +412,6 @@ declare -A OP_API_FIELD+=(
 	[WEBUI_API_KEY]="api key"
 	[WEBUI_SECRET_KEY]="secret key"
 	[Z_AI_API_KEY]="api key"
-	[SKILL_SIGNER_KEY_ID]="Key Id"
-	[LITELLM_MASTER_KEY]="api key"
-	[ANTHROPIC_API_KEY_REAL]="api key"
 
 	[default]="api key"
 	# [CIVITAI_TOKEN]="api key"
@@ -427,6 +427,7 @@ declare -A OP_API_FIELD+=(
 declare -A OP_API_VAULT=(
 
 	[ANTHROPIC_API_KEY]="DevOps"
+	[ANTHROPIC_API_KEY_REAL]="DevOps"
 	[AWS_ACCESS_KEY_ID]="DevOps"
 	[AWS_SECRET_ACCESS_KEY]="DevOps"
 	[BRAVE_SEARCH_API_KEY]="DevOps"
@@ -446,9 +447,10 @@ declare -A OP_API_VAULT=(
 	[GOOGLE_API_KEY]="DevOps"
 	[GOOGLE_MAPS_API_KEY]="DevOps"
 	[GROQ_API_KEY]="DevOps"
-	[KAGI_API_KEY]="DevOps"
 	[HF_TOKEN]="DevOps"
+	[KAGI_API_KEY]="DevOps"
 	[LAMINI_API_TOKEN]="DevOps"
+	[LITELLM_MASTER_KEY]="DevOps"
 	[MCPO_API_KEY]="DevOps"
 	[MEM0_API_KEY]="DevOps"
 	[MINIMAX_API_KEY]="DevOps"
@@ -458,10 +460,12 @@ declare -A OP_API_VAULT=(
 	[OPENCODE_API_KEY]="DevOps"
 	[OPENROUTER_API_KEY]="DevOps"
 	[PERPLEXITY_API_KEY]="DevOps"
+	[PEXELS_API_KEY]="DevOps"
 	[QDRANT_API_KEY]="DevOps"
 	[REPLICATE_API_KEY]="DevOps"
 	[SAMBANOVA_API_KEY]="DevOps"
 	[SERPAPI_API_KEY]="DevOps"
+	[SKILL_SIGNER_KEY_ID]="DevOps"
 	[SLASHGPT_ENV_WEBPILOT_UID]="DevOps"
 	[STEPFUN_API_KEY]="DevOps"
 	[SUPERMEMORY_CC_API_KEY]="DevOps"
@@ -473,9 +477,6 @@ declare -A OP_API_VAULT=(
 	[WEBUI_API_KEY]="DevOps"
 	[WEBUI_SECRET_KEY]="DevOps"
 	[Z_AI_API_KEY]="DevOps"
-	[SKILL_SIGNER_KEY_ID]="DevOps"
-	[LITELLM_MASTER_KEY]="DevOps"
-	[ANTHROPIC_API_KEY_REAL]="DevOps"
 
 	[default]="DevOps"
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"
@@ -488,11 +489,9 @@ declare -A OP_API_VAULT=(
 declare -A OP_API_KEY_EQUIVALENT+=(
 	[ZHIPU_API_KEY]=Z_AI_API_KEY
 	[GOOGLE_AI_API_KEY]=GEMINI_API_KEY
-	# When routing through LiteLLM proxy (ANTHROPIC_BASE_URL=localhost:4000),
-	# ANTHROPIC_API_KEY must equal LITELLM_MASTER_KEY so Claude Code passes LiteLLM's
-	# auth gate. LiteLLM strips it before forwarding to Anthropic via Max plan OAuth.
-	# Use ANTHROPIC_API_KEY_REAL for direct Anthropic access (bypassing LiteLLM).
-	[ANTHROPIC_API_KEY]=LITELLM_MASTER_KEY
+	# ANTHROPIC_API_KEY is NOT set here — make ai-run sets it equal to LITELLM_MASTER_KEY
+	# so Claude Code passes LiteLLM's auth gate. Setting it in the shell profile would
+	# override the make target and confuse Claude Code when LiteLLM is not running.
 
 )
 
@@ -551,7 +550,7 @@ fi
 		export CODEX_CHATGPT=true     # codex login — ChatGPT plan covers Codex CLI
 		if ! command -v claude >/dev/null || ! $ANTHROPIC_MAX; then
 			# [[ -v ANTHROPIC_API_KEY ]] || export "ANTHROPIC_API_KEY"="$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
-			[[ -v ANTHROPIC_API_KEY ]] || "ANTHROPIC_API_KEY"="op://<vault>/Anthropic API Key Dev/api key"
+			[[ -v ANTHROPIC_API_KEY ]] || export ANTHROPIC_API_KEY="op://<vault>/Anthropic API Key Dev/api key"
 		fi
 	EOF
 
