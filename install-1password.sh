@@ -303,12 +303,12 @@ declare -A OP_API_ITEM+=(
 	[HF_TOKEN]="Hugging Face API Token Dev"
 	[KAGI_API_KEY]="kagi API Key Dev"
 	[LAMINI_API_TOKEN]="LAMINI API Token Dev"
-	[LITELLM_MASTER_KEY]="LiteLLM Auth Token Dev"
+	[LITELLM_MASTER_KEY]="LiteLLM Auth Token Personal"
 	[MCPO_API_KEY]="MCPO Server API Key Local"
 	[MEM0_API_KEY]="Mem0 API Key Dev"
 	[MINIMAX_API_KEY]="Minimax API Key Dev"
 	[MISTRAL_API_KEY]="Mistral API Key Dev"
-	[MOONSHOT_API_KEY]="Moonshot API Key Dev"
+	# [MOONSHOT_API_KEY]="Moonshot API Key Dev"  # Disabled: PAYG — use claude-code-proxy for Kimi Coding Plan
 	# [OPENAI_API_KEY]="OpenAI API Key Dev" # Disabled: use `codex login` ChatGPT OAuth instead — Codex plan includes Codex access
 	[OPENCODE_API_KEY]="OpenCode API Key Dev"
 	[OPENROUTER_API_KEY]="OpenRouter API Key Dev"
@@ -396,7 +396,7 @@ declare -A OP_API_FIELD+=(
 	[MEM0_API_KEY]="api key"
 	[MINIMAX_API_KEY]="MiniMax API Key Dev"
 	[MISTRAL_API_KEY]="api key"
-	[MOONSHOT_API_KEY]="api key"
+	# [MOONSHOT_API_KEY]="api key"  # Disabled: PAYG — use claude-code-proxy for Kimi Coding Plan
 	[OPENAI_API_KEY]="api key"
 	[OPENCODE_API_KEY]="api key"
 	[OPENROUTER_API_KEY]="key"
@@ -456,12 +456,12 @@ declare -A OP_API_VAULT=(
 	[HF_TOKEN]="DevOps"
 	[KAGI_API_KEY]="DevOps"
 	[LAMINI_API_TOKEN]="DevOps"
-	[LITELLM_MASTER_KEY]="DevOps"
+	[LITELLM_MASTER_KEY]="Private"
 	[MCPO_API_KEY]="DevOps"
 	[MEM0_API_KEY]="DevOps"
 	[MINIMAX_API_KEY]="DevOps"
 	[MISTRAL_API_KEY]="DevOps"
-	[MOONSHOT_API_KEY]="DevOps"
+	# [MOONSHOT_API_KEY]="DevOps"  # Disabled: PAYG — use claude-code-proxy for Kimi Coding Plan
 	[OPENAI_API_KEY]="DevOps"
 	[OPENCODE_API_KEY]="DevOps"
 	[OPENROUTER_API_KEY]="DevOps"
@@ -633,8 +633,12 @@ if ! config_mark "$(config_profile_nonexportable)"; then
 	EOF
 	if $SHELL_PROFILE; then
 		config_add "$(config_profile_nonexportable)" <<-EOF
-			# only run if stdout is a real terminal (not a Claude Code hook subprocess)
-			if [[ -t 1 ]]; then
+			# only run in a true interactive shell — bun and Claude Code hook subprocesses
+			# spawn via \$SHELL -lc (login but not interactive), so [[ -o interactive ]] is
+			# false for them. [[ -t 1 ]] was insufficient: some non-interactive login shells
+			# have a tty. Also guard with _TNE_SECRETS_LOADED to prevent re-injection.
+			if [[ -o interactive ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
+			export _TNE_SECRETS_LOADED=1
 		EOF
 		log_verbose "adding 1password_export"
 		1password_export "$(config_profile_nonexportable)"
@@ -656,8 +660,12 @@ if ! config_mark "$(config_profile_nonexportable_zsh)"; then
 
 	if $SHELL_PROFILE; then
 		config_add "$(config_profile_nonexportable_zsh)" <<-EOF
-			# only run if stdout is a real terminal (not a Claude Code hook subprocess)
-			if [[ -t 1 ]]; then
+			# only run in a true interactive shell — bun and Claude Code hook subprocesses
+			# spawn via \$SHELL -lc (login but not interactive), so [[ -o interactive ]] is
+			# false for them. [[ -t 1 ]] was insufficient: some non-interactive login shells
+			# have a tty. Also guard with _TNE_SECRETS_LOADED to prevent re-injection.
+			if [[ -o interactive ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
+			export _TNE_SECRETS_LOADED=1
 		EOF
 		log_verbose "adding 1password_export"
 		1password_export "$(config_profile_nonexportable_zsh)"

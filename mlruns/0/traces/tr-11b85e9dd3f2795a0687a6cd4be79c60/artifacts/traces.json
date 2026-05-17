@@ -1,0 +1,34 @@
+{
+  "spans": [
+    {
+      "attributes": {
+        "api_base": "\"https://api.anthropic.com/v1/messages\"",
+        "cache_hit": "false",
+        "call_type": "\"anthropic_messages\"",
+        "litellm_call_id": "\"93155370-9b0e-487b-b6b4-a4536ba5e0f5\"",
+        "mlflow.chat.tokenUsage": "{\"input_tokens\": 343, \"output_tokens\": 13, \"total_tokens\": 356}",
+        "mlflow.spanInputs": "{\"messages\": [{\"role\": \"user\", \"content\": [{\"type\": \"text\", \"text\": \"i'm fine how are you?\"}]}]}",
+        "mlflow.spanOutputs": "{\"id\": \"93155370-9b0e-487b-b6b4-a4536ba5e0f5\", \"created\": 1778539367, \"model\": \"claude-haiku-4-5-20251001\", \"object\": \"chat.completion\", \"system_fingerprint\": null, \"choices\": [{\"finish_reason\": \"stop\", \"index\": 0, \"message\": {\"content\": \"{\\\"title\\\": \\\"Greeting and status check\\\"}\", \"role\": \"assistant\", \"tool_calls\": null, \"function_call\": null}}], \"usage\": {\"completion_tokens\": 13, \"prompt_tokens\": 343, \"total_tokens\": 356, \"completion_tokens_details\": {\"accepted_prediction_tokens\": null, \"audio_tokens\": null, \"reasoning_tokens\": 0, \"rejected_prediction_tokens\": null, \"text_tokens\": 13, \"image_tokens\": null, \"video_tokens\": null}, \"prompt_tokens_details\": {\"audio_tokens\": null, \"cached_tokens\": 0, \"text_tokens\": 343, \"image_tokens\": null, \"video_tokens\": null, \"cache_creation_tokens\": 0}, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0}}",
+        "mlflow.spanStartTimeNs": "1778539367563961856",
+        "mlflow.spanType": "\"LLM\"",
+        "mlflow.traceRequestId": "\"tr-11b85e9dd3f2795a0687a6cd4be79c60\"",
+        "model": "\"claude-haiku-4-5-20251001\"",
+        "raw_llm_response": "{\"id\": \"93155370-9b0e-487b-b6b4-a4536ba5e0f5\", \"created\": 1778539367, \"model\": \"claude-haiku-4-5-20251001\", \"object\": \"chat.completion\", \"system_fingerprint\": null, \"choices\": [{\"finish_reason\": \"stop\", \"index\": 0, \"message\": {\"content\": \"{\\\"title\\\": \\\"Greeting and status check\\\"}\", \"role\": \"assistant\", \"tool_calls\": null, \"function_call\": null}}], \"usage\": {\"completion_tokens\": 13, \"prompt_tokens\": 343, \"total_tokens\": 356, \"completion_tokens_details\": {\"accepted_prediction_tokens\": null, \"audio_tokens\": null, \"reasoning_tokens\": 0, \"rejected_prediction_tokens\": null, \"text_tokens\": 13, \"image_tokens\": null, \"video_tokens\": null}, \"prompt_tokens_details\": {\"audio_tokens\": null, \"cached_tokens\": 0, \"text_tokens\": 343, \"image_tokens\": null, \"video_tokens\": null, \"cache_creation_tokens\": 0}, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0}}",
+        "request_tags": "[\"User-Agent: claude-cli\", \"User-Agent: claude-cli/2.1.126 (external, cli)\"]",
+        "response_cost": "0.000408",
+        "saved_cache_cost": "0.0"
+      },
+      "end_time_unix_nano": 1778539367701824000,
+      "events": [],
+      "name": "litellm-anthropic_messages",
+      "parent_span_id": null,
+      "span_id": "ysC9QqB4rKM=",
+      "start_time_unix_nano": 1778539367563961856,
+      "status": {
+        "code": "STATUS_CODE_OK",
+        "message": ""
+      },
+      "trace_id": "EbhendPyeVoGh6bNS+ecYA=="
+    }
+  ]
+}

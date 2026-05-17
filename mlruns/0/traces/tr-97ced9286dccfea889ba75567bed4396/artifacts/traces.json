@@ -1,0 +1,34 @@
+{
+  "spans": [
+    {
+      "attributes": {
+        "api_base": "\"https://api.anthropic.com/v1/messages\"",
+        "cache_hit": "null",
+        "call_type": "\"anthropic_messages\"",
+        "litellm_call_id": "\"a9a36ca5-8cec-431b-9cba-ea255a1d6330\"",
+        "mlflow.chat.tokenUsage": "{\"input_tokens\": 8, \"output_tokens\": 1, \"total_tokens\": 9}",
+        "mlflow.spanInputs": "{\"messages\": [{\"role\": \"user\", \"content\": \"quota\"}]}",
+        "mlflow.spanOutputs": "{\"id\": \"chatcmpl-fa7bf24c-1b2c-4d32-b60f-79b1a23acb5a\", \"created\": 1778536201, \"model\": \"claude-haiku-4-5-20251001\", \"object\": \"chat.completion\", \"system_fingerprint\": null, \"choices\": [{\"finish_reason\": \"length\", \"index\": 0, \"message\": {\"content\": \"#\", \"role\": \"assistant\", \"tool_calls\": null, \"function_call\": null, \"provider_specific_fields\": {\"citations\": null, \"thinking_blocks\": null, \"context_management\": {\"applied_edits\": []}}}}], \"usage\": {\"completion_tokens\": 1, \"prompt_tokens\": 8, \"total_tokens\": 9, \"completion_tokens_details\": {\"reasoning_tokens\": 0, \"text_tokens\": 1}, \"prompt_tokens_details\": {\"audio_tokens\": null, \"cached_tokens\": 0, \"text_tokens\": 8, \"image_tokens\": null, \"video_tokens\": null, \"cache_creation_tokens\": 0, \"cache_creation_token_details\": {\"ephemeral_5m_input_tokens\": 0, \"ephemeral_1h_input_tokens\": 0}}, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0, \"inference_geo\": \"not_available\", \"speed\": null}}",
+        "mlflow.spanStartTimeNs": "1778536200912323840",
+        "mlflow.spanType": "\"LLM\"",
+        "mlflow.traceRequestId": "\"tr-97ced9286dccfea889ba75567bed4396\"",
+        "model": "\"claude-haiku-4-5-20251001\"",
+        "raw_llm_response": "{\"id\": \"chatcmpl-fa7bf24c-1b2c-4d32-b60f-79b1a23acb5a\", \"created\": 1778536201, \"model\": \"claude-haiku-4-5-20251001\", \"object\": \"chat.completion\", \"system_fingerprint\": null, \"choices\": [{\"finish_reason\": \"length\", \"index\": 0, \"message\": {\"content\": \"#\", \"role\": \"assistant\", \"tool_calls\": null, \"function_call\": null, \"provider_specific_fields\": {\"citations\": null, \"thinking_blocks\": null, \"context_management\": {\"applied_edits\": []}}}}], \"usage\": {\"completion_tokens\": 1, \"prompt_tokens\": 8, \"total_tokens\": 9, \"completion_tokens_details\": {\"reasoning_tokens\": 0, \"text_tokens\": 1}, \"prompt_tokens_details\": {\"audio_tokens\": null, \"cached_tokens\": 0, \"text_tokens\": 8, \"image_tokens\": null, \"video_tokens\": null, \"cache_creation_tokens\": 0, \"cache_creation_token_details\": {\"ephemeral_5m_input_tokens\": 0, \"ephemeral_1h_input_tokens\": 0}}, \"cache_creation_input_tokens\": 0, \"cache_read_input_tokens\": 0, \"inference_geo\": \"not_available\", \"speed\": null}}",
+        "request_tags": "[\"User-Agent: claude-cli\", \"User-Agent: claude-cli/2.1.126 (external, cli)\"]",
+        "response_cost": "1.3000000000000001e-05",
+        "saved_cache_cost": "0.0"
+      },
+      "end_time_unix_nano": 1778536201726320896,
+      "events": [],
+      "name": "litellm-anthropic_messages",
+      "parent_span_id": null,
+      "span_id": "7mCqyA9B08A=",
+      "start_time_unix_nano": 1778536200912323840,
+      "status": {
+        "code": "STATUS_CODE_OK",
+        "message": ""
+      },
+      "trace_id": "l87ZKG3M/qiJunVWe+1Dlg=="
+    }
+  ]
+}

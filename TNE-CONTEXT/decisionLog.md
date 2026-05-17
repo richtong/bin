@@ -38,3 +38,31 @@
   Designed p-cto6-arena-ccr-models skill and p-cto5 improvements to add live testing and profile switching.
 - _(decision | 2026-04-17)_ **Resolved rebase conflicts by accepting main branch versions**
   Used checkout --theirs strategy to accept upstream changes for documentation and plugin config files
+
+<!-- delta merge @ 2026-05-10 21:12 UTC -->
+
+- _(decision | 2026-05-10)_ **Multi-tier evaluation framework with philosophical grounding**
+  Defined four conceptual levels (ethics, ethos, prothesis, praxis) with tailored evaluation pyramids and council tiers
+- _(decision | 2026-05-10)_ **Canonical service lifecycle terminology aligned with systemd and launchd standards**
+  Service lifecycle now uses standard Unix terms: load, start, stop, unload with kill as emergency-only last resort
+- _(decision | 2026-05-10)_ **Ethos Pyramid Feature Specification Documented**
+  Comprehensive design for self-organizing, bidirectionally-propagating governance system captured for p-cpo4 implementation
+- _(decision | 2026-05-10)_ **Ethos Pyramid Reorganization and Dynamic Evaluation System**
+  Design for bidirectional ethos propagation, eval pyramid for ethics/ethos, and self-organizing watchdog integration
+
+<!-- delta merge @ 2026-05-10 21:25 UTC -->
+
+- _(decision | 2026-05-10)_ **Four-tier knowledge hierarchy architecture defined**
+  Data organized across in-memory cache, file-based storage, knowledge graphs/databases, and knowledge tapestry with increasing generality.
+
+<!-- delta merge @ 2026-05-11 17:10 UTC -->
+
+- _(decision | 2026-05-10)_ **Canonical LiteLLM launcher to fix port 4000 race condition**
+  Created architectural plan for shared start-litellm.sh script to eliminate duplicate launch logic
+
+<!-- delta merge @ 2026-05-12 10:12 UTC -->
+
+- _(decision | 2026-05-11)_ **Decided lms/vendor/model naming convention for LMStudio models in litellm**
+  Established namespace-safe naming scheme using directory hierarchy to prevent cloud model collisions
+- _(decision | 2026-05-11)_ **LiteLLM stop hook intentionally removed to make it persistent across sessions**
+  stop-cai-litellm.sh removed from dispatcher because killing litellm on session close broke shared proxy for concurrent sessions

@@ -241,3 +241,172 @@
   Replaced broken disown with stdin redirection to prevent uvicorn EOF-triggered shutdown
 - _(change | 2026-05-10)_ **Scaffolding r-cto-dev108-os-primitives ethos skill**
   Created git worktree and directory structure for new CTO development ethos skill covering OS primitives
+
+<!-- delta merge @ 2026-05-10 21:12 UTC -->
+
+- _(change | 2026-05-10)_ **Added Service Lifecycle section to r-cto-dev108-os-process ethos**
+  Documented canonical five-term lifecycle with load, start, stop, unload, and emergency kill with systemd/launchd confirmation
+- _(change | 2026-05-10)_ **Updated TNE-CONTEXT with 1Password fix session summary**
+  Documented complete 1Password biometric auth diagnosis and fix including zinit research and GitHub workflow updates
+- _(change | 2026-05-10)_ **Deployed id-token permission fix to bin repository workflows**
+  Committed and pushed OIDC authentication fix for Claude Code Action workflows to remote branch
+- _(feature | 2026-05-10)_ **p-cpo4 input document created for self-organizing-ethos-pyramid feature**
+  Defines orchestration inputs for a self-organizing governance system targeting 97% ethos token reduction and bidirectional rule propagation
+- _(feature | 2026-05-10)_ **Added r-cto-dev109-installer-sync and r-cto-dev110-workflow-source ethos skills**
+  Two new CTO dev ethos skills added to tne-plugins covering installer sync and workflow source management
+- _(bugfix | 2026-05-10)_ **Added id-token write permission to Claude GitHub Actions workflows**
+  Both claude-review and claude-security workflows now have id-token write permission for OIDC authentication
+- _(feature | 2026-05-10)_ **p-cpo4 IMPLEMENTATION_PATTERN Input Field Added**
+  New optional input field added to p-cpo4 feature process for implementation pattern specification
+- _(change | 2026-05-10)_ **Updated r-cto-dev108 skill description to emphasize incremental complexity principle**
+  Description metadata now leads with general rule before listing specific patterns, aligning with principle-first teaching approach.
+- _(change | 2026-05-10)_ **Elevated r-cto-dev108 ethos from specific patterns to general principle of incremental complexity**
+  Reframed process detachment patterns as applications of universal rule: start simple, add complexity only for proven failure modes.
+- _(change | 2026-05-10)_ **Implemented specialized server startup macros for different daemon types**
+  include.ai.mk now provides four distinct server startup macros optimized for Python ASGI/WSGI, native binaries, brew services, and self-managing daemons.
+- _(change | 2026-05-10)_ **Added Law 6 to r-cto-dev109-installer-sync documenting zinit plugin loading precedence**
+  New law establishes zinit as primary loader with plugins+=() as fallback for incompatible plugins only
+- _(bugfix | 2026-05-10)_ **Removed duplicate git plugin loading from native OMZ plugins array**
+  Changed plugins=(git) to empty array; git now loaded only via deferred zinit OMZP::git
+- _(change | 2026-05-10)_ **PR 1826 created for hook naming refactoring**
+  Created and pushed PR to rename snake_case CIO hooks to kebab-case with ethos updates
+- _(change | 2026-05-10)_ **PR 1826 merged using admin override**
+  Force merged hook naming refactoring PR despite BLOCKED status using admin privileges
+- _(change | 2026-05-10)_ **Completed hook rename workflow with cleanup**
+  Pulled merged main branch and cleaned up worktree and local branch after merge
+- _(change | 2026-05-10)_ **Documented double-fork pattern for Python ASGI/WSGI servers in r-cto-dev108-os-process ethos**
+  Updated process detachment ethos to distinguish native binary simple orphan from Python server double-fork pattern with sidecar classification table
+- _(bugfix | 2026-05-10)_ **Removed duplicate 1password plugin loading in .zshrc**
+  Eliminated redundant plugins+=(1password) that duplicated the guarded zinit snippet OMZP::1password
+- _(change | 2026-05-10)_ **Staged hook rename refactoring for commit**
+  Git staged renamed kebab-case hooks, updated configuration, and ethos documentation changes
+- _(change | 2026-05-10)_ **Codified kebab-case rule for all hook files in r-cai197 ethos**
+  Added explicit file case rule mandating kebab-case for both .sh and .py hook files
+- _(change | 2026-05-10)_ **Updated hooks.json to reference kebab-case hook filenames**
+  Modified hooks.json SessionStart entries to call renamed kebab-case CIO hook files
+- _(bugfix | 2026-05-10)_ **Added nohup and disown to start_server macro to prevent premature LiteLLM shutdown**
+  Modified start_server to use nohup and disown inside setsid bash session to fully detach background processes
+- _(change | 2026-05-10)_ **Completed PR 1824 merge workflow with cleanup**
+  Pulled merged changes to main and cleaned up worktree and branch
+- _(feature | 2026-05-10)_ **r-cto-dev110-workflow-source ethos created**
+  New CTO DevOps ethos enforces canonical GitHub Actions workflow source in lib/workflow.base/
+- _(feature | 2026-05-10)_ **r-cto-dev109-installer-sync ethos created**
+  New CTO DevOps ethos enforces sync between live shell configs and installer scripts
+- _(change | 2026-05-10)_ **Force merged PR 1824 using admin override**
+  Bypassed merge block on PR 1824 using cto-dev11-squash-merge admin mode
+- _(change | 2026-05-10)_ **Established lib/workflow.base as canonical source for GitHub Actions workflows**
+  Created cross-repo workflow template system with claude-review, claude-security, and claude-triage templates including OIDC permissions
+- _(feature | 2026-05-10)_ **Added OS process detachment ethos**
+  Created r-cto-dev108-os-process ethos governing service process lifecycle and detachment patterns
+- _(bugfix | 2026-05-10)_ **LiteLLM hook uses setsid for proper process detachment**
+  session_start_cio_services hook now launches LiteLLM with setsid and DATABASE_URL for service persistence
+- _(bugfix | 2026-05-10)_ **Added id-token: write permission to Claude Code review workflows**
+  Fixed OIDC token authentication failure by adding required id-token: write permission to workflow configurations
+- _(bugfix | 2026-05-10)_ **PR #20 guards 1password omz plugin for interactive shells only**
+  Fixes bun startup prompting for 1password access by restricting plugin to interactive sessions
+- _(change | 2026-05-10)_ **Created PR #20 for zsh/1password interactive guard fix**
+  Pull request opened in tne-ai/bin repo with fix, shellcheck suppression, and governance rule
+- _(change | 2026-05-10)_ **Pushed fix/zsh-1password-interactive-guard branch to GitHub**
+  Two commits pushed to origin with shellcheck passing, ready for PR creation
+- _(change | 2026-05-10)_ **Added shellcheck SC1091 disable for include.sh source**
+  Suppressed shellcheck warning about not following sourced include.sh file
+- _(change | 2026-05-10)_ **Committed zsh/1password interactive guard fix to feature branch**
+  Created commit fdcec01 on fix/zsh-1password-interactive-guard branch with 3 files changed
+- _(change | 2026-05-10)_ **Shell config sync rule and 1password biometric fix committed to bin repo**
+  Added r-bin-config-sync rule to AGENTS.md and patched install-zsh.sh to guard 1password plugin loading
+- _(bugfix | 2026-05-10)_ **LiteLLM successfully started on port 4000 using setsid and longer startup wait**
+  Using make litellm with proper daemonization and 13-second startup wait resolves port 4000 availability
+- _(bugfix | 2026-05-10)_ **Stale LiteLLM process blocking port 4000 killed to enable fresh startup**
+  Terminated PIDs 57656 and 57652 to clear port conflict preventing new LiteLLM instance
+- _(change | 2026-05-10)_ **Started development on r-cto-dev108-os-process ethos skill**
+  Created git worktree and skill directory for new CTO development ethos about OS process management
+- _(bugfix | 2026-05-10)_ **Fixed sidecar server immediate shutdown by redirecting stdin from /dev/null**
+  Replaced broken disown with stdin redirection to prevent uvicorn EOF-triggered shutdown
+- _(change | 2026-05-10)_ **Scaffolding r-cto-dev108-os-primitives ethos skill**
+  Created git worktree and directory structure for new CTO development ethos skill covering OS primitives
+
+<!-- delta merge @ 2026-05-11 17:10 UTC -->
+
+- _(change | 2026-05-10)_ **Added LiteLLM authentication and improved shellcheck configuration**
+  Configured LITELLM_MASTER_KEY from 1Password and updated shellcheck to use SCRIPTDIR source path resolution
+- _(change | 2026-05-10)_ **Reverted TNE_DATA path from tapestry to data subdirectory**
+  Changed TNE_DATA default from $WS_DIR/tapestry back to $WS_DIR/data in session_start_cio_services.sh
+- _(bugfix | 2026-05-10)_ **Completed shellcheck SC2086 fixes - all three services now use \_log pattern**
+  Applied intermediate \_log variable pattern to mlflow service, completing the fix for all SC2086 warnings in session_start_cio_services.sh
+- _(bugfix | 2026-05-10)_ **Fixed shellcheck SC2086 warnings in session_start_cio_services.sh**
+  Introduced intermediate \_log variables to avoid quoting issues when passing log paths to setsid bash -c subshells
+- _(bugfix | 2026-05-10)_ **Fixed litellm rapid start/shutdown cycles in make ai-local by killing stray port-4000 processes**
+  Added pgrep cleanup in start_server_double_fork to kill orphaned litellm processes claiming wrong port before launch
+- _(change | 2026-05-10)_ **Workspace layout standardization with TNE_LOG_DIR and TNE_DB_DIR**
+  Migrated all service logs and databases to use standardized TNE_LOG_DIR and TNE_DB_DIR paths per r-cto-ops92 ethos
+- _(change | 2026-05-10)_ **ktap log path migrated to workspace log directory**
+  ktap.log now writes to $TNE_LOG_DIR/ktap.log instead of /tmp/ktap.log in session hook
+- _(change | 2026-05-10)_ **Session hook migrated to workspace layout with environment variables**
+  session_start_cio_services.sh now uses TNE_LOG_DIR, TNE_DB_DIR, and TNE_DATA variables for workspace paths
+- _(change | 2026-05-10)_ **Sidecar log paths migrated from /tmp/ to TNE_LOG_DIR in Makefile**
+  start_server and start_server_double_fork macros now write logs to $(TNE_LOG_DIR)/sidecar-\*.log instead of /tmp/
+- _(bugfix | 2026-05-10)_ **LiteLLM server repeatedly starts then immediately shuts down**
+  Port 4000 shows DOWN despite successful startup; server lifecycle shows startup-complete followed by immediate shutdown
+- _(change | 2026-05-10)_ **Makefile database paths updated to use workspace layout variables**
+  MLFLOW_DIR and TEMPORAL_DB now reference TNE_DB_DIR instead of legacy hardcoded paths
+- _(change | 2026-05-10)_ **Workspace directories created for database and log migration**
+  Created ~/ws/db/, ~/ws/log/, and ~/ws/tapestry/ directories to support new workspace layout schema
+- _(change | 2026-05-10)_ **MLflow database migrated from source tree to dedicated database directory**
+  Moved mlflow.db from ~/ws/git/src/bin/ to ~/ws/db/mlflow.db following workspace layout principle
+- _(change | 2026-05-10)_ **Workspace layout skills pushed to remote branch**
+  Branch edit/improve-r-cto-dev108-os-process-20260510 pushed to tne-ai/tne-plugins with upstream tracking configured
+- _(change | 2026-05-10)_ **Workspace layout skills committed with auto-generated documentation**
+  Commit 3f461cd0f created with 276 insertions across workspace ethos, schema, and source-of-truth skills
+- _(feature | 2026-05-10)_ **Workspace layout ethos and schema added**
+  Created r-cto-ops92-workspace-layout and d-cto79-workspace-schema to govern ~/ws/ directory organization and migration paths
+
+<!-- delta merge @ 2026-05-12 10:12 UTC -->
+
+- _(bugfix | 2026-05-12)_ **Fixed LOCAL_MODEL to use lms- prefix for litellm compatibility**
+  LOCAL_MODEL variable now prepends lms- to model names matching litellm registered names
+- _(feature | 2026-05-12)_ **Plugin edit guard blocks ~/.claude directory edits**
+  CAI plugin edit guard hook extended to prevent direct edits to plugin cache and marketplace paths
+- _(change | 2026-05-11)_ **Merged PR #1844 stamp updates to main**
+  Squash-merged metadata re-stamp after PR #1843 into main branch
+- _(change | 2026-05-11)_ **Re-stamped plugin metadata after PR #1843 merge**
+  Updated marketplace.json and plugin.json with current semver, KLOC, and skill count
+- _(change | 2026-05-11)_ **Committed plugin stamp with pre-commit validation**
+  Successfully committed metadata stamp changes after full pre-commit hook validation including fleet checks and auto-generated docs
+- _(change | 2026-05-11)_ **Stamped TNE plugin metadata via worktree workflow**
+  Created stamp-post-edit-guard worktree and bumped plugin version to v0.9-beta10+2558 with marketplace sync timestamp
+- _(change | 2026-05-11)_ **Plugin version bumped to v0.9-beta10+2558 after hook merge**
+  TNE plugins versioned to +2558 with updated marketplace metadata for 1104 skills
+- _(change | 2026-05-11)_ **Edit guard hook deployed to main branch**
+  PR #1843 merged to main, deploying ~/.claude path protection hook to production
+- _(change | 2026-05-11)_ **CCR config changes pushed to remote dotfiles repository**
+  Chezmoi changes containing CCR configuration successfully pushed to github.com:richtong/dotfiles
+- _(feature | 2026-05-11)_ **Guard hook blocks direct edits to ~/.claude cache and marketplace paths**
+  Extended pre_tool_cai_plugin_edit_guard.py to prevent Write/Edit operations on any path under ~/.claude/
+- _(change | 2026-05-11)_ **Committed enhanced edit guard blocking ~/.claude/ edits**
+  Hook change passed Python linting, type checking, and pytest smoke tests
+- _(change | 2026-05-11)_ **Committed and pushed Principle XI ethos update as PR #1842**
+  Created pull request for namespace-safe model naming principle in r-cdo98-ai-stack-ethos
+- _(change | 2026-05-11)_ **Added Principle XI to r-cdo98-ai-stack-ethos documenting LMStudio model naming**
+  Codified lms/vendor/model naming convention as governance principle for include.ai.mk
+- _(feature | 2026-05-11)_ **Enhanced plugin edit guard to block all ~/.claude/ directory edits**
+  Added early check blocking direct edits to plugin cache and marketplace clones
+- _(change | 2026-05-11)_ **Removed lms- prefix from LOCAL_MODEL variable construction**
+  LOCAL_MODEL now uses raw lms ls output without prepending lms- prefix
+- _(change | 2026-05-11)_ **Committed and pushed lms-sync feature to align model naming conventions**
+  Deployed commit fa1bd02 adding lms-sync target to prevent LMStudio/litellm naming mismatches
+- _(change | 2026-05-11)_ **Tested lms-sync successfully synced 11 LMStudio models to litellm config**
+  lms-sync registered all installed models with vendor paths and created size-ordered fallback chain
+- _(feature | 2026-05-11)_ **Added lms-sync target to auto-sync LMStudio models with litellm config**
+  New Makefile target automatically registers all LMStudio models and creates size-ordered fallback chains
+- _(change | 2026-05-11)_ **Committed fix for LMStudio model name mismatch in Makefile**
+  Pushed commit eebc13a fixing ai-local help to show litellm-registered model names
+- _(bugfix | 2026-05-11)_ **Fixed ai-local target to show litellm-registered model names**
+  Makefile ai-local target now displays actual litellm model names instead of unexpanded variable
+- _(change | 2026-05-11)_ **Removed CCR dependency from ai-local target**
+  make ai-local no longer starts Claude Code Router (ccr) sidecar
+- _(change | 2026-05-11)_ **Added automatic Prisma database schema migration to litellm target**
+  litellm target now runs prisma db push after prisma generate to automatically apply schema changes to PostgreSQL database
+- _(bugfix | 2026-05-11)_ **Added provider API tokens to LiteLLM server startup environment**
+  LiteLLM now receives LM_STUDIO_API_TOKEN and 8 other provider API keys, fixing authentication failures with local and cloud AI providers
+- _(bugfix | 2026-05-11)_ **Added automatic database migration to LiteLLM Makefile target**
+  Makefile now runs prisma db push after prisma generate to sync database with schema changes

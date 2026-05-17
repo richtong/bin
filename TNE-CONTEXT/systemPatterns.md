@@ -234,3 +234,223 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   Discovered r-cto-dev98-makefile ethos governing Makefile conventions including SHELL declaration, variable defaults, target naming, and composition patterns
 - _(discovery | 2026-05-10)_ **PostgreSQL readiness timeout in make ai-local**
   PostgreSQL container failed to become ready within 30-second timeout during local AI stack initialization
+
+<!-- delta merge @ 2026-05-10 21:12 UTC -->
+
+- _(discovery | 2026-05-10)_ **w-cai-ethos4-watch-rules Maintains Ethos Index Synchronization**
+  Daily watchdog detects r-\* file changes via mtime and rebuilds d-cpo75-ethos-index.yaml in pre-commit or on-demand modes
+- _(discovery | 2026-05-10)_ **Existing Ethos Watchdog Infrastructure Found**
+  w-cai-ethos4-watch-rules already monitors ethos rules; new dream-reorg watchdog needs differentiation and available slot
+- _(discovery | 2026-05-10)_ **Ethos Pyramid Structure and Tier System Documented**
+  Four-tier governance pyramid with injection rules, token budgets, and depth controls for 138 total ethos rules
+- _(discovery | 2026-05-10)_ **Complete sidecar lifecycle classification with brew-managed and self-managing patterns**
+  Ethos maps all sidecars to lifecycle patterns and forbids wrapping brew services in start_server macros
+- _(discovery | 2026-05-10)_ **Server lifecycle ethos documents process detachment patterns**
+  r-cto-dev108-os-process defines start_server_py macro using SETSID and explicitly forbids nohup/disown combinations
+- _(discovery | 2026-05-10)_ **Skill extends mechanism lacks recursive recall capability**
+  Skills cannot progressively refine through extends due to missing embedded recursive recall
+- _(discovery | 2026-05-10)_ **MLflow and ktap confirmed as ASGI servers requiring double-fork pattern like LiteLLM**
+  MLflow uses uvicorn by default in 2026, ktap uses FastAPI with uvicorn - both need setsid double-fork not simple nohup
+- _(discovery | 2026-05-10)_ **Skills support hierarchy through ethos `extends` relationship**
+  Ethos schema defines `extends` edge type for skill specialization and inheritance
+- _(discovery | 2026-05-10)_ **Session start hook uses nohup for LiteLLM and MLflow without double-fork pattern**
+  session_start_cio_services.sh launches Python ASGI/WSGI servers with nohup only, missing setsid double-fork required for stability
+- _(discovery | 2026-05-10)_ **Zinit OMZP snippets completely replace Oh My Zsh native plugins array**
+  Research confirmed zinit snippet mechanism eliminates need for plugins=() array; using both causes redundant duplication
+- _(discovery | 2026-05-10)_ **git plugin loaded twice in .zshrc via different mechanisms**
+  OMZ native plugins=(git) and zinit OMZP::git both active, causing duplicate initialization
+- _(discovery | 2026-05-10)_ **Hook rename refactoring passed all pre-commit checks**
+  Pre-commit validation confirmed renamed hooks comply with fleet checks and quality gates
+- _(discovery | 2026-05-10)_ **Hook naming governed by r-cai-fleet98 not r-cto-dev93**
+  r-cai-fleet98-hook-ownership mandates kebab-case for hook descriptions but r-cto-dev93 lacks explicit file extension naming rules
+- _(discovery | 2026-05-10)_ **LiteLLM cleanly shuts down after handling single health check request**
+  Server initializes 31 models and MLflow callbacks, handles one 401 health check, then immediately executes clean shutdown sequence
+- _(discovery | 2026-05-10)_ **LiteLLM Makefile implementation details and successful startup confirmed**
+  LiteLLM started on port 4000 via start_server macro with PostgreSQL backend and Prisma migrations
+- _(discovery | 2026-05-10)_ **LiteLLM service completely stopped - no processes on ports 4000 or 9748**
+  Previous LiteLLM instance on port 9748 (PID 57656) no longer running; system ready for fresh start
+- _(discovery | 2026-05-10)_ **PR 1824 blocked despite passing CI checks**
+  PR 1824 in tne-plugins repo shows BLOCKED merge state but all CI checks pass
+- _(discovery | 2026-05-10)_ **No general kebab-case vs snake_case convention documented**
+  Hook naming ethos mandates kebab-case but no general file naming case convention exists in code ethoses
+- _(discovery | 2026-05-10)_ **GitHub Actions Claude review workflows failing due to missing OIDC permissions**
+  Claude Code Review and Security Analysis actions fail because workflows lack id-token: write permission
+- _(discovery | 2026-05-10)_ **Root cause of 1Password prompts during Claude Code startup**
+  oh-my-zsh 1password plugin runs `op completion zsh` during shell initialization, triggered by Claude Code hooks
+- _(discovery | 2026-05-10)_ **Fresh LiteLLM instance on port 4000 still fails after clearing stale processes**
+  New LiteLLM process starts with PID 165 but port 4000 remains unreachable after 8 seconds
+- _(discovery | 2026-05-10)_ **LiteLLM already running on port 9748 causes port 4000 startup to fail**
+  Existing LiteLLM instance on port 9748 prevents new instance from starting on port 4000
+- _(discovery | 2026-05-10)_ **Claude Code hooks configuration empty despite 1Password prompts**
+  Investigation revealed no hooks configured in settings files while 1Password access requests occur at startup
+- _(discovery | 2026-05-10)_ **gitstatus binary present in macOS cache directory**
+  Powerlevel10k's gitstatus daemon binary exists at standard macOS location
+- _(discovery | 2026-05-10)_ **LiteLLM proxy repeatedly starts then immediately shuts down**
+  LiteLLM on port 4000 completes startup but terminates within seconds for unknown reason
+- _(discovery | 2026-05-10)_ **LiteLLM service confirmed not running on port 4000**
+  Netcat port check shows port 4000 is down, indicating LiteLLM proxy is stopped
+- _(discovery | 2026-05-10)_ **ai-open Makefile target already exists in include.ai.mk**
+  make ai-open opens LiteLLM, MLflow, Temporal, and CCR consoles in Chrome for any running service
+- _(discovery | 2026-05-10)_ **make ai-open dry-run confirms proper target expansion**
+  Target expands to four conditional Chrome launches with netcat port checks for LiteLLM, MLflow, Temporal, CCR
+- _(discovery | 2026-05-10)_ **Shared AI Makefile defines open_server and port_ready helper functions**
+  include.ai.mk provides reusable open_server function to launch service UIs in Chrome with port validation
+- _(discovery | 2026-05-10)_ **Bin directory uses modular Makefile system with shared includes**
+  Project at /Users/rich/ws/git/src/bin uses Makefile v0.9 with org-specific includes from shared lib directory
+- _(discovery | 2026-05-10)_ **LiteLLM proxy running on port 4000 with authentication required**
+  LiteLLM service is up and responding but requires API key; no ai-open console script exists
+- _(discovery | 2026-05-10)_ **claude-mem bun worker inherits environment variables triggering 1Password prompts**
+  Child processes including claude-mem bun worker inherit ANTHROPIC_API_KEY causing op:// reference resolution and 1Password authentication prompts
+- _(discovery | 2026-05-10)_ **nohup env pattern successfully keeps LiteLLM alive and serving on port 4000**
+  Process 20400 survives and port 4000 accepts connections after 20 seconds using nohup with env for inline variables
+- _(discovery | 2026-05-10)_ **LiteLLM process survives 15 seconds with orphan pattern but port never binds**
+  Process 11840 confirmed alive for 15 seconds but port 4000 remains unresponsive suggesting bind failure not immediate shutdown
+- _(discovery | 2026-05-10)_ **LiteLLM port 4001 fully operational in foreground confirming orphan pattern as root cause**
+  Process 963 serving on port 4001 with successful connection tests proving detachment mechanism causes shutdown not application
+- _(discovery | 2026-05-10)_ **LiteLLM remains stable in foreground mode without shutdown signals**
+  Foreground LiteLLM on port 4001 runs for 15+ seconds with no errors, exceptions, budget warnings, or shutdown messages
+- _(discovery | 2026-05-10)_ **LiteLLM survives in foreground but fails when orphaned in background**
+  Process runs successfully for 12+ seconds in foreground mode but shuts down within seconds when detached with orphan pattern
+- _(discovery | 2026-05-10)_ **LiteLLM shuts down immediately after startup despite stdin redirect**
+  Process survives orphaning but receives shutdown signal moments after binding to port despite stdin redirected to /dev/null
+- _(discovery | 2026-05-10)_ **LiteLLM port 4000 down despite successful startup in logs**
+  Port check 60 seconds after startup shows LiteLLM unavailable despite log showing Uvicorn running successfully
+- _(discovery | 2026-05-10)_ **LiteLLM startup time exceeds 5-second port readiness timeout**
+  LiteLLM successfully starts but takes 6+ seconds due to Prisma migrations, causing false negative in port check
+- _(discovery | 2026-05-10)_ **AI local stack startup reveals LiteLLM port check failure**
+  Make ai-local successfully starts all sidecars except LiteLLM which fails port readiness check after 5s
+- _(discovery | 2026-05-10)_ **LiteLLM configured for mixed-auth with Claude Code Max plan OAuth pass-through**
+  Config enables subscription model routing while preserving OAuth tokens and adding observability layer
+- _(discovery | 2026-05-10)_ **LiteLLM process 50551 shuts down immediately after successful startup without error**
+  Server completes initialization and prints ready message but terminates with no requests logged
+- _(discovery | 2026-05-10)_ **Shell command parsing error in LiteLLM startup due to start_server macro invocation**
+  Auth command not found error occurs between server shutdown and restart attempts
+- _(discovery | 2026-05-10)_ **LiteLLM proxy starts successfully but shuts down after 401 authentication errors**
+  Server completes migrations and starts on port 4000 but immediately gets auth failures
+- _(discovery | 2026-05-10)_ **Multi-tier AI development environment with cost-optimized routing strategies**
+  Build system provides four AI entry points with different cost and authentication models
+- _(discovery | 2026-05-10)_ **LiteLLM virtual key pass-through enables OAuth token routing without API key exposure**
+  Mixed-auth mode routes Claude Code OAuth through LiteLLM proxy using master key validation pattern
+- _(discovery | 2026-05-10)_ **AI development environment build system structure discovered**
+  Makefile includes modular AI tooling from lib/include.ai.mk with server orchestration targets
+- _(discovery | 2026-05-10)_ **Zsh configuration uses Oh My Zsh with Powerlevel10k and robbyrussell theme**
+  User's .zshrc has instant prompt enabled and robbyrussell theme configured
+- _(discovery | 2026-05-10)_ **Makefile ethos standards for include.ai.mk**
+  Discovered r-cto-dev98-makefile ethos governing Makefile conventions including SHELL declaration, variable defaults, target naming, and composition patterns
+
+<!-- delta merge @ 2026-05-10 21:25 UTC -->
+
+- _(discovery | 2026-05-10)_ **Current ~/ws/ workspace layout surveyed before reorganization**
+  Workspace has cache/, data/, and git/ directories with tne-data, temporal, and presents subdirectories under data/.
+
+<!-- delta merge @ 2026-05-11 17:10 UTC -->
+
+- _(discovery | 2026-05-10)_ **LiteLLM still failing in make ai-local target**
+  make ai-local command continues to fail with litellm component issue despite previous fixes
+- _(discovery | 2026-05-10)_ **LiteLLM port binding conflict with orphaned processes**
+  LiteLLM process 95318 bound to wrong port 35578 while orphaned process 20422 holds port 4000
+- _(discovery | 2026-05-10)_ **PR #34 CI failures due to GitHub Actions runner starvation**
+  CI checks failed because jobs waited 24 hours for a runner, not due to test failures
+- _(discovery | 2026-05-10)_ **LiteLLM startup logic not found in install-ai.sh or main Makefile**
+  install-ai.sh handles configuration only; actual setsid backgrounding command located elsewhere in included makefiles
+- _(discovery | 2026-05-10)_ **Configuration inconsistencies found in include.ai.mk**
+  WS_DIR has typo (wsn not ws), TEMPORAL_DB uses legacy path, MLFLOW_DIR reference needs update
+- _(discovery | 2026-05-10)_ **Pre-migration workspace state confirmed**
+  Database and log directories do not exist; mlflow.db confirmed in legacy location ~/ws/git/src/bin/
+
+<!-- delta merge @ 2026-05-12 10:12 UTC -->
+
+- _(discovery | 2026-05-11)_ **Confirmed cto-dev21-stamp-skills.sh does not exist in repository**
+  Only four cto-dev21 stamp scripts exist; per-skill hash stamping script never created
+- _(discovery | 2026-05-11)_ **Per-skill hash stamping script missing or not executable**
+  cto-dev21-stamp-skills.sh not found or lacks execute permissions during version stamp workflow
+- _(discovery | 2026-05-11)_ **PR #1842 was already merged before explicit merge command**
+  Pull request for Principle XI ethos update had auto-merged or been merged externally
+- _(discovery | 2026-05-11)_ **install-ai.sh creates generic lms-local fallback only**
+  Script generates single lmstudio entry pointing to openai/local, not per-model lms-\* registrations
+- _(discovery | 2026-05-11)_ **LMStudio and litellm use different model naming conventions**
+  lms ls includes vendor prefixes while litellm config uses lms- prefix without vendor path
+- _(discovery | 2026-05-11)_ **LiteLLM requires OPENAI_API_KEY for LMStudio endpoints**
+  LiteLLM's LMStudio integration fails without OPENAI_API_KEY environment variable configuration
+- _(discovery | 2026-05-11)_ **LiteLLM data transmission to LMS investigation initiated**
+  User suspects LiteLLM is not sending data to LMS monitoring system
+- _(discovery | 2026-05-11)_ **start_server_double_fork uses setsid and inline environment variables for process isolation**
+  Macro spawns isolated background processes via setsid with double-fork, passing environment variables inline before command, not via shell export inheritance
+- _(discovery | 2026-05-11)_ **LiteLLM server starts without LM_STUDIO_API_TOKEN environment variable**
+  litellm target spawns server with only ANTHROPIC_API_KEY and DATABASE_URL, missing LM_STUDIO_API_TOKEN needed for LM Studio communication
+- _(discovery | 2026-05-11)_ **ai-local Make target orchestrates sidecar services without visible token export**
+  ai-local target depends on postgres, redis, mlflow, litellm, temporal, ccr, and lms-server but no LM_STUDIO_API_TOKEN export found in target definition
+- _(discovery | 2026-05-11)_ **LiteLLM mixed-auth architecture routes Claude models to Anthropic cloud**
+  Configuration intentionally sends Claude models to cloud using Max plan OAuth while local models use LM Studio
+- _(discovery | 2026-05-11)_ **LiteLLM routing requests to cloud services**
+  LiteLLM is processing requests but routing traffic to cloud endpoints instead of local infrastructure
+- _(discovery | 2026-05-11)_ **LiteLLM observability and provider configuration in install-ai.sh**
+  LiteLLM routes to MLflow for observability and includes LM Studio at localhost:1234/v1
+- _(discovery | 2026-05-11)_ **LiteLLM proxy routes to local LM Studio models**
+  LiteLLM proxy config includes 12 lms-\* models routing to localhost:1234 LM Studio instance
+- _(discovery | 2026-05-11)_ **TNE plugin installed in marketplace subdirectory**
+  TNE plugin located in marketplaces/tne-plugins/ rather than plugins/tne/
+- _(discovery | 2026-05-11)_ **Claude Code documentation URL structure and /plugin command verification attempt**
+  Three redirects traced documentation from docs.anthropic.com to code.claude.com; overview page fetched but specific /plugin commands not yet found
+- _(discovery | 2026-05-11)_ **Claude Code plugin commit pinning design rationale and development workflow**
+  Subagent research revealed plugin SHA pinning ensures reproducibility; no auto-update exists; worktrees enable local development
+- _(discovery | 2026-05-11)_ **Researched Claude Code plugin management documentation**
+  Fetched documentation on plugin caching, commit pinning, and auto-update mechanisms
+- _(discovery | 2026-05-11)_ **LiteLLM launched by claude-mem observer system not Claude Code hooks**
+  Latest op run litellm process cwd is claude-mem/observer-sessions indicating supervisor manages litellm lifecycle with periodic restarts
+- _(discovery | 2026-05-11)_ **Multiple litellm instances running concurrently with port 4000 contention**
+  Five separate op run litellm processes active with launchd parent competing for port 4000 causing startup delays and instability
+- _(discovery | 2026-05-11)_ **SessionStart hook monitors litellm but does not launch it; Stop hook kills port 4000**
+  session-start-cai-dispatcher marks litellm as externally managed with no auto-start, while stop-cai-litellm sends SIGTERM to port 4000 listener on session end
+- _(discovery | 2026-05-11)_ **LiteLLM lifecycle managed by TNE plugin session hooks**
+  Claude Code SessionStart hook launches litellm via op run and Stop hook terminates it when session ends
+- _(discovery | 2026-05-11)_ **LITELLM_MASTER_KEY requires login shell via op inject but Makefile uses non-login bash**
+  install-ai.sh configures secrets via op inject in login shells but Makefile litellm target uses non-interactive bash losing secret injection
+- _(discovery | 2026-05-11)_ **LiteLLM shutdown was clean but lacked LITELLM_MASTER_KEY configuration**
+  Log shows orderly Uvicorn shutdown sequence and critical warning that LITELLM_MASTER_KEY was not set at startup
+- _(discovery | 2026-05-11)_ **LiteLLM process died when op run parent exited**
+  Both op run and litellm processes terminated, confirming litellm lifecycle is bound to op run parent process
+- _(discovery | 2026-05-11)_ **LiteLLM launched via Makefile double-fork daemonization pattern**
+  Makefile litellm target uses start_server_double_fork macro to launch litellm as background daemon with database and API key configuration
+- _(discovery | 2026-05-11)_ **LiteLLM runs as launchd service with 1Password secret injection**
+  op run litellm process is launched directly by launchd as system service, not via Makefile or shell session
+- _(discovery | 2026-05-11)_ **LiteLLM cold start binds to temporary port before moving to target port**
+  LiteLLM process initially listens on port 30950 during startup, then transitions to port 4000 after approximately 21 seconds
+- _(discovery | 2026-05-11)_ **Makefile ai-run target routes all API calls through LiteLLM proxy**
+  Make target configures environment variables to redirect Anthropic and OpenAI SDK calls to local LiteLLM proxy with master key authentication
+- _(discovery | 2026-05-11)_ **Python litellm child process running but not binding to port 4000**
+  Process exists as child of op run wrapper but fails to open network socket, port remains closed
+- _(discovery | 2026-05-11)_ **op run litellm processes spawned from Claude Code sessions, not system automation**
+  Process environment reveals AI_AGENT=claude-code and CLAUDE_MEM variables, indicating harness-spawned processes later orphaned
+- _(discovery | 2026-05-11)_ **Multiple orphaned op run litellm processes found, source of launch remains unidentified**
+  Two separate op run wrapper processes discovered running simultaneously, but no configuration files reference litellm startup
+- _(discovery | 2026-05-11)_ **LiteLLM is being launched through 1Password CLI wrapper "op run" with launchd parent**
+  Process snapshot reveals op run wrapper managing litellm execution, orphaned to launchd as parent process
+- _(discovery | 2026-05-11)_ **SIGTERM source not from Claude Code hooks, launchd, or crontab**
+  Investigation ruled out common automation sources, signal must originate from different process or system mechanism
+- _(discovery | 2026-05-11)_ **LiteLLM is terminated by external SIGTERM signal, not internal failure**
+  Signal trap confirmed process receives SIGTERM from external source, exits with code 143
+- _(discovery | 2026-05-11)_ **LiteLLM logs show no error before spontaneous shutdown, only MASTER_KEY warning**
+  Service logs successful startup and immediate shutdown with no failure messages or exceptions between them
+- _(discovery | 2026-05-11)_ **LiteLLM spontaneously shuts down after 10-15 seconds without external trigger**
+  Service consistently dies on its own after brief operation period, unrelated to prisma operations
+- _(discovery | 2026-05-11)_ **LiteLLM sometimes survives prisma db push when given sufficient initialization time**
+  Service survived prisma database operations after 8 second stabilization period, showing timing-dependent behavior
+- _(discovery | 2026-05-11)_ **LiteLLM runs stably with empty ANTHROPIC_API_KEY, ruling out auth as shutdown cause**
+  Service survived 12 seconds with empty API key, confirming prisma database interference is the actual issue
+- _(discovery | 2026-05-11)_ **prisma db push kills running LiteLLM by interfering with shared PostgreSQL database**
+  Running prisma db push against litellm database while service is running causes immediate shutdown
+- _(discovery | 2026-05-11)_ **LiteLLM shuts down gracefully after first health check during make litellm**
+  Service starts successfully, responds to one readiness check, then immediately initiates graceful shutdown
+- _(discovery | 2026-05-11)_ **LiteLLM repeatedly crashes after startup due to Prisma schema errors**
+  Log analysis shows 33 startups vs 32 shutdowns with Prisma field errors causing immediate crashes
+- _(discovery | 2026-05-11)_ **Database schema already in sync despite Prisma client errors**
+  Manual prisma db push revealed database has correct schema, client regeneration likely fixed the errors
+- _(discovery | 2026-05-11)_ **LiteLLM Prisma client out of sync with database schema**
+  Database has required columns but generated Prisma client cannot find them
+- _(discovery | 2026-05-11)_ **LiteLLM experiencing restart cycles due to Prisma schema field error**
+  LiteLLM repeatedly crashes with field not found error despite field existing in schema
+- _(discovery | 2026-05-11)_ **LiteLLM process count query initiated**
+  User investigating number of running LiteLLM instances in the system
+- _(discovery | 2026-05-11)_ **LiteLLM multi-process architecture discovered through process inspection**
+  LiteLLM spawns multiple worker processes (3 by default) via uvicorn/gunicorn fork model
