@@ -535,7 +535,7 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 	# MLflow observability callback
 	config_set_yaml "$LITELLM_CFG" '.litellm_settings.success_callback[0]' '"mlflow"'
 	config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_tracking_uri' "\"http://localhost:${MLFLOW_PORT}\""
-	config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_experiment_name' '"ai-cli-usage"'
+	config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_experiment_name' '"ai-usage"'
 
 	# Provider model_list entries — keyed by PROVIDERS list token
 	# Priority: qwen > kimi > glm > minimax > gemini > claude > codex > lmstudio > ollama
