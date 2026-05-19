@@ -2,6 +2,10 @@
 
 ## Shipped
 
+- **2026-05-11** `r-cdo98` Principle XI merged (PR #1842) — codified `lms/vendor/model` naming for LMStudio models in litellm; namespace-safe, mirrors `lms ls` directory structure
+- **2026-05-11** Plugin edit guard extended (PRs #1843/#1844) — `pre_tool_cai_plugin_edit_guard.py` now blocks all Edit/Write to `~/.claude/`; directs users to edit source at `~/ws/git/src/sys/tne-plugins`; fleet at v0.9-beta10+2568 (1107 skills)
+- **2026-05-11** CCR removed from `make ai-local` dependency chain — `ai-local` now starts: postgres, redis, mlflow, litellm, temporal, set-gpu-max-memory, lms-server; CCR remains available via `make ccr` or `make ai`
+
 - **2026-05-10** `zsh/p10k gitstatus` fix — diagnosed `[ERROR]: gitstatus failed to initialize` caused by stale p10k instant prompt cache after `.zshrc` edits; cleared cache to resolve; added staleness check to `~/.zshrc` and `install-zsh.sh` (via `config_mark` idempotent block) so new installs auto-clear stale cache on startup
 
 - **2026-05-09** `hooks.json` ktap SessionStart timeout fix — increased `session_start_cio_services.sh` timeout 10→60s so `uv run` cold-start completes; PR #1809 merged to tne-plugins main
@@ -19,13 +23,16 @@
 - **install-claude.sh** — CCR provider updates, unstaged (M) in bin repo, not yet committed
 - **install-mise.sh** — staged (M) in bin repo, not yet committed
 - **install-markdown.sh** — unstaged (M) in bin repo, not yet committed
-- **Task #1** — Run `p-cto5-rank-ccr-models` to apply live CCR model selection (prereq: `/plugin reload tne-plugins`)
-- **PR #1806** — CCR URL trailing slash fix in `_session_start_cai_session_init.py` — status unknown, check if merged
-- **MLflow auto-start** — verify on next session start; timeout fix (PR #1809) may have resolved it
+- **Run p-cto5-rank-ccr-models** — refresh CCR model selection (prereq: `/plugin reload tne-plugins`)
+- **PR #21** (tne-ai/bin) — check status, merge if open
+- **PR #1825** (tne-plugins) — r-cto-dev109/110 ethos skills — check status, merge if open
+- **MLflow auto-start** — verify on next session start
 
 ## Known Issues
 
 - markdownlint-cli2 (v0.21.0 pinned in pre-commit) conflicts with prettier on some TNE-CONTEXT markdown files — loop resolved each session by running both to convergence before committing
+- `scripts/cai-umb-write.py` not yet created — p-cai-mem2 concurrent-safe write protocol falls back to direct Edit/Write tools
+- `cto-dev21-stamp-skills.sh` missing from tne-plugins — per-skill hash stamping step silently skipped during version bump; plugin-level stamp still works
 
 ## Upcoming
 
@@ -410,3 +417,10 @@
   LiteLLM now receives LM_STUDIO_API_TOKEN and 8 other provider API keys, fixing authentication failures with local and cloud AI providers
 - _(bugfix | 2026-05-11)_ **Added automatic database migration to LiteLLM Makefile target**
   Makefile now runs prisma db push after prisma generate to sync database with schema changes
+
+<!-- delta merge @ 2026-05-16 19:07 UTC -->
+
+- _(change | 2026-05-12)_ **Removed orphaned bump-v0.9-rc1 worktree directory**
+  Deleted unregistered worktree directory and attempted branch deletion to clean up filesystem debris
+- _(change | 2026-05-12)_ **Version bump worktree created for v0.9-rc1**
+  Git worktree created in tne-plugins repository for version bump to v0.9-rc1 release candidate.

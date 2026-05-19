@@ -40,6 +40,31 @@ See `~/ws/git/src/sys/tne-plugins/README.md` for CAI Workflow Gate, Milieu, and 
 
 Router slot assignments: `think`/`longContext` → highest-quality (kimi-k2.5), `default`/`webSearch` → best coding (glm-5.1), `background` → cheapest acceptable (glm-4.7-flash).
 
+## Workspace Layout
+
+Runtime state is separated from git-backed content under `~/ws/`:
+
+| Directory        | Purpose                                         |
+| ---------------- | ----------------------------------------------- |
+| `~/ws/db/`       | Runtime databases (mlflow.db, temporal)         |
+| `~/ws/log/`      | Sidecar logs (litellm, mlflow, ktap)            |
+| `~/ws/tapestry/` | Git-backed authored knowledge (tne-ai/tapestry) |
+| `~/ws/git/src/`  | Source code repositories                        |
+
+Makefile uses `TNE_LOG_DIR`, `TNE_DB_DIR`, `TNE_DATA` env vars. Governed by `r-cto-ops92-workspace-layout` + `d-cto79-workspace-schema`.
+
+## LMStudio ↔ LiteLLM Model Naming
+
+LMStudio models registered in litellm use `lms/vendor/model` naming (e.g. `lms/lmstudio-community/qwen2.5-7b`). This mirrors `lms ls` directory output and is collision-safe with cloud model names. `make lms-sync` auto-registers all installed LMStudio models and creates a size-ordered fallback chain. Governed by `r-cdo98-ai-stack-ethos` Principle XI.
+
+## Sidecar Process Lifecycle
+
+Python ASGI/WSGI servers (LiteLLM, MLflow, ktap) require `setsid` double-fork pattern — `nohup` alone is insufficient. LiteLLM is now managed as a persistent proxy (stop hook removed); it survives across Claude Code sessions. **Do not run `prisma db push` while LiteLLM is running** — it interferes with the shared PostgreSQL database and kills the service.
+
+## Plugin Edit Guard: ~/.claude/ Write Protection
+
+`pre_tool_cai_plugin_edit_guard.py` (tne-plugins hook) blocks any Edit or Write tool call to paths under `~/.claude/`. This covers the plugin cache (`~/.claude/plugins/cache/`) and marketplace clones. Blocked operations show an error directing to the source repo (`~/ws/git/src/sys/tne-plugins`). Shipped in PRs #1843/#1844 (2026-05-11). See also: `d-cai-plugin-source*` skills for RBAC context.
+
 ## Pre-commit Hygiene: Auto-managed Files
 
 Auto-managed local state files (session caches, navigator state) must be in `.gitignore` before first commit. If tracked, pre-commit stashes them before hooks run — with enough accumulated stashes, the stash pop corrupts working tree state and breaks tests. Pattern: add to `.gitignore` + `git rm --cached` immediately.
@@ -61,13 +86,13 @@ Do NOT use `rsync -a --delete` to sync the tne plugin cache. The `--delete` flag
 - _(discovery | 2026-04-19)_ **p-cto7-tune-skill-models exists in design docs but not yet implemented in skill tree**
   Design artifacts for GEPA skill tuning orchestrator completed but corresponding skill plugin not found in tne-plugins directory
 - _(discovery | 2026-04-18)_ **Git index lock blocks stamp commit in tne-plugins submodule**
-  Stamp commit with TNE_CCO11_STAMP exemption failed due to existing index.lock file in submodule.
+  Stamp commit with TNE_CAI_PLUGIN_EDIT exemption failed due to existing index.lock file in submodule.
 - _(discovery | 2026-04-18)_ **Git write-tree failure in pre-commit hooks blocks stamp commits**
   Pre-commit hook execution fails at write-tree stage causing repeated commit failures
 - _(discovery | 2026-04-18)_ **Stamp commit failed despite "done" message due to pre-commit stash conflict**
   Pre-commit hook auto-fixes conflicted with stashed changes causing silent commit failure
 - _(discovery | 2026-04-18)_ **Marketplace stamp script missing, fallback to manual git metadata extraction**
-  Script scripts/cco21-stamp-marketplace.sh does not exist; extracted git metadata manually for marketplace stamping.
+  Script scripts/cto-dev21-stamp-marketplace.sh does not exist; extracted git metadata manually for marketplace stamping.
 - _(discovery | 2026-04-18)_ **Marketplace metadata located at repository root, not plugin level**
   marketplace.json exists at .claude-plugin/marketplace.json but not in plugins/tne/.claude-plugin/ directory.
 - _(discovery | 2026-04-18)_ **Untracked files blocking git rebase in create-d-cto-skill-tuning worktree**
@@ -454,3 +479,42 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   User investigating number of running LiteLLM instances in the system
 - _(discovery | 2026-05-11)_ **LiteLLM multi-process architecture discovered through process inspection**
   LiteLLM spawns multiple worker processes (3 by default) via uvicorn/gunicorn fork model
+
+<!-- delta merge @ 2026-05-16 19:07 UTC -->
+
+- _(discovery | 2026-05-13)_ **TNE-CONTEXT concurrent-safe write script documented but not implemented**
+  p-cai-mem2 skill specifies scripts/cai-umb-write.py for multi-session safety but script is absent
+- _(discovery | 2026-05-13)_ **p-cai-mem2 concurrent-safe UMB write script absent from repository**
+  Skill documents concurrent-safe write protocol but implementation falls back to direct Edit/Write tools
+- _(discovery | 2026-05-12)_ **Submodule manages worktrees in parent's .git/modules directory**
+  All worktree registrations stored in parent repository modules path, with checkout paths in submodule .worktree folder
+- _(discovery | 2026-05-12)_ **tne-plugins repository is a git submodule**
+  Repository .git is a file pointing to parent's modules directory, not a standalone git directory
+- _(discovery | 2026-05-12)_ **No rc1 branch exists for orphaned bump-v0.9-rc1 directory**
+  Directory contains only plugins subdirectory with no git linkage and no corresponding branch in repository
+- _(discovery | 2026-05-12)_ **bump-v0.9-rc1 directory has no .git file and is not a git repository**
+  Directory lacks .git file required for worktree operation; multiple other worktrees are properly registered
+- _(discovery | 2026-05-12)_ **bump-v0.9-rc1 directory is not a registered git worktree**
+  Directory in .worktree/bump-v0.9-rc1 exists but git worktree list shows no registration for it
+- _(discovery | 2026-05-12)_ **Worktree can read git objects but index is missing file entries**
+  Git show command successfully reads plugin.json from worktree but git ls-files shows no entries
+- _(discovery | 2026-05-12)_ **Worktree index missing files despite being at same commit as main repository**
+  Both worktree and main repo at commit c6f8fd05e but worktree git index excludes tracked plugin.json
+- _(discovery | 2026-05-12)_ **Worktree git state doesn't recognize tracked plugin.json**
+  Git checkout from worktree fails with pathspec error despite file being tracked at repository HEAD
+- _(discovery | 2026-05-12)_ **Worktree missing tracked .claude-plugin files**
+  Worktree .claude-plugin directory is empty despite plugin.json and README.md being git-tracked at HEAD
+- _(discovery | 2026-05-12)_ **Current plugin version is v0.9-beta10+2572**
+  TNE plugin.json shows version v0.9-beta10+2572 with 1107 skills and 239.6K total lines.
+- _(discovery | 2026-05-12)_ **Marketplace generator extracts version from plugin descriptions**
+  Version tags like v0.9-rc1 must be present in plugin.json descriptions; the stamper preserves them.
+- _(discovery | 2026-05-12)_ **Version stamping infrastructure uses multiple scripts**
+  Plugin version tracking spans marketplace generation, skill stamping, and README generation scripts.
+- _(discovery | 2026-05-12)_ **Version number discrepancy between plugin.json and git tags**
+  plugin.json contains v0.9-beta10+2568 while latest git tag shows v0.9-beta6
+- _(discovery | 2026-05-12)_ **Repository state investigation for version reversion issue**
+  Local tne-plugins main branch confirmed synchronized with origin/main at commit a379bab79
+- _(discovery | 2026-05-12)_ **tne-plugins at v0.9.0-alpha.4 with recent ProcessWorkflow serialization fix**
+  Current plugin cache based on commit 3aa9b33e6, recent fix serializes parallel step reviews
+- _(discovery | 2026-05-12)_ **p-cai-mem2 skill updated with concurrent-safe write protocol**
+  Skill now documents umb-write.py for multi-session file-lock safety, but script is absent from repo

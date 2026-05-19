@@ -253,9 +253,10 @@ log_verbose "$CCR_CONFIG written and validated OK"
 # LSP plugins are config-only — they tell Claude Code what binary to
 # invoke but do not install it. Binaries must exist in PATH.
 PACKAGE=(
-	claude-code-router  # ccr — model routing proxy for Claude Code
-	jq                  # JSON validator used in Step 5 config validation
-	lua-language-server # lua-lsp plugin: LSP server for Lua
+	claude-code-router                        # ccr — model routing proxy for Claude Code
+	raine/claude-code-proxy/claude-code-proxy # use Kimi/ChatGPT subscription plan (not PAYG) with Claude Code
+	jq                                        # JSON validator used in Step 5 config validation
+	lua-language-server                       # lua-lsp plugin: LSP server for Lua
 )
 log_verbose "Installing brew packages: ${PACKAGE[*]}"
 package_install "${PACKAGE[@]}"
