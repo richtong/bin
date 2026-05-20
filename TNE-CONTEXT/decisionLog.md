@@ -32,6 +32,22 @@
 **Alternatives rejected**: Committing the file on each session (noise in history), adding pre-commit exception (masks root cause)
 **Implications**: Any new auto-managed local state files (session caches, last-seen markers) must be added to .gitignore before first commit
 
+## [2026-05-10] — setsid over nohup for session-persistent sidecars
+
+**Decision**: Use `setsid bash -c "cmd </dev/null >>log 2>&1" &>/dev/null &` for LiteLLM in session hook, not `nohup`
+**Context**: Claude Code sends SIGTERM to child processes when a bash tool call exits; LiteLLM was dying on every tool call. `nohup` only protects against SIGHUP (terminal disconnect), not SIGTERM from parent process group
+**Rationale**: `setsid` creates a new process session detached from the parent's process group — survives both session-end and tool-call exit
+**Alternatives rejected**: `nohup` (wrong signal), `disown` (only disowns from shell job table, still in same process group)
+**Implications**: All session-persistent sidecars in hooks should use `setsid`, not `nohup`
+
+## [2026-05-10] — Hook .sh files use kebab-case, not snake_case
+
+**Decision**: All hook files (`.sh` and `.py`) use kebab-case filenames — enforced by r-cai-fleet98 Principle I
+**Context**: Two hook files were named with underscores (`session_start_cio_services.sh`) violating the hook naming formula
+**Rationale**: The Principle I formula (`<event>-<cxo>-<description>.<ext>`) is all-kebab; `.py` hook files are not importable modules so snake_case is never required
+**Alternatives rejected**: snake_case for `.sh` (violates Principle I), snake_case for `.py` hooks (they're hooks not modules)
+**Implications**: Any new hook file must use hyphens throughout regardless of extension; r-cai-fleet98 Principle I is the enforcement gate
+
 <!-- delta merge @ 2026-04-25 11:14 UTC -->
 
 - _(decision | 2026-04-18)_ **CCR Arena Profiles Feature Design**

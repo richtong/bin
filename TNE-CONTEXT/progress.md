@@ -172,6 +172,16 @@
 - _(change | 2026-04-17)_ **Added config.local.yaml to gitignore**
   Navigator's auto-managed local state file now excluded from git tracking alongside nav-cache.json
 
+<!-- delta merge @ 2026-05-10 19:55 UTC -->
+
+- _(bugfix | 2026-05-10)_ **LiteLLM setsid fix — PR #1824 merged**
+  Switched `session-start-cio-services.sh` from `nohup` to `setsid` + added `DATABASE_URL` + `--host 127.0.0.1`; LiteLLM now survives session-end SIGTERM and binds correctly to port 4000
+- _(change | 2026-05-10)_ **Hook files renamed snake_case → kebab-case — PR #1826 merged**
+  `session_start_cio_services.sh` → `session-start-cio-services.sh`; `session_start_cio_register_watchdogs.sh` → `session-start-cio-register-watchdogs.sh`; hooks.json updated; r-cai-fleet98 ethos updated to reference Principle I instead of restating it
+- _(change | 2026-05-10)_ **settings.local.json rebuilt — 310 one-off entries → ~80 clean wildcard rules**
+  Accumulated entries from "Allow" clicks deduplicated and replaced with broad wildcard rules
+- _(change | 2026-05-10)_ **Stamp pushed v0.9-rc1+2531 · 1102 skills · 238.8K lines**
+
 <!-- delta merge @ 2026-05-10 13:08 UTC -->
 
 - _(feature | 2026-05-10)_ **Created r-cto-dev105-dotfiles ethos for chezmoi-managed dotfiles**

@@ -104,26 +104,26 @@ log_verbose "Install fzf after vi-mode as the Ctrl-R conflict"
 # ubuntu
 # azure  # completions
 
-# # oh-my-zsh will utter it is in asdf so suppress the warning
-# these must be plugins and vi-mode must be before rg
-# zsh-navigation-tools as OMZP breaks history
-# vi-mode as OMZP keeps interactive history from showing up
-# These must stay as Oh my zsh plugins and not Zinit ones
+# Plugins are split into two lists: zinit-compatible (lazy load) and zinit-broken (native OMZ only).
+# Periodically verify the zinit-broken list — some may be fixed in newer zinit/OMZ versions.
+# Last verified: 2026-05-10. Search: "zinit OMZP::<plugin> error site:github.com" to recheck.
+#
+# ZINIT-BROKEN: these must load via native OMZ plugins+=() because zinit breaks them.
+# Verified broken as of 2026-05-10 (see tne-plugins/BUGS.md for root causes):
 OMZ_PLUGIN+=(
-	vi-mode              #  must be before rg and if zinit then ^R list not shown
-	emoji                # generates an OMZP::emoji error
-	encode6              # generates an OMZP::encode6 error
-	git-escape-magic     # generates an OMZP::git-escape-magic error
-	macos                # generates an OMZP::macos error
-	rg                   # generates an OMZP::rg error
-	wd                   # generates an OMZP::wd error
-	zsh-navigation-tools # if OMZP causes history not found
-
+	vi-mode              # zinit wait deferred load breaks Ctrl-R history ordering (must precede fzf)
+	macos                # missing $ZSH_CACHE_DIR/completions when loaded via zinit
+	wd                   # multi-file plugin; zinit only fetches one file (needs _fix-omz-plugin workaround)
+	zsh-navigation-tools # incomplete file fetch via zinit causes "history not found"
 )
+# Candidates for migration to zinit (were broken, no longer confirmed broken as of 2026-05-10):
+# emoji, encode6, git-escape-magic, rg — move to PLUGIN+=() below if they work for you
 
-# these can be zinit plugins
+# ZINIT-COMPATIBLE: all other plugins load lazily via zinit (faster startup).
+# Do NOT add plugins here that are in OMZ_PLUGIN above — that is a duplicate.
+# Rule: if a plugin works via zinit, it belongs here, not in OMZ_PLUGIN.
 PLUGIN+=(
-	vi-mode # vi-mode overwrites ^r so it must come before fzf
+	# vi-mode is in OMZ_PLUGIN (zinit-broken) — do not add here
 	# 1password loaded separately below with [[ -o interactive ]] guard —
 	# the omz plugin runs `op completion zsh` which triggers 1Password biometric
 	# auth even in non-interactive login shells (e.g. claude-mem hook uses
