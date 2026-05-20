@@ -109,12 +109,12 @@ jobs:
           node-version: "24"
       - name: Install markdownlint-cli
         run: npm install -g markdownlint-cli
-      - name: Enable Homebrew
-        uses: Homebrew/actions/setup-homebrew@master
       - name: Install hadolint and shellcheck
-        uses: tecolicom/actions-use-homebrew-tools@v1
-        with:
-          tools: hadolint shellcheck
+        run: |
+          sudo apt-get install -y shellcheck
+          HADOLINT_VERSION=v2.12.0
+          curl -sSL "https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}/hadolint-Linux-x86_64" \
+            -o /usr/local/bin/hadolint && chmod +x /usr/local/bin/hadolint
 
       # https://github.com/pre-commit/action
       # if you are using public repo then you can use pre-commit.ci

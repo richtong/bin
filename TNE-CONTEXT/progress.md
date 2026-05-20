@@ -19,6 +19,7 @@
 
 ## In Flight
 
+- **OSS LLM loader decision** — `tne-20260519-oss-local-llm-loader-stack-oss-decision.md` written; verdict: llama.cpp (9/10 USE-AS-IS), Ollama (8/10 USE-AS-IS), LM Studio (5/10 GUI-only)
 - **install-tne.sh** — new file, staged (A) in bin repo, not yet committed
 - **install-claude.sh** — CCR provider updates, unstaged (M) in bin repo, not yet committed
 - **install-mise.sh** — staged (M) in bin repo, not yet committed

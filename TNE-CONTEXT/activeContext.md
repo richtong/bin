@@ -41,6 +41,12 @@ Bin repo cleanup (2026-05-13). Four install scripts pending commit. AI stack sta
 
 **Focus**: `make local` — bin repo cleanup. Loading context, reviewing pending install script commits (install-tne.sh, install-claude.sh, install-mise.sh, install-markdown.sh). Session named "make local".
 
+## Current Session (2026-05-19)
+
+<!-- session: unnamed:79200486 -->
+
+**Focus**: Exploratory — OSS LLM loader evaluation (llama.cpp/Ollama/LM Studio) for Apple Silicon + KV caching. Fleet skill prefix orientation (p-, d-, u-, w-, r-, e-). Context loaded via p-cai-mem2.
+
 <!-- p-cpo4 feature ideas (preserved from prior session) -->
 
 Key ideas to incorporate into p-cpo4 ethos pyramid feature before shipping:
