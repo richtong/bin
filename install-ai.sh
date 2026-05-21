@@ -84,7 +84,9 @@ PACKAGE+=(
 	# claude-code-router      # moved to install-claude.sh
 	# claude-code-templates   # redundant with plugin marketplace and superpowers plugin
 	# claude-squad            # moved to install-claude.sh
-	codex # openai cli tool
+	cliproxyapi                               # CLIProxyAPI — bridges codex/gemini CLI as OpenAI endpoint (:8080)
+	codex                                     # openai cli tool
+	raine/claude-code-proxy/claude-code-proxy # bridges kimi Coding Plan as Anthropic endpoint (:3457)
 	# comfyui                 # ComfyUI - local audio/video
 	# cursor                  # pair programming using VScode, takes over the $(code)
 	ffmpeg        # needed by open-webui and whisper
@@ -620,6 +622,88 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 	log_verbose "litellm_config.yaml: upserted routellm entry"
 
 	log_verbose "litellm_config.yaml written to $LITELLM_CFG"
+
+	# ── llama-server (lls/*): presets INI + LiteLLM model entries + lls/auto fallback ──
+	# Discovers models via `lms ls --json` (CLI > filesystem scan, r-cto-dev114).
+	# Filters to GGUF-format LLMs only — llama-server cannot load safetensors.
+	# Each model: modelKey (vendor/name) → lls/vendor/name in LiteLLM;
+	#             selectedVariant contains the GGUF filename used as the preset header.
+	# llama-presets.ini pins ctx-size=100000 (matches Sonnet), flash-attn, KV quant.
+	# lls/auto: alias to the smallest GGUF with the full fallback chain (opt-in escalation).
+	# All writes are idempotent: INI sections by header, model_list by model_name.
+	LLS_PRESETS="$HOME/.config/litellm/llama-presets.ini"
+	LLS_PORT="${LLS_PORT:-8081}"
+	LLS_CTX=100000
+	LMS_CACHE="$HOME/.cache/lm-studio/models"
+	mkdir -p "$(dirname "$LLS_PRESETS")"
+
+	if ! command -v lms >/dev/null 2>&1; then
+		log_warning "lms CLI not found — skipping llama-server setup (install LM Studio)"
+	else
+		# Read GGUF LLMs from lms CLI; safetensors are LM Studio-only, skip for llama-server
+		_lms_json=$(lms ls --json 2>/dev/null | jq '[.[] | select(.type=="llm" and .format=="gguf")]')
+		_lms_count=$(echo "$_lms_json" | jq 'length')
+		log_verbose "lms ls: found $_lms_count GGUF LLMs"
+
+		_lls_fallback_models=()
+		_lls_first_model=""
+
+		while IFS=$'\t' read -r model_key _ _ path; do
+			# variant format: vendor/name@q4_k_m  → GGUF basename = last path component of path
+			# path from lms is relative (e.g. nvidia/nemotron-3-nano-4b); actual file is under
+			# ~/.cache/lm-studio/models/<publisher>/<model>/<file>.gguf — find it.
+			_gguf_file=$(find "$LMS_CACHE" -name "*.gguf" -path "*${path}*" 2>/dev/null | head -1)
+			if [[ -z "$_gguf_file" ]]; then
+				log_warning "lls: no GGUF file found for $model_key — skipping"
+				continue
+			fi
+			_gguf_basename=$(basename "$_gguf_file" .gguf)
+
+			# llama-presets.ini: write section idempotently
+			if ! grep -qF "[$_gguf_basename]" "$LLS_PRESETS" 2>/dev/null; then
+				cat >>"$LLS_PRESETS" <<-EOF
+
+					[$_gguf_basename]
+					model = $_gguf_file
+					ctx-size = $LLS_CTX
+					flash-attn = on
+					cache-type-k = q8_0
+					cache-type-v = q8_0
+				EOF
+				log_verbose "llama-presets.ini: added [$_gguf_basename]"
+			else
+				log_verbose "llama-presets.ini: [$_gguf_basename] already present"
+			fi
+
+			# LiteLLM model entry: lls/vendor/name → openai/<gguf-basename>
+			_lls_name="lls/${model_key}"
+			_entry='{"model_name":"'"$_lls_name"'","litellm_params":{"model":"openai/'"$_gguf_basename"'","api_base":"http://localhost:'"$LLS_PORT"'/v1","api_key":"none","extra_body":{"cache_prompt":true}}}'
+			config_upsert_yaml "$LITELLM_CFG" .model_list model_name "$_entry"
+			log_verbose "litellm_config.yaml: upserted $_lls_name"
+
+			_lls_fallback_models+=("$_lls_name")
+			[[ -z "$_lls_first_model" ]] && _lls_first_model="$_gguf_basename"
+		done < <(echo "$_lms_json" | jq -r '.[] | [.modelKey, .selectedVariant, .quantization.name, .path] | @tsv')
+
+		# lls/auto: points to the first (smallest by lms ls order) GGUF; fallback chain covers all.
+		# Use MODEL=lls/auto to opt into escalation; individual lls/* names load exactly one model.
+		if [[ -n "$_lls_first_model" ]]; then
+			_auto_entry='{"model_name":"lls/auto","litellm_params":{"model":"openai/'"$_lls_first_model"'","api_base":"http://localhost:'"$LLS_PORT"'/v1","api_key":"none","extra_body":{"cache_prompt":true}}}'
+			config_upsert_yaml "$LITELLM_CFG" .model_list model_name "$_auto_entry"
+			log_verbose "litellm_config.yaml: upserted lls/auto → $_lls_first_model"
+		fi
+
+		# router_settings: simple-shuffle + lls/auto fallback chain (idempotent)
+		config_set_yaml "$LITELLM_CFG" '.router_settings.routing_strategy' '"simple-shuffle"'
+		if [[ "$(yq '.router_settings.fallbacks' "$LITELLM_CFG")" == "null" ]] &&
+			[[ ${#_lls_fallback_models[@]} -gt 0 ]]; then
+			_fallback_json=$(printf '%s\n' "${_lls_fallback_models[@]}" | jq -R . | jq -sc '{"lls/auto": .}' | jq -c '[.]')
+			yq -i '.router_settings.fallbacks = '"$_fallback_json" "$LITELLM_CFG"
+			log_verbose "litellm_config.yaml: set lls/auto fallback chain (${#_lls_fallback_models[@]} models)"
+		else
+			log_verbose "litellm_config.yaml: router_settings.fallbacks already set"
+		fi
+	fi
 
 	# ── Verify litellm config entries ────────────────────────────────────────
 	# Check required sections exist and warn on missing env vars
