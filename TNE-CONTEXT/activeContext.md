@@ -39,11 +39,13 @@ AI bridge fixes complete. lib PRs #72 (claude-code-proxy serve fix) and #73 (cli
 <!-- session: fix-ai-bridges:w13t0p0 -->
 
 ## Current Session (2026-05-21)
+
 <!-- session: fix-ai-bridges:w13t0p0 -->
 
 **Focus:** AI subscription bridge fixes for make ai-run MODEL=kimi-k2.6
 
 **Completed:**
+
 - lib PR #71 merged — fixed cliproxyapi hang (nohup background, not foreground start_server_self)
 - lib PR #72 merged — fixed claude-code-proxy start command (serve + PORT env, not kimi start subcommand)
 - lib PR #73 authored — cliproxyapi port 8080→8317, ai-auth uses cliproxyapi -login/-codex-login, ai-run depends on ai
@@ -51,6 +53,7 @@ AI bridge fixes complete. lib PRs #72 (claude-code-proxy serve fix) and #73 (cli
 - Task #3 (test kimi ai-run) completed
 
 **Blockers at session end:**
+
 - lib PR #73 needs merge
 - kimi OAuth token expired — requires interactive: make ai-auth PROVIDER=kimi
 

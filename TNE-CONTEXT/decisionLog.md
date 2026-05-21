@@ -93,6 +93,7 @@
   Created architectural plan for shared start-litellm.sh script to eliminate duplicate launch logic
 
 ## [2026-05-21] — cliproxyapi default port is 8317 not 8080
+
 **Decision**: Set CLIPROXYAPI_PORT=8317 in include.ai.mk
 **Context**: ai-warn-bridges checked :8080 but cliproxyapi binds :8317 per /opt/homebrew/etc/cliproxyapi.conf
 **Rationale**: Port must match the config file default; checking wrong port caused false "bridge down" on every make ai run
@@ -100,6 +101,7 @@
 **Implications**: Any litellm config referencing cliproxyapi must use port 8317
 
 ## [2026-05-21] — claude-code-proxy kimi bridge start command
+
 **Decision**: Use `PORT=$(KIMI_CLAUDE_PROXY_PORT) claude-code-proxy serve` not `claude-code-proxy kimi start`
 **Context**: `kimi start` is not a valid subcommand — displays help and exits without binding a port
 **Rationale**: `serve` is the only run command; port injected via PORT env var
@@ -107,6 +109,7 @@
 **Implications**: Any script starting the kimi bridge must use `PORT=3457 claude-code-proxy serve`
 
 ## [2026-05-21] — make ai-run depends on make ai
+
 **Decision**: Added `ai-run: ai` as a Make dependency
 **Context**: Users had to run make ai separately before make ai-run; easy to forget
 **Rationale**: make is idempotent for already-running services; safe to call ai every time

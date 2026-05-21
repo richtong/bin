@@ -659,23 +659,24 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   LiteLLM process 95318 bound to wrong port 35578 while orphaned process 20422 holds port 4000
 
 <!-- delta merge @ 2026-05-21 07:39 UTC -->
-- *(discovery | 2026-05-21)*  **LiteLLM proxy mixed-auth configuration for Claude Code Max plan**
+
+- _(discovery | 2026-05-21)_ **LiteLLM proxy mixed-auth configuration for Claude Code Max plan**
   Configuration implements billing segregation between flat-rate Claude models and PAYG models with observability and caching.
-- *(discovery | 2026-05-21)*  **LiteLLM configuration file locations**
+- _(discovery | 2026-05-21)_ **LiteLLM configuration file locations**
   Discovered multiple LiteLLM config.yaml locations across user config, chezmoi, and project directories
-- *(discovery | 2026-05-21)*  **Located llama-server and litellm configuration in installation scripts**
+- _(discovery | 2026-05-21)_ **Located llama-server and litellm configuration in installation scripts**
   AI infrastructure references found in install-ai.sh, install-1password.sh, and MLflow trace artifacts
-- *(discovery | 2026-05-21)*  **Extracted llama-server cache and capacity configuration parameters**
+- _(discovery | 2026-05-21)_ **Extracted llama-server cache and capacity configuration parameters**
   Documented llama-server CLI parameters for prompt caching, KV cache management, and memory limits from official manual
-- *(discovery | 2026-05-21)*  **Researched liteLLM caching and proxy configuration**
+- _(discovery | 2026-05-21)_ **Researched liteLLM caching and proxy configuration**
   Investigated liteLLM's Redis-based caching system and proxy pass-through parameters for llama.cpp integration
-- *(discovery | 2026-05-21)*  **llama.cpp cache configuration parameters research findings**
+- _(discovery | 2026-05-21)_ **llama.cpp cache configuration parameters research findings**
   Researched llama.cpp cache parameters for prompt caching configuration with litellm integration
-- *(discovery | 2026-05-21)*  **llama-server slot-based KV cache reuse mechanism details**
+- _(discovery | 2026-05-21)_ **llama-server slot-based KV cache reuse mechanism details**
   Slots manage independent KV caches with automatic similarity matching via -sps parameter and manual control via id_slot
-- *(discovery | 2026-05-21)*  **llama.cpp KV cache persistence mechanisms for llama-server**
+- _(discovery | 2026-05-21)_ **llama.cpp KV cache persistence mechanisms for llama-server**
   llama-server uses slot-save-path and cache_prompt API parameter for persistent KV caching, not prompt-cache flags
-- *(discovery | 2026-05-21)*  **llama.cpp advanced memory and caching optimizations**
+- _(discovery | 2026-05-21)_ **llama.cpp advanced memory and caching optimizations**
   Research revealed KV cache data types, mmap/mlock memory management, prompt caching, micro-batching, and Flash Attention features.
-- *(discovery | 2026-05-21)*  **llama.cpp server command-line flags for performance tuning**
+- _(discovery | 2026-05-21)_ **llama.cpp server command-line flags for performance tuning**
   Research identified critical flags for GPU offloading, threading, parallel requests, and continuous batching configuration.
