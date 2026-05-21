@@ -91,3 +91,24 @@
   stop-cai-litellm.sh removed from dispatcher because killing litellm on session close broke shared proxy for concurrent sessions
 - _(decision | 2026-05-10)_ **Canonical LiteLLM launcher to fix port 4000 race condition**
   Created architectural plan for shared start-litellm.sh script to eliminate duplicate launch logic
+
+## [2026-05-21] — cliproxyapi default port is 8317 not 8080
+**Decision**: Set CLIPROXYAPI_PORT=8317 in include.ai.mk
+**Context**: ai-warn-bridges checked :8080 but cliproxyapi binds :8317 per /opt/homebrew/etc/cliproxyapi.conf
+**Rationale**: Port must match the config file default; checking wrong port caused false "bridge down" on every make ai run
+**Alternatives rejected**: Changing cliproxyapi.conf to 8080 — would break existing running instances
+**Implications**: Any litellm config referencing cliproxyapi must use port 8317
+
+## [2026-05-21] — claude-code-proxy kimi bridge start command
+**Decision**: Use `PORT=$(KIMI_CLAUDE_PROXY_PORT) claude-code-proxy serve` not `claude-code-proxy kimi start`
+**Context**: `kimi start` is not a valid subcommand — displays help and exits without binding a port
+**Rationale**: `serve` is the only run command; port injected via PORT env var
+**Alternatives rejected**: --port flag — not supported by claude-code-proxy serve
+**Implications**: Any script starting the kimi bridge must use `PORT=3457 claude-code-proxy serve`
+
+## [2026-05-21] — make ai-run depends on make ai
+**Decision**: Added `ai-run: ai` as a Make dependency
+**Context**: Users had to run make ai separately before make ai-run; easy to forget
+**Rationale**: make is idempotent for already-running services; safe to call ai every time
+**Alternatives rejected**: Checking port health inline in ai-run — less clean than make dependency graph
+**Implications**: make ai-run is now the single entry point; make ai-auth still manual (interactive OAuth)
