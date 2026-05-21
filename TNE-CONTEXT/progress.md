@@ -500,3 +500,11 @@
 
 - **2026-05-21** `make ai` unified — merged `make ai` and `make ai-local` into single target (postgres/redis/mlflow/litellm/temporal/set-gpu-max-memory/lls-start); dropped CCR sidecar; `make ai-run MODEL=kimi-k2.6` routes Claude Code to Kimi via LiteLLM → claude-code-proxy; documented why `--model` bypass works with custom ANTHROPIC_BASE_URL
 - **2026-05-21** tne-plugins batch merge — #2012 ktap 3D fallback, #2026 idna bump, #2029 p-cto-dev0 ProgressiveSkills, #2034 USP-027 LazySkills, #2038 EvolveAttack order fix + w-cko81 — all merged to main; lib main updated
+
+<!-- in-flight sweep 2026-05-21 — removed completed items: install-*.sh committed, PR #21 merged, PR #1825 merged, MLflow verified -->
+
+## In Flight (2026-05-21)
+
+- **p-cpo4 ethos pyramid** — `improve-p-cpo4-impl-pattern` worktree has unpushed commit; `r-cai-ethos5-pyramid`, `p-cai-ethos1-rule-nav`, `d-cpo75-ethos-index`, `r-cai88-ethos-traverse` not yet shipped
+- **p-cto5-rank-ccr-models** — CCR model ranking needs rerun after plugin cache reload (`/marketplace → tne-plugins → Update`)
+- **Test `make ai-run MODEL=kimi-k2.6`** — end-to-end Kimi backend via LiteLLM not yet verified in a real session
