@@ -2,6 +2,8 @@
 
 ## Shipped
 
+- **2026-05-21** `make ai-run MODEL=kimi-k2.6` bridge fixes (lib PRs #72, #73) — fixed two root causes: `claude-code-proxy kimi start` → `PORT=3457 claude-code-proxy serve` (wrong subcommand); CLIPROXYAPI_PORT 8080 → 8317 (matches cliproxyapi.conf default); `make ai-auth` now uses `cliproxyapi -login/-codex-login` for OAuth; `make ai-run` depends on `make ai` so stack auto-starts. Auth token re-auth still required interactively: `make ai-auth PROVIDER=kimi`.
+
 - **2026-05-11** `r-cdo98` Principle XI merged (PR #1842) — codified `lms/vendor/model` naming for LMStudio models in litellm; namespace-safe, mirrors `lms ls` directory structure
 - **2026-05-11** Plugin edit guard extended (PRs #1843/#1844) — `pre_tool_cai_plugin_edit_guard.py` now blocks all Edit/Write to `~/.claude/`; directs users to edit source at `~/ws/git/src/sys/tne-plugins`; fleet at v0.9-beta10+2568 (1107 skills)
 - **2026-05-11** CCR removed from `make ai-local` dependency chain — `ai-local` now starts: postgres, redis, mlflow, litellm, temporal, set-gpu-max-memory, lms-server; CCR remains available via `make ccr` or `make ai`
@@ -508,3 +510,8 @@
 - **p-cpo4 ethos pyramid** — `improve-p-cpo4-impl-pattern` worktree has unpushed commit; `r-cai-ethos5-pyramid`, `p-cai-ethos1-rule-nav`, `d-cpo75-ethos-index`, `r-cai88-ethos-traverse` not yet shipped
 - **p-cto5-rank-ccr-models** — CCR model ranking needs rerun after plugin cache reload (`/marketplace → tne-plugins → Update`)
 - **Test `make ai-run MODEL=kimi-k2.6`** — end-to-end Kimi backend via LiteLLM not yet verified in a real session
+
+<!-- delta merge @ 2026-05-21 07:39 UTC -->
+
+- _(change | 2026-05-21)_ **Enabled prompt caching for llama-server local models**
+  Added cache_prompt: true to seven lls/\* model configurations in LiteLLM proxy config

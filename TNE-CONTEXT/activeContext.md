@@ -8,6 +8,7 @@ llama-server local inference stack complete. `make ai` now starts the full sidec
 
 - **p-cpo4 worktree orphaned** — `improve-p-cpo4-impl-pattern` has 1 unpushed commit + uncommitted deletions; ethos pyramid system (`r-cai-ethos5-pyramid`, `p-cai-ethos1-rule-nav`, `d-cpo75-ethos-index`) not yet shipped
 - Run `p-cto5-rank-ccr-models` to refresh CCR model selection (requires `/marketplace → tne-plugins → Update` first)
+- **lib PR #73 open** — fixes cliproxyapi port 8080→8317, ai-auth gemini/codex OAuth, ai-run→ai dependency chain; needs merge + `make ai-auth PROVIDER=kimi` (token expired)
 
 ## Active Decisions
 
@@ -20,7 +21,6 @@ llama-server local inference stack complete. `make ai` now starts the full sidec
 
 1. Pick up `improve-p-cpo4-impl-pattern` worktree — ship ethos pyramid system (r-cai-ethos5-pyramid, p-cai-ethos1-rule-nav, d-cpo75-ethos-index, r-cai88-ethos-traverse)
 2. Run `p-cto5-rank-ccr-models` after plugin cache reload
-3. Test `make ai-run MODEL=kimi-k2.6` end-to-end
 
 ## Patterns Noticed
 
