@@ -518,3 +518,142 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   Current plugin cache based on commit 3aa9b33e6, recent fix serializes parallel step reviews
 - _(discovery | 2026-05-12)_ **p-cai-mem2 skill updated with concurrent-safe write protocol**
   Skill now documents umb-write.py for multi-session file-lock safety, but script is absent from repo
+
+<!-- delta merge @ 2026-05-21 02:45 UTC -->
+
+- _(discovery | 2026-05-19)_ **llama.cpp b9200 router mode auto-loading behavior**
+  Router discovers models from flat directory, auto-loads on request, returns content in reasoning_content field
+- _(discovery | 2026-05-13)_ **TNE-CONTEXT concurrent-safe write script documented but not implemented**
+  p-cai-mem2 skill specifies scripts/cai-umb-write.py for multi-session safety but script is absent
+- _(discovery | 2026-05-13)_ **p-cai-mem2 concurrent-safe UMB write script absent from repository**
+  Skill documents concurrent-safe write protocol but implementation falls back to direct Edit/Write tools
+- _(discovery | 2026-05-12)_ **Submodule manages worktrees in parent's .git/modules directory**
+  All worktree registrations stored in parent repository modules path, with checkout paths in submodule .worktree folder
+- _(discovery | 2026-05-12)_ **tne-plugins repository is a git submodule**
+  Repository .git is a file pointing to parent's modules directory, not a standalone git directory
+- _(discovery | 2026-05-12)_ **No rc1 branch exists for orphaned bump-v0.9-rc1 directory**
+  Directory contains only plugins subdirectory with no git linkage and no corresponding branch in repository
+- _(discovery | 2026-05-12)_ **bump-v0.9-rc1 directory has no .git file and is not a git repository**
+  Directory lacks .git file required for worktree operation; multiple other worktrees are properly registered
+- _(discovery | 2026-05-12)_ **bump-v0.9-rc1 directory is not a registered git worktree**
+  Directory in .worktree/bump-v0.9-rc1 exists but git worktree list shows no registration for it
+- _(discovery | 2026-05-12)_ **Worktree can read git objects but index is missing file entries**
+  Git show command successfully reads plugin.json from worktree but git ls-files shows no entries
+- _(discovery | 2026-05-12)_ **Worktree index missing files despite being at same commit as main repository**
+  Both worktree and main repo at commit c6f8fd05e but worktree git index excludes tracked plugin.json
+- _(discovery | 2026-05-12)_ **Worktree git state doesn't recognize tracked plugin.json**
+  Git checkout from worktree fails with pathspec error despite file being tracked at repository HEAD
+- _(discovery | 2026-05-12)_ **Worktree missing tracked .claude-plugin files**
+  Worktree .claude-plugin directory is empty despite plugin.json and README.md being git-tracked at HEAD
+- _(discovery | 2026-05-12)_ **Current plugin version is v0.9-beta10+2572**
+  TNE plugin.json shows version v0.9-beta10+2572 with 1107 skills and 239.6K total lines.
+- _(discovery | 2026-05-12)_ **Marketplace generator extracts version from plugin descriptions**
+  Version tags like v0.9-rc1 must be present in plugin.json descriptions; the stamper preserves them.
+- _(discovery | 2026-05-12)_ **Version stamping infrastructure uses multiple scripts**
+  Plugin version tracking spans marketplace generation, skill stamping, and README generation scripts.
+- _(discovery | 2026-05-12)_ **Version number discrepancy between plugin.json and git tags**
+  plugin.json contains v0.9-beta10+2568 while latest git tag shows v0.9-beta6
+- _(discovery | 2026-05-12)_ **Repository state investigation for version reversion issue**
+  Local tne-plugins main branch confirmed synchronized with origin/main at commit a379bab79
+- _(discovery | 2026-05-12)_ **tne-plugins at v0.9.0-alpha.4 with recent ProcessWorkflow serialization fix**
+  Current plugin cache based on commit 3aa9b33e6, recent fix serializes parallel step reviews
+- _(discovery | 2026-05-12)_ **p-cai-mem2 skill updated with concurrent-safe write protocol**
+  Skill now documents umb-write.py for multi-session file-lock safety, but script is absent from repo
+- _(discovery | 2026-05-11)_ **Confirmed cto-dev21-stamp-skills.sh does not exist in repository**
+  Only four cto-dev21 stamp scripts exist; per-skill hash stamping script never created
+- _(discovery | 2026-05-11)_ **Per-skill hash stamping script missing or not executable**
+  cto-dev21-stamp-skills.sh not found or lacks execute permissions during version stamp workflow
+- _(discovery | 2026-05-11)_ **PR #1842 was already merged before explicit merge command**
+  Pull request for Principle XI ethos update had auto-merged or been merged externally
+- _(discovery | 2026-05-11)_ **install-ai.sh creates generic lms-local fallback only**
+  Script generates single lmstudio entry pointing to openai/local, not per-model lms-\* registrations
+- _(discovery | 2026-05-11)_ **LMStudio and litellm use different model naming conventions**
+  lms ls includes vendor prefixes while litellm config uses lms- prefix without vendor path
+- _(discovery | 2026-05-11)_ **LiteLLM requires OPENAI_API_KEY for LMStudio endpoints**
+  LiteLLM's LMStudio integration fails without OPENAI_API_KEY environment variable configuration
+- _(discovery | 2026-05-11)_ **LiteLLM data transmission to LMS investigation initiated**
+  User suspects LiteLLM is not sending data to LMS monitoring system
+- _(discovery | 2026-05-11)_ **start_server_double_fork uses setsid and inline environment variables for process isolation**
+  Macro spawns isolated background processes via setsid with double-fork, passing environment variables inline before command, not via shell export inheritance
+- _(discovery | 2026-05-11)_ **LiteLLM server starts without LM_STUDIO_API_TOKEN environment variable**
+  litellm target spawns server with only ANTHROPIC_API_KEY and DATABASE_URL, missing LM_STUDIO_API_TOKEN needed for LM Studio communication
+- _(discovery | 2026-05-11)_ **ai-local Make target orchestrates sidecar services without visible token export**
+  ai-local target depends on postgres, redis, mlflow, litellm, temporal, ccr, and lms-server but no LM_STUDIO_API_TOKEN export found in target definition
+- _(discovery | 2026-05-11)_ **LiteLLM mixed-auth architecture routes Claude models to Anthropic cloud**
+  Configuration intentionally sends Claude models to cloud using Max plan OAuth while local models use LM Studio
+- _(discovery | 2026-05-11)_ **LiteLLM routing requests to cloud services**
+  LiteLLM is processing requests but routing traffic to cloud endpoints instead of local infrastructure
+- _(discovery | 2026-05-11)_ **LiteLLM observability and provider configuration in install-ai.sh**
+  LiteLLM routes to MLflow for observability and includes LM Studio at localhost:1234/v1
+- _(discovery | 2026-05-11)_ **LiteLLM proxy routes to local LM Studio models**
+  LiteLLM proxy config includes 12 lms-\* models routing to localhost:1234 LM Studio instance
+- _(discovery | 2026-05-11)_ **TNE plugin installed in marketplace subdirectory**
+  TNE plugin located in marketplaces/tne-plugins/ rather than plugins/tne/
+- _(discovery | 2026-05-11)_ **Claude Code documentation URL structure and /plugin command verification attempt**
+  Three redirects traced documentation from docs.anthropic.com to code.claude.com; overview page fetched but specific /plugin commands not yet found
+- _(discovery | 2026-05-11)_ **Claude Code plugin commit pinning design rationale and development workflow**
+  Subagent research revealed plugin SHA pinning ensures reproducibility; no auto-update exists; worktrees enable local development
+- _(discovery | 2026-05-11)_ **Researched Claude Code plugin management documentation**
+  Fetched documentation on plugin caching, commit pinning, and auto-update mechanisms
+- _(discovery | 2026-05-11)_ **LiteLLM launched by claude-mem observer system not Claude Code hooks**
+  Latest op run litellm process cwd is claude-mem/observer-sessions indicating supervisor manages litellm lifecycle with periodic restarts
+- _(discovery | 2026-05-11)_ **Multiple litellm instances running concurrently with port 4000 contention**
+  Five separate op run litellm processes active with launchd parent competing for port 4000 causing startup delays and instability
+- _(discovery | 2026-05-11)_ **SessionStart hook monitors litellm but does not launch it; Stop hook kills port 4000**
+  session-start-cai-dispatcher marks litellm as externally managed with no auto-start, while stop-cai-litellm sends SIGTERM to port 4000 listener on session end
+- _(discovery | 2026-05-11)_ **LiteLLM lifecycle managed by TNE plugin session hooks**
+  Claude Code SessionStart hook launches litellm via op run and Stop hook terminates it when session ends
+- _(discovery | 2026-05-11)_ **LITELLM_MASTER_KEY requires login shell via op inject but Makefile uses non-login bash**
+  install-ai.sh configures secrets via op inject in login shells but Makefile litellm target uses non-interactive bash losing secret injection
+- _(discovery | 2026-05-11)_ **LiteLLM shutdown was clean but lacked LITELLM_MASTER_KEY configuration**
+  Log shows orderly Uvicorn shutdown sequence and critical warning that LITELLM_MASTER_KEY was not set at startup
+- _(discovery | 2026-05-11)_ **LiteLLM process died when op run parent exited**
+  Both op run and litellm processes terminated, confirming litellm lifecycle is bound to op run parent process
+- _(discovery | 2026-05-11)_ **LiteLLM launched via Makefile double-fork daemonization pattern**
+  Makefile litellm target uses start_server_double_fork macro to launch litellm as background daemon with database and API key configuration
+- _(discovery | 2026-05-11)_ **LiteLLM runs as launchd service with 1Password secret injection**
+  op run litellm process is launched directly by launchd as system service, not via Makefile or shell session
+- _(discovery | 2026-05-11)_ **LiteLLM cold start binds to temporary port before moving to target port**
+  LiteLLM process initially listens on port 30950 during startup, then transitions to port 4000 after approximately 21 seconds
+- _(discovery | 2026-05-11)_ **Makefile ai-run target routes all API calls through LiteLLM proxy**
+  Make target configures environment variables to redirect Anthropic and OpenAI SDK calls to local LiteLLM proxy with master key authentication
+- _(discovery | 2026-05-11)_ **Python litellm child process running but not binding to port 4000**
+  Process exists as child of op run wrapper but fails to open network socket, port remains closed
+- _(discovery | 2026-05-11)_ **op run litellm processes spawned from Claude Code sessions, not system automation**
+  Process environment reveals AI_AGENT=claude-code and CLAUDE_MEM variables, indicating harness-spawned processes later orphaned
+- _(discovery | 2026-05-11)_ **Multiple orphaned op run litellm processes found, source of launch remains unidentified**
+  Two separate op run wrapper processes discovered running simultaneously, but no configuration files reference litellm startup
+- _(discovery | 2026-05-11)_ **LiteLLM is being launched through 1Password CLI wrapper "op run" with launchd parent**
+  Process snapshot reveals op run wrapper managing litellm execution, orphaned to launchd as parent process
+- _(discovery | 2026-05-11)_ **SIGTERM source not from Claude Code hooks, launchd, or crontab**
+  Investigation ruled out common automation sources, signal must originate from different process or system mechanism
+- _(discovery | 2026-05-11)_ **LiteLLM is terminated by external SIGTERM signal, not internal failure**
+  Signal trap confirmed process receives SIGTERM from external source, exits with code 143
+- _(discovery | 2026-05-11)_ **LiteLLM logs show no error before spontaneous shutdown, only MASTER_KEY warning**
+  Service logs successful startup and immediate shutdown with no failure messages or exceptions between them
+- _(discovery | 2026-05-11)_ **LiteLLM spontaneously shuts down after 10-15 seconds without external trigger**
+  Service consistently dies on its own after brief operation period, unrelated to prisma operations
+- _(discovery | 2026-05-11)_ **LiteLLM sometimes survives prisma db push when given sufficient initialization time**
+  Service survived prisma database operations after 8 second stabilization period, showing timing-dependent behavior
+- _(discovery | 2026-05-11)_ **LiteLLM runs stably with empty ANTHROPIC_API_KEY, ruling out auth as shutdown cause**
+  Service survived 12 seconds with empty API key, confirming prisma database interference is the actual issue
+- _(discovery | 2026-05-11)_ **prisma db push kills running LiteLLM by interfering with shared PostgreSQL database**
+  Running prisma db push against litellm database while service is running causes immediate shutdown
+- _(discovery | 2026-05-11)_ **LiteLLM shuts down gracefully after first health check during make litellm**
+  Service starts successfully, responds to one readiness check, then immediately initiates graceful shutdown
+- _(discovery | 2026-05-11)_ **LiteLLM repeatedly crashes after startup due to Prisma schema errors**
+  Log analysis shows 33 startups vs 32 shutdowns with Prisma field errors causing immediate crashes
+- _(discovery | 2026-05-11)_ **Database schema already in sync despite Prisma client errors**
+  Manual prisma db push revealed database has correct schema, client regeneration likely fixed the errors
+- _(discovery | 2026-05-11)_ **LiteLLM Prisma client out of sync with database schema**
+  Database has required columns but generated Prisma client cannot find them
+- _(discovery | 2026-05-11)_ **LiteLLM experiencing restart cycles due to Prisma schema field error**
+  LiteLLM repeatedly crashes with field not found error despite field existing in schema
+- _(discovery | 2026-05-11)_ **LiteLLM process count query initiated**
+  User investigating number of running LiteLLM instances in the system
+- _(discovery | 2026-05-11)_ **LiteLLM multi-process architecture discovered through process inspection**
+  LiteLLM spawns multiple worker processes (3 by default) via uvicorn/gunicorn fork model
+- _(discovery | 2026-05-10)_ **LiteLLM still failing in make ai-local target**
+  make ai-local command continues to fail with litellm component issue despite previous fixes
+- _(discovery | 2026-05-10)_ **LiteLLM port binding conflict with orphaned processes**
+  LiteLLM process 95318 bound to wrong port 35578 while orphaned process 20422 holds port 4000

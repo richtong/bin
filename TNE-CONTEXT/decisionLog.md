@@ -82,3 +82,12 @@
   Established namespace-safe naming scheme using directory hierarchy to prevent cloud model collisions
 - _(decision | 2026-05-11)_ **LiteLLM stop hook intentionally removed to make it persistent across sessions**
   stop-cai-litellm.sh removed from dispatcher because killing litellm on session close broke shared proxy for concurrent sessions
+
+<!-- delta merge @ 2026-05-21 02:45 UTC -->
+
+- _(decision | 2026-05-11)_ **Decided lms/vendor/model naming convention for LMStudio models in litellm**
+  Established namespace-safe naming scheme using directory hierarchy to prevent cloud model collisions
+- _(decision | 2026-05-11)_ **LiteLLM stop hook intentionally removed to make it persistent across sessions**
+  stop-cai-litellm.sh removed from dispatcher because killing litellm on session close broke shared proxy for concurrent sessions
+- _(decision | 2026-05-10)_ **Canonical LiteLLM launcher to fix port 4000 race condition**
+  Created architectural plan for shared start-litellm.sh script to eliminate duplicate launch logic

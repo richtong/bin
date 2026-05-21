@@ -435,3 +435,68 @@
   Deleted unregistered worktree directory and attempted branch deletion to clean up filesystem debris
 - _(change | 2026-05-12)_ **Version bump worktree created for v0.9-rc1**
   Git worktree created in tne-plugins repository for version bump to v0.9-rc1 release candidate.
+
+<!-- delta merge @ 2026-05-21 02:45 UTC -->
+
+- _(change | 2026-05-12)_ **Removed orphaned bump-v0.9-rc1 worktree directory**
+  Deleted unregistered worktree directory and attempted branch deletion to clean up filesystem debris
+- _(change | 2026-05-12)_ **Version bump worktree created for v0.9-rc1**
+  Git worktree created in tne-plugins repository for version bump to v0.9-rc1 release candidate.
+- _(bugfix | 2026-05-12)_ **Fixed LOCAL_MODEL to use lms- prefix for litellm compatibility**
+  LOCAL_MODEL variable now prepends lms- to model names matching litellm registered names
+- _(feature | 2026-05-12)_ **Plugin edit guard blocks ~/.claude directory edits**
+  CAI plugin edit guard hook extended to prevent direct edits to plugin cache and marketplace paths
+- _(change | 2026-05-11)_ **Merged PR #1844 stamp updates to main**
+  Squash-merged metadata re-stamp after PR #1843 into main branch
+- _(change | 2026-05-11)_ **Re-stamped plugin metadata after PR #1843 merge**
+  Updated marketplace.json and plugin.json with current semver, KLOC, and skill count
+- _(change | 2026-05-11)_ **Committed plugin stamp with pre-commit validation**
+  Successfully committed metadata stamp changes after full pre-commit hook validation including fleet checks and auto-generated docs
+- _(change | 2026-05-11)_ **Stamped TNE plugin metadata via worktree workflow**
+  Created stamp-post-edit-guard worktree and bumped plugin version to v0.9-beta10+2558 with marketplace sync timestamp
+- _(change | 2026-05-11)_ **Plugin version bumped to v0.9-beta10+2558 after hook merge**
+  TNE plugins versioned to +2558 with updated marketplace metadata for 1104 skills
+- _(change | 2026-05-11)_ **Edit guard hook deployed to main branch**
+  PR #1843 merged to main, deploying ~/.claude path protection hook to production
+- _(change | 2026-05-11)_ **CCR config changes pushed to remote dotfiles repository**
+  Chezmoi changes containing CCR configuration successfully pushed to github.com:richtong/dotfiles
+- _(feature | 2026-05-11)_ **Guard hook blocks direct edits to ~/.claude cache and marketplace paths**
+  Extended pre_tool_cai_plugin_edit_guard.py to prevent Write/Edit operations on any path under ~/.claude/
+- _(change | 2026-05-11)_ **Committed enhanced edit guard blocking ~/.claude/ edits**
+  Hook change passed Python linting, type checking, and pytest smoke tests
+- _(change | 2026-05-11)_ **Committed and pushed Principle XI ethos update as PR #1842**
+  Created pull request for namespace-safe model naming principle in r-cdo98-ai-stack-ethos
+- _(change | 2026-05-11)_ **Added Principle XI to r-cdo98-ai-stack-ethos documenting LMStudio model naming**
+  Codified lms/vendor/model naming convention as governance principle for include.ai.mk
+- _(feature | 2026-05-11)_ **Enhanced plugin edit guard to block all ~/.claude/ directory edits**
+  Added early check blocking direct edits to plugin cache and marketplace clones
+- _(change | 2026-05-11)_ **Removed lms- prefix from LOCAL_MODEL variable construction**
+  LOCAL_MODEL now uses raw lms ls output without prepending lms- prefix
+- _(change | 2026-05-11)_ **Committed and pushed lms-sync feature to align model naming conventions**
+  Deployed commit fa1bd02 adding lms-sync target to prevent LMStudio/litellm naming mismatches
+- _(change | 2026-05-11)_ **Tested lms-sync successfully synced 11 LMStudio models to litellm config**
+  lms-sync registered all installed models with vendor paths and created size-ordered fallback chain
+- _(feature | 2026-05-11)_ **Added lms-sync target to auto-sync LMStudio models with litellm config**
+  New Makefile target automatically registers all LMStudio models and creates size-ordered fallback chains
+- _(change | 2026-05-11)_ **Committed fix for LMStudio model name mismatch in Makefile**
+  Pushed commit eebc13a fixing ai-local help to show litellm-registered model names
+- _(bugfix | 2026-05-11)_ **Fixed ai-local target to show litellm-registered model names**
+  Makefile ai-local target now displays actual litellm model names instead of unexpanded variable
+- _(change | 2026-05-11)_ **Removed CCR dependency from ai-local target**
+  make ai-local no longer starts Claude Code Router (ccr) sidecar
+- _(change | 2026-05-11)_ **Added automatic Prisma database schema migration to litellm target**
+  litellm target now runs prisma db push after prisma generate to automatically apply schema changes to PostgreSQL database
+- _(bugfix | 2026-05-11)_ **Added provider API tokens to LiteLLM server startup environment**
+  LiteLLM now receives LM_STUDIO_API_TOKEN and 8 other provider API keys, fixing authentication failures with local and cloud AI providers
+- _(bugfix | 2026-05-11)_ **Added automatic database migration to LiteLLM Makefile target**
+  Makefile now runs prisma db push after prisma generate to sync database with schema changes
+- _(change | 2026-05-10)_ **Added LiteLLM authentication and improved shellcheck configuration**
+  Configured LITELLM_MASTER_KEY from 1Password and updated shellcheck to use SCRIPTDIR source path resolution
+
+- **2026-05-21** `make ai-local` llama-server integration complete — llama.cpp lls/\* models wired into LiteLLM with router fallback chain; llama-presets.ini ctx-size=131072, flash-attn=on, KV cache quantization (q8_0); `make ai-open` opens llama-server WebUI at localhost:8081/; `make ai-run MODEL=lls/google/gemma-4-e2b` works
+- **2026-05-21** EvolveAttack™ pipeline order fixed — w-cai87-attack (midnight PT) now runs before w-cai86-evolve (1am PT); w-cko81-refresh-query-cache (11pm PT) pre-warms pinned QueryCache; attack report wired as live_input to evolve; Temporal schedules updated live; tne-plugins PR #2038
+- **2026-05-21** engine/parser.py: 3 fixes — body SOP checked before frontmatter, dict frontmatter returns None, body fenced block supports YAML dict format; all engine tests pass
+- **2026-05-21** p-ceo1-strategy SOP migrated from frontmatter dict to body fenced YAML block
+
+- **2026-05-21** `make ai` unified — merged `make ai` and `make ai-local` into single target (postgres/redis/mlflow/litellm/temporal/set-gpu-max-memory/lls-start); dropped CCR sidecar; `make ai-run MODEL=kimi-k2.6` routes Claude Code to Kimi via LiteLLM → claude-code-proxy; documented why `--model` bypass works with custom ANTHROPIC_BASE_URL
+- **2026-05-21** tne-plugins batch merge — #2012 ktap 3D fallback, #2026 idna bump, #2029 p-cto-dev0 ProgressiveSkills, #2034 USP-027 LazySkills, #2038 EvolveAttack order fix + w-cko81 — all merged to main; lib main updated

@@ -2,30 +2,30 @@
 
 ## Current Focus
 
-SessionStart service stability — LiteLLM setsid fix shipped (PR #1824, 2026-05-10): switched from `nohup` to `setsid` so LiteLLM survives session-end SIGTERM. Hook files renamed to kebab-case (PR #1826). settings.local.json rebuilt. Ethos pyramid system (p-cpo4 worktree) identified as next major work item.
+llama-server local inference stack complete. `make ai` now starts the full sidecar stack (postgres/redis/mlflow/litellm/temporal/llama-server); any model reachable via `make ai-run MODEL=<name>` — Claude Max, Kimi, Gemini, or local GPU via lls/\*. All tne-plugins PRs merged.
 
 ## Open Blockers
 
 - **p-cpo4 worktree orphaned** — `improve-p-cpo4-impl-pattern` has 1 unpushed commit + uncommitted deletions; ethos pyramid system (`r-cai-ethos5-pyramid`, `p-cai-ethos1-rule-nav`, `d-cpo75-ethos-index`) not yet shipped
-- Commit pending bin repo files: `install-tne.sh` (A), `install-claude.sh` (M), `install-mise.sh` (M), `install-markdown.sh` (M)
 - Run `p-cto5-rank-ccr-models` to refresh CCR model selection (requires `/marketplace → tne-plugins → Update` first)
 
 ## Active Decisions
 
-- `setsid` is the correct daemonization for LiteLLM in session hooks (not `nohup`) — survives both session-end SIGTERM and bash tool exit
-- Hook `.sh` files use kebab-case (not snake_case); `.py` hook files also use kebab-case (they are not importable modules)
-- `TNE_CCO11_STAMP=1` env var is the correct bypass for stamp git operations on `plugins/` outside a worktree
+- `make ai` and `make ai-local` are now the same target — one stack serves all models
+- `make ai-run MODEL=<name>` accepts any LiteLLM model_name; ANTHROPIC_BASE_URL custom endpoint disables Claude Code's model allowlist
+- `setsid` is the correct daemonization for LiteLLM in session hooks (not `nohup`)
+- Hook `.sh` files use kebab-case; `TNE_CCO11_STAMP=1` is the correct bypass for stamp git operations outside a worktree
 
 ## Next Steps
 
-1. Pick up `improve-p-cpo4-impl-pattern` worktree — review what's needed to ship the ethos pyramid system (r-cai-ethos5-pyramid, p-cai-ethos1-rule-nav, d-cpo75-ethos-index, r-cai88-ethos-traverse)
-2. Commit pending bin repo files (`install-tne.sh`, `install-claude.sh`, `install-mise.sh`, `install-markdown.sh`)
-3. Run `p-cto5-rank-ccr-models` after plugin cache reload
-4. Verify LiteLLM auto-starts cleanly on next session open (port 4000)
+1. Pick up `improve-p-cpo4-impl-pattern` worktree — ship ethos pyramid system (r-cai-ethos5-pyramid, p-cai-ethos1-rule-nav, d-cpo75-ethos-index, r-cai88-ethos-traverse)
+2. Run `p-cto5-rank-ccr-models` after plugin cache reload
+3. Test `make ai-run MODEL=kimi-k2.6` end-to-end
 
 ## Patterns Noticed
 
-- `setsid bash -c "cmd </dev/null >>log 2>&1" &>/dev/null &` — correct pattern for session-persistent sidecars in hooks
-- `TNE_CCO11_STAMP=1` exempts stamp git operations from the CAI Workflow Gate (not `TNE_CAI_PLUGIN_EDIT=1` which is for worktree creation only)
-- r- skills should be self-contained (not delta-only) because LLM has no recursive recall of `extends:` chains at runtime
-- Ethos pyramid (tier 0=apex always, tier 1=domain aphorism, tier 2=task aphorism, tier 3=full text) is the designed solution for minimal-byte ethos injection; lives in p-cpo4 worktree, not yet shipped
+- `ANTHROPIC_BASE_URL` pointing at a custom endpoint disables Claude Code's model ID allowlist — any `model_name` registered in LiteLLM config.yaml works with `--model`
+- `setsid bash -c "cmd </dev/null >>log 2>&1" &>/dev/null &` — correct pattern for session-persistent sidecars
+- `TNE_CCO11_STAMP=1` exempts stamp git operations from the CAI Workflow Gate
+- r- skills should be self-contained (not delta-only) — LLM has no recursive recall of `extends:` chains at runtime
+- Ethos pyramid (tier 0=apex always → tier 3=full text) is designed solution for minimal-byte ethos injection; lives in p-cpo4 worktree, not yet shipped
