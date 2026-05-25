@@ -167,3 +167,4 @@ site/
 # Nodes folders
 node_modules
 mlflow.db
+mlruns/
