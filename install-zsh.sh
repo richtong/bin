@@ -219,6 +219,16 @@ log_verbose "adding zinit plugins must be done early in installation"
 # https://stackoverflow.com/questions/12137431/test-if-a-command-outputs-an-empty-string
 # note that compaudit does not always exist so check for it and then its output
 
+# Ensure $SHELL is set before plugins load. zsh-dircolors-solarized calls `dircolors`
+# without -b, relying on $SHELL for syntax detection. p10k instant prompt spawns
+# subshells early where $SHELL may be unset, causing "dircolors: no SHELL environment
+# variable" errors. Must be first line of .zshrc. See ~/ws/git/src/BUGS.md BUG-004.
+if ! config_mark "$(config_profile_interactive_zsh)" "#" "" "SHELL export guard"; then
+	config_add "$(config_profile_interactive_zsh)" <<-'EOF'
+		export SHELL=${SHELL:-$(which zsh)}
+	EOF
+fi
+
 # Auto-clear stale p10k instant prompt cache when .zshrc is newer.
 # Prevents gitstatus failed to initialize errors after .zshrc edits.
 if ! config_mark "$(config_profile_interactive_zsh)" "#" "" "p10k cache staleness check"; then

@@ -466,6 +466,12 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 		              [[ -v GOOGLE_PROJECT_ID ]] || export GOOGLE_PROJECT_ID="op://<vault>/Google Project ID Dev/project id"
 
 		          EOF
+		# MLflow: HTTP when server is running, SQLite fallback (same DB) when not
+		if nc -z localhost 5001 2>/dev/null; then
+		    [[ -v MLFLOW_TRACKING_URI ]] || export MLFLOW_TRACKING_URI="http://localhost:5001"
+		else
+		    [[ -v MLFLOW_TRACKING_URI ]] || export MLFLOW_TRACKING_URI="sqlite:///${WS_DIR:-\$HOME/ws}/db/mlflow.db"
+		fi
 	ENVRC
 fi
 
