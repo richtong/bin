@@ -330,6 +330,24 @@ declare -A OP_API_ITEM+=(
 	[WEBUI_API_KEY]="Open WebUI API Key Dev"
 	[WEBUI_SECRET_KEY]="Open WebUI Secret Key Dev"
 	[Z_AI_API_KEY]="Z.ai API Key Dev"
+	# Apple codesigning — required for electron-builder DMG packaging (yarn build:mwl).
+	# Create item "Apple Developer Codesigning Dev" in DevOps vault with fields:
+	#   apple id            → Apple ID email (from "Apple" item: appleId field)
+	#   app specific password → generate at appleid.apple.com > Sign-In & Security > App-Specific Passwords
+	#   team id             → Developer Team ID (OU field of cert subject, or developer.apple.com/account)
+	#   certificate p12 base64 → base64-encoded PKCS#12 export of Developer ID Application cert
+	#   certificate password → password chosen when exporting the p12
+	# To populate: op item create --category login --title "Apple Developer Codesigning Dev" \
+	#   --vault DevOps "apple id[text]=$(op item get Apple --fields appleId)" \
+	#   "app specific password[concealed]=<from appleid.apple.com>" \
+	#   "team id[text]=<TEAM_ID>" \
+	#   "certificate p12 base64[concealed]=<base64 /path/to/cert.p12>" \
+	#   "certificate password[concealed]=<p12 export password>"
+	[APPLE_ID]="Apple Developer Codesigning Dev"
+	[APPLE_APP_SPECIFIC_PASSWORD]="Apple Developer Codesigning Dev"
+	[APPLE_TEAM_ID]="Apple Developer Codesigning Dev"
+	[CSC_LINK]="Apple Developer Codesigning Dev"
+	[CSC_KEY_PASSWORD]="Apple Developer Codesigning Dev"
 	# [CIVITAI_TOKEN]="Civitai API Key Dev"
 	# [DIGITALOCEAN_ACCESS_TOKEN]="DigitalOcean Personal Access Token"
 	# [GITHUB_TOKEN]="GitHub Personal Access Token" # do not use, overrides gh auth login
@@ -418,6 +436,11 @@ declare -A OP_API_FIELD+=(
 	[WEBUI_API_KEY]="api key"
 	[WEBUI_SECRET_KEY]="secret key"
 	[Z_AI_API_KEY]="api key"
+	[APPLE_ID]="apple id"
+	[APPLE_APP_SPECIFIC_PASSWORD]="app specific password"
+	[APPLE_TEAM_ID]="team id"
+	[CSC_LINK]="certificate p12 base64"
+	[CSC_KEY_PASSWORD]="certificate password"
 
 	[default]="api key"
 	# [CIVITAI_TOKEN]="api key"
@@ -471,6 +494,11 @@ declare -A OP_API_VAULT=(
 	[REPLICATE_API_KEY]="DevOps"
 	[SAMBANOVA_API_KEY]="DevOps"
 	[SERPAPI_API_KEY]="DevOps"
+	[APPLE_ID]="DevOps"
+	[APPLE_APP_SPECIFIC_PASSWORD]="DevOps"
+	[APPLE_TEAM_ID]="DevOps"
+	[CSC_LINK]="DevOps"
+	[CSC_KEY_PASSWORD]="DevOps"
 	[SKILL_SIGNER_KEY_ID]="DevOps"
 	[SLASHGPT_ENV_WEBPILOT_UID]="DevOps"
 	[STEPFUN_API_KEY]="DevOps"
