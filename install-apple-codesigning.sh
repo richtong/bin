@@ -15,11 +15,94 @@
 ##   - op CLI (1Password CLI v2+) installed and authenticated
 ##   - Valid "Developer ID Application" cert in macOS Keychain (not expired)
 ##   - Apple account with App-Specific Passwords enabled (2FA required)
+##   - Enrolled in Apple Developer Program ($99/yr) at developer.apple.com
 ##
 ## Usage:
-##   bash install-apple-codesigning.sh           # interactive, prompts for each secret
-##   bash install-apple-codesigning.sh --check   # check only — report missing, no writes
-##   bash install-apple-codesigning.sh --ci      # CI mode — read from env, no prompts
+##   bash install-apple-codesigning.sh              # interactive provisioning
+##   bash install-apple-codesigning.sh --check      # audit only — no writes
+##   bash install-apple-codesigning.sh --ci         # CI mode — read from env vars
+##   bash install-apple-codesigning.sh --renew-cert # print cert renewal walkthrough
+##
+## ── CERT RENEWAL WALKTHROUGH ─────────────────────────────────────────────────
+##
+## Run once when your Developer ID Application cert is expired or missing.
+## Requires: macOS + Safari/Chrome, Keychain Access, developer.apple.com login.
+## Takes about 10 minutes.
+##
+## STEP 1 — Create a Certificate Signing Request (CSR) via Terminal
+##
+##   openssl req -new -newkey rsa:2048 -nodes \
+##     -keyout ~/Desktop/apple-dev-id.key \
+##     -out    ~/Desktop/apple-dev-id.csr \
+##     -subj "/emailAddress=YOUR_APPLE_ID/CN=YOUR NAME/C=US"
+##
+##   (Replace YOUR_APPLE_ID and YOUR NAME. The key stays local — never upload it.)
+##   Alternatively use Keychain Access GUI:
+##     Keychain Access → Certificate Assistant → Request a Certificate From a CA
+##     → Saved to disk → Common Name: your name, CA Email: blank → Save to Desktop
+##
+## STEP 2 — Submit the CSR to Apple
+##
+##   1. Go to: https://developer.apple.com/account/resources/certificates/add
+##   2. Under "Software", choose "Developer ID Application"
+##      (NOT "Apple Distribution" — that is App Store only)
+##   3. Click Continue
+##   4. Upload the .csr file from your Desktop
+##   5. Click Continue → Download the resulting .cer file (save to Desktop)
+##
+## STEP 3 — Install the cert into your login Keychain
+##
+##   # Double-click the .cer file, OR run:
+##   security import ~/Desktop/developerID_application.cer \
+##     -k ~/Library/Keychains/login.keychain-db
+##
+##   # Verify it appears (should show SHA-1 hash + "Developer ID Application: Name (TEAMID)"):
+##   security find-identity -v -p codesigning | grep "Developer ID"
+##
+## STEP 4 — (If you used openssl) Import the private key
+##
+##   # If you used Keychain Access GUI in Step 1, skip this — key is already there.
+##   # If you used the openssl command above, import the key:
+##   security import ~/Desktop/apple-dev-id.key \
+##     -k ~/Library/Keychains/login.keychain-db \
+##     -A   # allow all apps to access (needed for security export later)
+##
+##   # Confirm private key is paired with cert:
+##   security find-identity -v -p codesigning | grep "Developer ID"
+##   # Must show "1 valid identity" — if it says "(CSSMERR_TP_NOT_TRUSTED)" the
+##   # cert and key are not paired; re-import the key with -A flag.
+##
+## STEP 5 — Clean up Desktop files
+##
+##   rm ~/Desktop/apple-dev-id.key  # private key — do not keep lying around
+##   rm ~/Desktop/apple-dev-id.csr
+##   rm ~/Desktop/developerID_application.cer
+##
+## STEP 6 — Enable App-Specific Password for notarization
+##
+##   1. Go to: https://appleid.apple.com
+##   2. Sign in → Sign-In & Security → App-Specific Passwords → Generate
+##   3. Label it "pomatez-notarization" (or similar)
+##   4. Copy the xxxx-xxxx-xxxx-xxxx password — you will enter it below
+##
+## STEP 7 — Run this script to store everything in 1Password
+##
+##   bash install-apple-codesigning.sh
+##
+##   The script will:
+##     a) Pull APPLE_ID from the existing "Apple" 1Password item automatically
+##     b) Prompt for the app-specific password from Step 6
+##     c) Auto-detect your APPLE_TEAM_ID from the cert OU field
+##     d) Export the cert as a base64 p12 (prompts for an export password)
+##     e) Write all 5 secrets to "Apple Developer Codesigning Dev" in DevOps vault
+##
+## STEP 8 — Push secrets to GitHub Actions (for CI DMG builds)
+##
+##   cd $WS_DIR/git/src/extern/pomatez
+##   bash $WS_DIR/git/src/bin/install-apple-codesigning.sh --check  # verify first
+##   # Then follow the op run / gh secret set one-liner printed at end of --check
+##
+## ── END CERT RENEWAL WALKTHROUGH ─────────────────────────────────────────────
 ##
 ## r-cto-dev125: no manual drag-and-drop; all steps are scriptable.
 ##
@@ -29,13 +112,22 @@ ITEM_NAME="Apple Developer Codesigning Dev"
 VAULT="DevOps"
 CHECK_ONLY=false
 CI_MODE=false
+RENEW_CERT=false
 
 for arg in "$@"; do
 	case "$arg" in
 	--check) CHECK_ONLY=true ;;
 	--ci) CI_MODE=true ;;
+	--renew-cert) RENEW_CERT=true ;;
 	esac
 done
+
+# Print the renewal walkthrough and exit
+if $RENEW_CERT; then
+	sed -n '/── CERT RENEWAL WALKTHROUGH/,/── END CERT RENEWAL WALKTHROUGH/p' "$0" |
+		sed 's/^## \{0,3\}//' | sed 's/^##$//'
+	exit 0
+fi
 
 log() { echo "▶ $*" >&2; }
 warn() { echo "⚠ $*" >&2; }
