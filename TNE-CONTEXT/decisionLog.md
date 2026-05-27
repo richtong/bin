@@ -115,3 +115,19 @@
 **Rationale**: make is idempotent for already-running services; safe to call ai every time
 **Alternatives rejected**: Checking port health inline in ai-run — less clean than make dependency graph
 **Implications**: make ai-run is now the single entry point; make ai-auth still manual (interactive OAuth)
+
+## [2026-05-26] — Esc blocked via webContents.before-input-event, not globalShortcut
+
+**Decision**: Replace `globalShortcut.registerAll(['Esc', ...], noop)` with `webContents.on('before-input-event', handler)` in `activateFullScreenShortcuts`
+**Context**: Pomatez was capturing Esc system-wide during mandatory breaks, starving all other apps (terminals, editors, browsers) of the key
+**Rationale**: `webContents.on('before-input-event')` fires only when the break window has focus, which is always true during `alwaysOnTop + fullScreen` breaks. No global interception needed.
+**Alternatives rejected**: `globalShortcut` for Esc (system-wide, starves other apps), `uiohook-napi` (native hook, same problem), ignoring the bug (key loss UX is severe)
+**Implications**: `CommandOrControl+W` retains `globalShortcut` because it is an OS-level close binding on macOS that bypasses webContents input
+
+## [2026-05-26] — Apple codesigning secrets stored in 1Password DevOps vault, not .env
+
+**Decision**: All 5 electron-builder codesigning vars (APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID, CSC_LINK, CSC_KEY_PASSWORD) live in 1Password `Apple Developer Codesigning Dev` item in DevOps vault; injected via `op://` references in `install-1password.sh`
+**Context**: `yarn build:mwl` (DMG packaging) requires codesigning. Cert expired locally. Needed a place to store secrets that works for both local shell and GitHub Actions CI.
+**Rationale**: 1Password `op://` references are zero-secret in the repo; same pattern as all 50+ other API keys. `install-apple-codesigning.sh --ci` reads from env for CI; `OP_SERVICE_ACCOUNT_TOKEN` is the only secret that ever touches GitHub Secrets manually.
+**Alternatives rejected**: `.env` file in repo (security violation), GitHub Secrets only (doesn't serve local shell), macOS Keychain only (doesn't serve CI)
+**Implications**: To build signed DMG, run `bash install-apple-codesigning.sh` after cert renewal, then follow printed `op run / gh secret set` one-liner for CI

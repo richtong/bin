@@ -680,3 +680,32 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   Research revealed KV cache data types, mmap/mlock memory management, prompt caching, micro-batching, and Flash Attention features.
 - _(discovery | 2026-05-21)_ **llama.cpp server command-line flags for performance tuning**
   Research identified critical flags for GPU offloading, threading, parallel requests, and continuous batching configuration.
+
+<!-- delta merge @ 2026-05-26 20:46 UTC -->
+
+- _(discovery | 2026-05-25)_ **LiteLLM proxy rejects kimi-k2.6 special tokens with no fallback**
+  kimi-k2.6 model group triggers disallowed token error and has no configured fallback group
+- _(discovery | 2026-05-25)_ **cliproxyapi port configuration mismatch between include.ai.mk and litellm config**
+  include.ai.mk expects cliproxyapi on port 8317, but litellm config.yaml configures Gemini models to use port 8080
+- _(discovery | 2026-05-25)_ **LiteLLM UI serves Next.js application via /ui redirect**
+  LiteLLM proxy on port 4000 redirects /ui to /ui/ and serves a React Next.js dashboard application
+- _(discovery | 2026-05-25)_ **PR 2110 branch already merged into main via different path**
+  Rebase skipped commit 1e1178c70 because changes already exist in origin/main
+- _(discovery | 2026-05-25)_ **MLflow tracking logs to local mlruns instead of workspace directory**
+  MLflow creates local mlruns directory despite $WS_DIR configuration expectation
+- _(discovery | 2026-05-25)_ **MLflow creating mlruns in wrong directory**
+  MLflow defaults to creating mlruns locally instead of respecting $WS_DIR configuration
+- _(discovery | 2026-05-25)_ **LiteLLM does not read mlflow_tracking_uri from config**
+  The litellm_settings.mlflow_tracking_uri YAML config key is not referenced in LiteLLM source code
+- _(discovery | 2026-05-25)_ **LiteLLM MLflow integration silently swallows exceptions**
+  All MLflow logging errors are caught and logged only at debug level preventing failure visibility
+- _(discovery | 2026-05-25)_ **LiteLLM sidecar PostgreSQL connection failures**
+  LiteLLM proxy repeatedly fails to connect to PostgreSQL with FATAL terminating connection errors
+- _(discovery | 2026-05-25)_ **MLflow storage location differs between server and direct-write modes**
+  Server mode writes to $WS_DIR/db, callback direct-write mode writes to $WS_DIR/mlruns
+- _(discovery | 2026-05-25)_ **MLflow server can be started via make targets but is optional**
+  make mlflow target starts server with proper backend-store-uri but LiteLLM callback works without it
+- _(discovery | 2026-05-25)_ **MLflow traces writing to CWD instead of centralized location**
+  LiteLLM mlflow callback writes traces to ./mlruns when MLFLOW_TRACKING_URI unset
+- _(discovery | 2026-05-25)_ **Makefile ai target location traced to include.ai.mk**
+  Main Makefile delegates ai targets to included fragment file include.ai.mk

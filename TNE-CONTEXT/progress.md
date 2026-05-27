@@ -515,3 +515,24 @@
 
 - _(change | 2026-05-21)_ **Enabled prompt caching for llama-server local models**
   Added cache_prompt: true to seven lls/\* model configurations in LiteLLM proxy config
+
+<!-- delta merge @ 2026-05-26 20:46 UTC -->
+
+- _(change | 2026-05-25)_ **mlruns/ directory excluded from version control**
+  .gitignore now excludes mlruns/ directory where MLflow writes experiment artifacts during local runs
+- _(change | 2026-05-25)_ **Bulk PR merge operation across three repositories**
+  Eight pull requests admin-merged across tne-ai/bin, richtong/bin, and richtong/lib repositories
+- _(bugfix | 2026-05-25)_ **MLflow tracking URI with dynamic server detection**
+  install-ai.sh now sets MLFLOW_TRACKING_URI dynamically based on server availability
+- _(bugfix | 2026-05-25)_ **SHELL export guard prevents dircolors errors in zsh**
+  install-zsh.sh now exports SHELL before zinit plugins load to fix p10k instant prompt errors
+- _(change | 2026-05-25)_ **Closed PR 2110 and cleaned up redundant worktree and branch**
+  Removed fix-p-cpo5-routing worktree and branch after confirming changes already in main
+- _(change | 2026-05-25)_ **Cleaned up stale git worktrees with zombie locks from dead agent processes**
+  Removed 12 stale worktrees including 10 locked by dead Claude agent PIDs
+- _(change | 2026-05-25)_ **MLflow tracking path unified to $WS_DIR/db**
+  Fixed MLFLOW_TRACKING_URI to write to $WS_DIR/db instead of CWD/mlruns for both shell profile and LiteLLM config
+- _(change | 2026-05-25)_ **Set MLFLOW_TRACKING_URI to centralize trace storage**
+  Added environment variable to write MLflow traces to $WS_DIR/mlruns instead of CWD
+
+- **2026-05-26** Pomatez ESC global shortcut leak fixed and vendored locally — fixed `activateFullScreenShortcuts` to use `webContents.on('before-input-event')` instead of `globalShortcut` for Esc; patched `.app` built (`build:dir`, unsigned arm64) and installed to `/Applications/Pomatez.app` via `cp + xattr`; upstream PR #752 open at `zidoro/pomatez`; monthly CI sync workflow (`sync-upstream.yml`) created; `install-apple-codesigning.sh` added to `bin` with `--renew-cert` walkthrough (8 steps) and `--check`/`--ci` modes; 5 Apple codesigning secrets registered in `install-1password.sh` `OP_API_ITEM/FIELD/VAULT` arrays; `r-cto-dev125-automation-first` ethos rule shipped (tne-plugins PR #2132); bin PR #34 open for codesigning secrets. Blocked on cert renewal for signed DMG/homebrew tap.
