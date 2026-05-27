@@ -85,21 +85,20 @@ Pomatez ESC fix complete and running locally (unsigned arm64 app). Pending: cert
 
 **Completed:**
 
-- Diagnosed Pomatez ESC system-wide capture: `globalShortcut.registerAll(['Esc', ...], noop)` in `activateFullScreenShortcuts`
-- Fixed: replaced with `webContents.on('before-input-event', handler)` — window-local only during breaks
-- Built patched arm64 `.app` via `yarn build:dir` (unsigned, no cert required)
-- Installed to `/Applications/Pomatez.app` via `cp -R + xattr -dr com.apple.quarantine`
-- Opened upstream PR #752 at `zidoro/pomatez`
-- Created `sync-upstream.yml` monthly CI cron (1st of month) for rebase + PR when upstream releases
-- Created `r-cto-dev125-automation-first` ethos rule (tne-plugins PR #2132, merged)
-- Added `install-apple-codesigning.sh` with `--check`, `--ci`, `--renew-cert` (8-step cert walkthrough)
-- Added 5 Apple codesigning secrets to `install-1password.sh` OP_API arrays
-- bin PR #34 open for codesigning secrets
+- Diagnosed + fixed Pomatez ESC system-wide capture (`webContents.on('before-input-event')` replacing `globalShortcut`)
+- Built patched arm64 `.app` via `yarn build:dir`, installed to `/Applications/Pomatez.app`
+- Upstream PR #752 open at `zidoro/pomatez`
+- `sync-upstream.yml` monthly CI cron created for rebase + PR on upstream releases
+- `r-cto-dev125-automation-first` ethos rule shipped (tne-plugins PR #2132)
+- `install-apple-codesigning.sh` created with `--check`, `--ci`, `--renew-cert` (8-step walkthrough)
+- 5 Apple codesigning secrets added to `install-1password.sh` OP_API arrays
+- bin PR #34 open; UMB saved and pushed
+- tne plugin confirmed at latest main (`808fa27`)
 
 **Blockers at session end:**
 
-- Apple Developer ID Application cert expired — `yarn build:mwl` (signed DMG) blocked
+- Apple Developer ID Application cert expired — signed DMG blocked
 - bin PR #34 needs merge
-- Tasks #3, #4, #5 still pending (oss-patch-lifecycle ethos, d-cto-oss-dep1 schema)
+- Tasks #3, #4, #5 still pending (oss-patch-lifecycle ethos, d-cto-oss-dep1 schema, pomatez extern/PR tracking)
 
-**Next session:** Merge PR #34, renew cert (--renew-cert walkthrough), build signed DMG, create homebrew tap
+**Next session:** Merge PR #34, renew cert, build signed DMG, create homebrew tap
