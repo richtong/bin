@@ -536,3 +536,5 @@
   Added environment variable to write MLflow traces to $WS_DIR/mlruns instead of CWD
 
 - **2026-05-26** Pomatez ESC global shortcut leak fixed and vendored locally — fixed `activateFullScreenShortcuts` to use `webContents.on('before-input-event')` instead of `globalShortcut` for Esc; patched `.app` built (`build:dir`, unsigned arm64) and installed to `/Applications/Pomatez.app` via `cp + xattr`; upstream PR #752 open at `zidoro/pomatez`; monthly CI sync workflow (`sync-upstream.yml`) created; `install-apple-codesigning.sh` added to `bin` with `--renew-cert` walkthrough (8 steps) and `--check`/`--ci` modes; 5 Apple codesigning secrets registered in `install-1password.sh` `OP_API_ITEM/FIELD/VAULT` arrays; `r-cto-dev125-automation-first` ethos rule shipped (tne-plugins PR #2132); bin PR #34 open for codesigning secrets. Blocked on cert renewal for signed DMG/homebrew tap.
+
+- **2026-05-26** Fork zidoro/pomatez → extern complete — forked to `$WS_DIR/src/extern/pomatez`; ESC global shortcut leak diagnosed and fixed (`webContents.on('before-input-event')`); upstream PR #752 open; patched arm64 `.app` built + installed; monthly `sync-upstream.yml` CI cron created.
