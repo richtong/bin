@@ -22,6 +22,9 @@ DOCKER_LOGIN="${DOCKER_LOGIN:-true}"
 DOCKER_USER="${DOCKER_USER:-richt}"
 DOCKER_TOKEN_URI="${DOCKER_TOKEN_URI:-"op://<vault>/Docker Container Registry - $DOCKER_USER/token"}"
 GITHUB_TOKEN_URI="${GITHUB_TOKEN_URI:-"op://<vault>/Docker Container Registry - $REPO_USER/token"}"
+OTHER_DOCKER_REGISTRY="${OTHER_DOCKER_REGISTRY:-}"
+OTHER_DOCKER_USER="${OTHER_DOCKER_USER:-}"
+OTHER_DOCKER_TOKEN="${OTHER_DOCKER_TOKEN:-}"
 
 # Note do not use GIT_DIR, this is a defined variable for git
 NO_SUDO_PASSWORD="${NO_SUDO_PASSWORD:=false}"
@@ -42,7 +45,7 @@ ACCOUNTS="${ACCOUNTS:-false}"
 # which user is the source of secrets
 
 OPTIND=1
-while getopts "a:b:c:def:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
+while getopts "a:b:c:de:f:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -129,6 +132,9 @@ while getopts "a:b:c:def:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
 		;;
 	e)
 		GIT_EMAIL="$OPTARG"
+		;;
+	g)
+		REPO_ORG="$OPTARG"
 		;;
 	f)
 		FORCE="$($FORCE && echo false || echo true)"
@@ -415,8 +421,8 @@ if [[ -v PACKAGES ]]; then
 fi
 
 # currently no python packages are needed
-log_verbose "installing python packages ${PYTHON_PACKAGES[*]} in user mode and upgrade dependencies"
 if [[ -v PYTHON_PACKAGES ]]; then
+	log_verbose "installing python packages ${PYTHON_PACKAGES[*]} in user mode and upgrade dependencies"
 	# pip_install --user --upgrade "${PYTHON_PACKAGES[@]}"
 	pipx_install "${PYTHON_PACKAGES[@]}"
 fi
@@ -468,7 +474,7 @@ log_verbose install linters
 # Bump now using bash version 5
 log_assert "bash --version | awk 'NR==1 {print \$4}' | grep -q '^[45]'" "bash version 4 detected"
 # This script can run in Bash 3, but you need to make sure that all the
-if [[ $BASH_VERSION != 4* || $BASH_VERSION != 5* ]]; then
+if [[ $BASH_VERSION != 4* && $BASH_VERSION != 5* ]]; then
 	log_warning "$SCRIPTNAME running $BASH_VERSION but subscripts running in $(bash --version | head -1)"
 fi
 
@@ -552,7 +558,7 @@ log_verbose either logout and login or source "$HOME/.profile" to get developmen
 #                                  ${TESTING_MACHINE:+"-t"}
 # alternate way to set variables
 
-if [[ -n $ACCOUNTS || -n $DEPLOY_MACHINE || -n $TESTING_MACHINE ]]; then
+if $ACCOUNTS || $DEPLOY_MACHINE || $TESTING_MACHINE; then
 	export ACCOUNTS DEPLOY_MACHINE TESTING_MACHINE
 	"$SCRIPT_DIR/install-machines.sh"
 	export -n ACCOUNTS DEPLOY_MACHINE TESTING_MACHINE
