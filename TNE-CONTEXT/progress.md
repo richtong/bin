@@ -515,3 +515,10 @@
 
 - _(change | 2026-05-21)_ **Enabled prompt caching for llama-server local models**
   Added cache_prompt: true to seven lls/\* model configurations in LiteLLM proxy config
+
+## [2026-05-26] Shipped: Fix Mac 100% CPU — AVG Antivirus (#10)
+
+- Found `lib/include.avg.mk` with `make avg-add/avg-remove/avg-status/avg-sudoers`
+- Added `-include $(INCLUDE_DIRS)/include.avg.mk` to bin Makefile
+- bin PR #35 merged
+- User ran `make avg-sudoers` + `make avg-add` — `~/ws` excluded from AVG real-time scan
