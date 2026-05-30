@@ -124,6 +124,10 @@ if ! config_mark "$(config_profile)" "# " "" "Claude Code experimental"; then
 		export CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS=30000
 		# Prevent git from blocking on credential prompts when there is no TTY
 		export GIT_TERMINAL_PROMPT=0
+		# Route subagents to Sonnet by default (5x cheaper than Opus, <2% quality gap).
+		# Opus is reserved for the main interactive session. Override per-session:
+		#   export CLAUDE_CODE_SUBAGENT_MODEL=claude-opus-4-7
+		[[ -v CLAUDE_CODE_SUBAGENT_MODEL ]] || export CLAUDE_CODE_SUBAGENT_MODEL="claude-sonnet-4-6"
 	EOF
 fi
 
