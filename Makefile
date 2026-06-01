@@ -28,7 +28,7 @@ ORG ?= tne
 # endif
 -include $(INCLUDE_DIRS)/include.mk
 -include $(INCLUDE_DIRS)/include.ai.mk
--include $(INCLUDE_DIRS)/include.avg.mk
+-include $(INCLUDE_DIRS)/include.sys.mk
 # -include $(INCLUDE_DIRS)/include.airflow.mk
 # -include $(INCLUDE_DIRS)/include.docker.mk
 # -include $(INCLUDE_DIRS)/include.gcp.base.mk
