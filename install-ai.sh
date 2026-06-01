@@ -69,7 +69,7 @@ shift $((OPTIND - 1))
 # l
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
-source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
+source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh lib-ai.sh
 
 # https://lobehub.com/blog/5-ollama-web-ui-recommendation
 
@@ -256,6 +256,19 @@ if in_os mac; then
 		"docling-serve[ui]"    # docling
 		kaggle                 # download kaggle data make sure
 		temporalio             # Temporal workflow SDK — durable orchestration for tne-engine
+	)
+
+	# tne-engine-worker: persistent Temporal worker via brew services (r-cto-dev129)
+	# Tap + formula ship the service descriptor; brew services start handles LaunchAgent/systemd.
+	if ! brew list tne-engine-worker &>/dev/null 2>&1; then
+		brew tap tne-ai/tne-tap 2>/dev/null || true
+		brew install tne-ai/tne-tap/tne-engine-worker 2>/dev/null || log_warning "tne-engine-worker formula install failed — worker will start transiently at session start"
+	fi
+	if brew list tne-engine-worker &>/dev/null 2>&1 && ! brew services list | grep -q "tne-engine-worker.*started"; then
+		brew services start tne-engine-worker 2>/dev/null || true
+	fi
+
+	PYTHON_PACKAGE+=(
 
 		# cio ExternalSystem adapter SDKs (cio21-27 skills — r-cio91 domain)
 		# cio23-github-adapter: uses gh CLI (already installed) — no PyGithub needed
@@ -555,12 +568,22 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 	# gemini: Google AI Pro ($20/mo) — API key or OAuth
 	# claude: Claude Max ($100/mo) — OAuth forwarded from client via LiteLLM
 	# codex:  CLIProxyAPI wrapping codex CLI at localhost:3100 (ChatGPT Pro $200/mo)
+
+	# Resolve latest model names from provider APIs (7-day cache at ~/.cache/tne/model-ids.yaml)
+	ai_resolve_model_names
+	_QWEN="${AI_MODEL_DASHSCOPE_LATEST:-qwen3.6-plus}"
+	_KIMI="${AI_MODEL_KIMI_LATEST:-kimi-k2.6}"
+	_GLM="${AI_MODEL_Z_AI_LATEST:-glm-5.1}"
+	_MINIMAX="${AI_MODEL_MINIMAX_LATEST:-MiniMax-M2.7}"
+	_GEMINI="${AI_MODEL_GEMINI_LATEST:-gemini-2.5-flash}"
+	log_verbose "resolved models: qwen=$_QWEN kimi=$_KIMI glm=$_GLM minimax=$_MINIMAX gemini=$_GEMINI"
+
 	declare -A _LITELLM_PROVIDERS=(
-		[qwen]='{"model_name":"qwen3.6-plus","litellm_params":{"model":"openai/qwen3.6-plus","api_base":"https://coding-intl.dashscope.aliyuncs.com/apps/anthropic","api_key":"os.environ/QWEN_CODING_API_KEY"}}'
-		[kimi]='{"model_name":"kimi-k2.6","litellm_params":{"model":"openai/kimi-k2.6","api_base":"https://api.moonshot.cn/v1","api_key":"os.environ/MOONSHOT_API_KEY"}}'
-		[glm]='{"model_name":"glm-5.1","litellm_params":{"model":"openai/glm-5.1","api_base":"https://api.z.ai/api/anthropic/v1/messages","api_key":"os.environ/ZHIPUAI_API_KEY"}}'
-		[minimax]='{"model_name":"minimax-m2.7","litellm_params":{"model":"openai/MiniMax-M2.7","api_base":"https://api.minimax.io/v1","api_key":"os.environ/MINIMAX_API_KEY"}}'
-		[gemini]='{"model_name":"gemini-2.5-flash","litellm_params":{"model":"gemini/gemini-2.5-flash","api_key":"os.environ/GEMINI_API_KEY"}}'
+		[qwen]="{\"model_name\":\"${_QWEN,,}\",\"litellm_params\":{\"model\":\"openai/${_QWEN}\",\"api_base\":\"https://coding-intl.dashscope.aliyuncs.com/apps/anthropic\",\"api_key\":\"os.environ/QWEN_CODING_API_KEY\"}}"
+		[kimi]="{\"model_name\":\"${_KIMI,,}\",\"litellm_params\":{\"model\":\"openai/${_KIMI}\",\"api_base\":\"https://api.moonshot.cn/v1\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
+		[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"openai/${_GLM}\",\"api_base\":\"https://api.z.ai/api/anthropic/v1/messages\",\"api_key\":\"os.environ/ZHIPUAI_API_KEY\"}}"
+		[minimax]="{\"model_name\":\"${_MINIMAX,,}\",\"litellm_params\":{\"model\":\"openai/${_MINIMAX}\",\"api_base\":\"https://api.minimax.io/v1\",\"api_key\":\"os.environ/MINIMAX_API_KEY\"}}"
+		[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
 		[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
 		[codex]='{"model_name":"codex-cli","litellm_params":{"model":"openai/gpt-4.1","api_base":"http://localhost:3100/v1","api_key":"os.environ/OPENAI_API_KEY"}}'
 		[lmstudio]='{"model_name":"lms-local","litellm_params":{"model":"openai/local","api_base":"http://localhost:1234/v1","api_key":"os.environ/LM_STUDIO_API_TOKEN"}}'

@@ -172,9 +172,9 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 # just source if we are running in a mountable drive
 if [[ $SCRIPT_DIR =~ /Volumes ]]; then
 	# shellcheck disable=SC1091
-	source lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
+	source lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh lib-secrets.sh
 else
-	source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
+	source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh lib-secrets.sh
 fi
 
 if in_os linux && linux_version ubuntu; then
@@ -269,240 +269,10 @@ ENTRY+=(
 	anthropic
 )
 
-# the list of 1Password names for each of these API keys
-# need quotes for huggingface-cli because shfmt will
-# do not use github_token, use gh auth login
-# do not use AWS_SECRET_ACCESS_KEY, use AWS_SECRET_ACCESS_KEY use aws ssologin
-declare -A OP_API_ITEM+=(
+# API key metadata is in ~/ws/git/src/lib/api-keys.yaml
+# Loaded via lib-secrets.sh: op_load_api_keys writes op:// refs to the shell profile
+# and op_write_equivalents writes VAR="$OTHER_VAR" alias lines.
 
-	# LiteLLM master key — doubles as ANTHROPIC_API_KEY when routing via LiteLLM proxy.
-	# Claude Code sends ANTHROPIC_API_KEY as Bearer to ANTHROPIC_BASE_URL (localhost:4000).
-	# LiteLLM validates it against master_key, then strips it and forwards with OAuth.
-	# ANTHROPIC_API_KEY_REAL stashes the direct Anthropic key for bypass use.
-	# ANTHROPIC_API_KEY is NOT loaded directly — gated by ANTHROPIC_MAX; see OP_API_DISABLE.
-	[ANTHROPIC_API_KEY_REAL]="Anthropic API Key Dev"
-	[AWS_ACCESS_KEY_ID]="AWS Access Key"
-	[AWS_SECRET_ACCESS_KEY]="AWS Access Key"
-	[BRAVE_SEARCH_API_KEY]="Brave Search API Key Dev"
-	[BROWSERBASE_API_KEY]="Browser Base API Key Dev"
-	[BROWSERBASE_PROJECT_ID]="Browser Base API Key Dev"
-	[BROWSERLESS_API_TOKEN]="Browserless API Key Dev"
-	[CEREBRAS_API_KEY]="Cerebras API Key Dev"
-	[COMFYUI_API_KEY]="ComfyUI API Key Dev"
-	[DASHSCOPE_API_KEY]="Alibaba Dashscope API Key Dev"
-	[DEEPSEEK_API_KEY]="deepseek API Key Dev"
-	[DISCORD_BOT_TOKEN]="Discord Bot Token Dev"
-	[ELEVENLABS_API_KEY]="ElevenLabs API Key Dev"
-	[EXA_API_KEY]="Exa API Key Dev"
-	[FAL_KEY]="FAL API Key Dev"
-	[FIRECRAWL_API_KEY]="firecrawl API Key Dev"
-	# [GEMINI_API_KEY]="Google Gemini API Key Dev" # Disabled: use `gemini auth login` OAuth instead — API key overrides OAuth
-	[GITHUB_TOKEN_CLASSIC]="GitHub Personal Access Token Classic"
-	[GOOGLE_MAPS_API_KEY]="Google Maps API Key Dev"
-	[GROQ_API_KEY]="Groq API Key Dev"
-	[HF_TOKEN]="Hugging Face API Token Dev"
-	[KAGI_API_KEY]="kagi API Key Dev"
-	[LAMINI_API_TOKEN]="LAMINI API Token Dev"
-	[LITELLM_MASTER_KEY]="LiteLLM Auth Token Dev"
-	[MCPO_API_KEY]="MCPO Server API Key Local"
-	[MEM0_API_KEY]="Mem0 API Key Dev"
-	[MINIMAX_API_KEY]="Minimax API Key Dev"
-	[MISTRAL_API_KEY]="Mistral API Key Dev"
-	# [MOONSHOT_API_KEY]="Moonshot API Key Dev"  # Disabled: PAYG — use claude-code-proxy for Kimi Coding Plan
-	# [OPENAI_API_KEY]="OpenAI API Key Dev" # Disabled: use `codex login` ChatGPT OAuth instead — Codex plan includes Codex access
-	[OPENCODE_API_KEY]="OpenCode API Key Dev"
-	[OPENROUTER_API_KEY]="OpenRouter API Key Dev"
-	[PERPLEXITY_API_KEY]="Perplexity API Key Dev"
-	[PEXELS_API_KEY]="Pexels API Key Dev"
-	[QDRANT_API_KEY]="Qdrant API Key Dev"
-	[REPLICATE_API_KEY]="Replicate API Token Dev"
-	[SAMBANOVA_API_KEY]="Sambanova API Token Dev"
-	[SERPAPI_API_KEY]="SerpApi API Key Dev"
-	[SKILL_SIGNER_KEY_ID]="GPG Skill Signer"
-	[SLASHGPT_ENV_WEBPILOT_UID]="Webpilot UID Dev"
-	[STEPFUN_API_KEY]="StepFun API Key Dev"
-	[SUPERMEMORY_CC_API_KEY]="Supermemory API Key Dev"
-	[SUPERSET_SECRET_KEY]="Apache Superset Secret Dev"
-	[TAVILY_API_KEY]="Taviliy API Key Dev"
-	[TELEGRAM_BOT_TOKEN]="Telegram Bot Token Dev"
-	[TINFOIL_API_KEY]="Tinfoil API Key Dev"
-	[UNBOUND_API_KEY]="Unbound API Key Dev"
-	[WEBUI_API_KEY]="Open WebUI API Key Dev"
-	[WEBUI_SECRET_KEY]="Open WebUI Secret Key Dev"
-	[Z_AI_API_KEY]="Z.ai API Key Dev"
-	# [CIVITAI_TOKEN]="Civitai API Key Dev"
-	# [DIGITALOCEAN_ACCESS_TOKEN]="DigitalOcean Personal Access Token"
-	# [GITHUB_TOKEN]="GitHub Personal Access Token" # do not use, overrides gh auth login
-	# [GOOGLE_AI_API_KEY]="Google Gemini API Key Dev" # used by zed
-	# [LOCALSTACK_API_KEY]="LocalStack API Key"
-
-)
-
-# A subscription check where you should not use the key but the subscription.
-# When the matching env var is set, the key is NOT loaded from 1Password.
-# - ANTHROPIC_MAX=true     → Claude Max plan (claude /login) covers Claude Code
-# - GEMINI_OAUTH=true      → Gemini OAuth (gemini auth login) covers Gemini CLI
-# - CODEX_CHATGPT=true     → ChatGPT OAuth (codex login) covers Codex CLI
-# These OAuth logins are preferred because API keys OVERRIDE OAuth credentials in
-# the respective CLIs, causing calls to bill against API quotas instead of plans.
-# WARNING: Never add ANTHROPIC_API_KEY or ANTHROPIC_API_KEY_REAL (or any variant) here
-# without the ANTHROPIC_MAX disable guard. Setting ANY Anthropic API key in the environment
-# while on Claude Max plan causes: (1) Claude Code to switch from OAuth → API key billing
-# (PAYG charges instead of Max plan), (2) child processes (claude-mem bun worker, LiteLLM)
-# to inherit the key and trigger 1Password prompts when resolving op:// references.
-declare -A OP_API_DISABLE+=(
-	[ANTHROPIC_API_KEY]="ANTHROPIC_MAX"
-	[ANTHROPIC_API_KEY_REAL]="ANTHROPIC_MAX"
-	[GEMINI_API_KEY]="GEMINI_OAUTH"
-	[GOOGLE_API_KEY]="GEMINI_OAUTH"
-	[OPENAI_API_KEY]="CODEX_CHATGPT"
-)
-
-# the field where the token lives in the item
-# add spaces around the "-"
-# aws does not quite work because it needs two keys
-# but normally we do not use this and use sso and
-# apply special fixup later to add the ID
-# note that Local stack is moving to auth tokens
-# so auth token should be changed to when the plugin changes in 1password
-declare -A OP_API_FIELD+=(
-
-	[ANTHROPIC_API_KEY]="api key"
-	[ANTHROPIC_API_KEY_REAL]="api key"
-	[AWS_ACCESS_KEY_ID]="access key id"
-	[AWS_SECRET_ACCESS_KEY]="secret access key"
-	[BRAVE_SEARCH_API_KEY]="api key"
-	[BROWSERBASE_API_KEY]="api key"
-	[BROWSERBASE_PROJECT_ID]="project id"
-	[BROWSERLESS_API_TOKEN]="api key" # yes this is correct — mulmocast names it token not key
-	[CEREBRAS_API_KEY]="api key"
-	[COMFYUI_API_KEY]="api key"
-	[DASHSCOPE_API_KEY]="api key"
-	[DEEPSEEK_API_KEY]="api key"
-	[DISCORD_BOT_TOKEN]="api token"
-	[ELEVENLABS_API_KEY]="api key"
-	[EXA_API_KEY]="api key"
-	[FAL_KEY]="api key"
-	[FIRECRAWL_API_KEY]="api key"
-	[GEMINI_API_KEY]="api key"
-	[GITHUB_TOKEN_CLASSIC]="token" # must be named 'token' for op plugin gh compatibility
-	[GOOGLE_MAPS_API_KEY]="api key"
-	[GROQ_API_KEY]="api key"
-	[HF_TOKEN]="user access token"
-	[KAGI_API_KEY]="api key"
-	[LAMINI_API_TOKEN]="api token"
-	[LITELLM_MASTER_KEY]="auth token"
-	[MCPO_API_KEY]="api key"
-	[MEM0_API_KEY]="api key"
-	[MINIMAX_API_KEY]="MiniMax API Key Dev"
-	[MISTRAL_API_KEY]="api key"
-	# [MOONSHOT_API_KEY]="api key"  # Disabled: PAYG — use claude-code-proxy for Kimi Coding Plan
-	[OPENAI_API_KEY]="api key"
-	[OPENCODE_API_KEY]="api key"
-	[OPENROUTER_API_KEY]="key"
-	[PERPLEXITY_API_KEY]="api key"
-	[PEXELS_API_KEY]="api key"
-	[QDRANT_API_KEY]="api key"
-	[REPLICATE_API_KEY]="api token"
-	[SAMBANOVA_API_KEY]="api token"
-	[SERPAPI_API_KEY]="api key"
-	[SKILL_SIGNER_KEY_ID]="Key Id"
-	[SLASHGPT_ENV_WEBPILOT_UID]=key
-	[STEPFUN_API_KEY]="interface key"
-	[SUPERMEMORY_CC_API_KEY]="api key"
-	[SUPERSET_SECRET_KEY]="api key"
-	[TAVILY_API_KEY]="api key"
-	[TELEGRAM_BOT_TOKEN]="api token"
-	[TINFOIL_API_KEY]="api key"
-	[UNBOUND_API_KEY]="api key"
-	[WEBUI_API_KEY]="api key"
-	[WEBUI_SECRET_KEY]="secret key"
-	[Z_AI_API_KEY]="api key"
-
-	[default]="api key"
-	# [CIVITAI_TOKEN]="api key"
-	# [DIGITALOCEAN_ACCESS_TOKEN]=token
-	# [GITHUB_TOKEN]=token
-	# [LOCALSTACK_API_KEY]="api key"
-
-)
-# Which vault, the shared ones are in DevOps, personal in Private
-# Only exceptations are needed here if it is not in $OP_API_VAULT_DEFAULT
-# turn off github token as it confuses gh
-
-declare -A OP_API_VAULT=(
-
-	[ANTHROPIC_API_KEY]="DevOps"
-	[ANTHROPIC_API_KEY_REAL]="DevOps"
-	[AWS_ACCESS_KEY_ID]="DevOps"
-	[AWS_SECRET_ACCESS_KEY]="DevOps"
-	[BRAVE_SEARCH_API_KEY]="DevOps"
-	[BROWSERBASE_API_KEY]="DevOps"
-	[BROWSERBASE_PROJECT_ID]="DevOps"
-	[BROWSERLESS_API_TOKEN]="DevOps"
-	[CEREBRAS_API_KEY]="DevOps"
-	[COMFYUI_API_KEY]="DevOps"
-	[DASHSCOPE_API_KEY]="DevOps"
-	[DEEPSEEK_API_KEY]="DevOps"
-	[DISCORD_BOT_TOKEN]="Private"
-	[ELEVENLABS_API_KEY]="DevOps"
-	[FAL_KEY]="DevOps"
-	[FIRECRAWL_API_KEY]="DevOps"
-	[GEMINI_API_KEY]="DevOps"
-	[GITHUB_TOKEN_CLASSIC]="Private"
-	[GOOGLE_API_KEY]="DevOps"
-	[GOOGLE_MAPS_API_KEY]="DevOps"
-	[GROQ_API_KEY]="DevOps"
-	[HF_TOKEN]="DevOps"
-	[KAGI_API_KEY]="DevOps"
-	[LAMINI_API_TOKEN]="DevOps"
-	[LITELLM_MASTER_KEY]="DevOps"
-	[MCPO_API_KEY]="DevOps"
-	[MEM0_API_KEY]="DevOps"
-	[MINIMAX_API_KEY]="DevOps"
-	[MISTRAL_API_KEY]="DevOps"
-	# [MOONSHOT_API_KEY]="DevOps"  # Disabled: PAYG — use claude-code-proxy for Kimi Coding Plan
-	[OPENAI_API_KEY]="DevOps"
-	[OPENCODE_API_KEY]="DevOps"
-	[OPENROUTER_API_KEY]="DevOps"
-	[PERPLEXITY_API_KEY]="DevOps"
-	[PEXELS_API_KEY]="DevOps"
-	[QDRANT_API_KEY]="DevOps"
-	[REPLICATE_API_KEY]="DevOps"
-	[SAMBANOVA_API_KEY]="DevOps"
-	[SERPAPI_API_KEY]="DevOps"
-	[SKILL_SIGNER_KEY_ID]="DevOps"
-	[SLASHGPT_ENV_WEBPILOT_UID]="DevOps"
-	[STEPFUN_API_KEY]="DevOps"
-	[SUPERMEMORY_CC_API_KEY]="DevOps"
-	[SUPERSET_SECRET_KEY]="DevOps"
-	[TAVILY_API_KEY]="DevOps"
-	[TELEGRAM_BOT_TOKEN]="Private"
-	[TINFOIL_API_KEY]="DevOps"
-	[UNBOUND_API_KEY]="DevOps"
-	[WEBUI_API_KEY]="DevOps"
-	[WEBUI_SECRET_KEY]="DevOps"
-	[Z_AI_API_KEY]="DevOps"
-
-	[default]="DevOps"
-	# [CIVITAI_TOKEN]="Civitai API Key Dev"
-	# [DIGITALOCEAN_ACCESS_TOKEN]="Private"
-	# [GITHUB_TOKEN]="DevOps"
-	# [LOCALSTACK_API_KEY]="Private"🤽‍♂️
-
-)
-
-declare -A OP_API_KEY_EQUIVALENT+=(
-	[ZHIPU_API_KEY]=Z_AI_API_KEY
-	[GOOGLE_AI_API_KEY]=GEMINI_API_KEY
-	# ANTHROPIC_API_KEY is NOT set here — make ai-run sets it equal to LITELLM_MASTER_KEY
-	# so Claude Code passes LiteLLM's auth gate. Setting it in the shell profile would
-	# override the make target and confuse Claude Code when LiteLLM is not running.
-
-)
-
-log_verbose "OP_API_FIELD:${OP_API_FIELD[*]}"
-log_verbose "OP_API_FIELD[AN]:${OP_API_FIELD[ANTHROPIC_API_KEY]}"
 # this creates a ./.op directory in the CWD so make sure we are at HOME
 
 WORKING_DIR="$PWD"
@@ -538,9 +308,7 @@ fi
 # usage: 1password_export [profile file]
 1password_export() {
 	local profile_file="${1:-$config_profile}"
-	log_verbose "1password export to file $profile_file"
-	log_verbose "indices: ${!OP_API_ITEM[*]}"
-	log_verbose "values: ${OP_API_ITEM[*]}"
+	log_verbose "1password export to file $profile_file (keys from api-keys.yaml via lib-secrets.sh)"
 
 	log_verbose "Plan/OAuth flags: do not load API keys if the matching plan login is active"
 	config_add "$profile_file" <<-EOF
@@ -560,56 +328,16 @@ fi
 		fi
 	EOF
 
-	for op_api_index in "${!OP_API_ITEM[@]}"; do
-		log_verbose "index $op_api_index"
-		log_verbose "item ${OP_API_ITEM[$op_api_index]}"
-		log_verbose "field ${OP_API_FIELD[$op_api_index]}"
-		# https://stackoverflow.com/questions/3601515/how-to-check-if-a-variable-is-set-in-bash
-		# do not overwrite if a key already exists
-		# we are using bash syntax here since you can't put interactive stuff in
-		# .profile
-		# if you are going to use a shared vault then add this
-		#			--account "$OP_API_ACCOUNT"
-		disable_env="${OP_API_DISABLE[$op_api_index]:-}"
-		if [[ -n $disable_env ]]; then
-			config_add <<-EOF
-				if [[ -v $disable_env ]]; then
-			EOF
-		fi
-
-		# need this warning since not all items are in DevOps
-		if [[ ${OP_API_VAULT[$op_api_index]} == "Private" ]]; then
-			log_verbose "Private vault keys ${OP_API_ITEM[$op_api_index]} must be present"
-		fi
-
-		config_add "$profile_file" <<-EOF
-			# use op inject as it is faster and new
-			# [[ -v $op_api_index ]] || \\
-				# export "$op_api_index"="\$(op item get "${OP_API_ITEM[$op_api_index]}" \\
-					# --fields "${OP_API_FIELD[$op_api_index]:-$OP_API_KEY_DEFAULT}" --vault "${OP_API_VAULT[$op_api_index]:-$OPI_API_VAULT_DEFAULT}" \\
-					# --reveal)"
-			[[ -v $op_api_index ]] || \\
-				export "$op_api_index=op://${OP_API_VAULT[$op_api_index]:-$OPI_API_VAULT_DEFAULT}/${OP_API_ITEM[$op_api_index]:-$OP_API_KEY_DEFAULT}/${OP_API_FIELD[$op_api_index]:-"api key"}"
-
-		EOF
-		if [[ -n $disable_env ]]; then
-			config_add "$profile_file" <<-EOF
-				fi
-			EOF
-		fi
-	done
+	# Write op:// references for all keys defined in api-keys.yaml
+	op_load_api_keys "$profile_file"
 
 	config_add "$profile_file" <<-INSERTEOF
 		EOF
 		)"
 	INSERTEOF
 
-	log_verbose "Adding key equivalents"
-	for op_api_index in "${!OP_API_KEY_EQUIVALENT[@]}"; do
-		config_add "$profile_file" <<-EOF
-			$op_api_index="\"\$${OP_API_KEY_EQUIVALENT[$op_api_index]}\""
-		EOF
-	done
+	# Write VAR="$OTHER_VAR" alias lines (outside op inject block)
+	op_write_equivalents "$profile_file"
 
 }
 
