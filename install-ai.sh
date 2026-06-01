@@ -98,6 +98,7 @@ PACKAGE+=(
 	git-crypt     # at-rest encryption for PII data stores (r-cdao1 Principle IX)
 	llama.cpp     # underlying server to ollama
 	# llm                     # Simon Willison llm system
+	logrotate             # rotate ~/ws/logs/sidecar-*.log (LiteLLM DEBUG fills disk fast)
 	loom                  # screen and demo recording (GUI, macOS/Windows)
 	asciinema             # TUI/terminal session recording → shareable player
 	charmbracelet/tap/vhs # TUI→GIF/MP4 from a .tape script (CI-friendly)
@@ -232,6 +233,31 @@ if in_os mac; then
 		)
 	fi
 	brew_install "${PACKAGE[@]}"
+
+	# ── logrotate config + service ──────────────────────────────────────────────
+	# Pairs with lib include.ai.mk LITELLM_LOG=DEBUG. brew-installed logrotate
+	# reads /opt/homebrew/etc/logrotate.conf which includes /opt/homebrew/etc/logrotate.d/.
+	# Drop our LiteLLM config there, then enable the brew service (idempotent).
+	if command -v logrotate >/dev/null 2>&1; then
+		LOGROTATE_DIR="$(brew --prefix)/etc/logrotate.d"
+		mkdir -p "$LOGROTATE_DIR"
+		cat >"$LOGROTATE_DIR/litellm.conf" <<EOF
+# LiteLLM sidecar log — rotates when 50MB, keeps 5, copytruncate so the
+# running LiteLLM process keeps writing without needing SIGHUP.
+$HOME/ws/logs/sidecar-4000.log {
+    size 50M
+    rotate 5
+    copytruncate
+    compress
+    delaycompress
+    missingok
+    notifempty
+    su $USER staff
+}
+EOF
+		brew services start logrotate >/dev/null 2>&1 ||
+			log_warning "brew services start logrotate failed — run manually"
+	fi
 
 	log_verbose "current lm-studio bug magic file needed"
 	touch "$HOME/.lmstudio/.internal/http-server-config.json"
