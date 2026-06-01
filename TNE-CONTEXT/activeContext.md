@@ -72,3 +72,15 @@
 - None — run `make sys-sudoers` once to set up NOPASSWD for avg + mdutil
 
 **Next session:** Merge bin PR #34, renew Apple cert, build signed DMG
+
+<!-- migrated from native memory @ 2026-06-01 03:58 UTC — project-api-keys-yaml -->
+
+`~/ws/git/src/lib/api-keys.yaml` is the single source of truth for all API key metadata. No secrets stored — only metadata about where secrets live and how to use them.
+
+**Why:** Replaced 5 parallel bash associative arrays in `install-1password.sh` and `_AI_PROVIDER_ENDPOINTS`/`_LITELLM_PROVIDERS` in `install-ai.sh`. All were out of sync and hard to update when providers released new model versions.
+
+**How to apply:** When adding a new API key or provider: edit `api-keys.yaml` only. `lib-secrets.sh` handles 1Password loading; `lib-ai.sh` handles AI provider model resolution. Non-AI keys only need `op_item`/`op_vault`. AI providers also need `models_url` and optionally `ccr_provider`, `litellm_base`, etc.
+
+Key fields: `op_item`, `op_field` (default: "api key"), `op_vault` (default: DevOps), `disabled_by` (skip if env var set), `disabled` (hard disable), `equivalent_of` (alias to another var), `models_url`, `models_auth` (bearer|query), `models_pattern` (regex), `litellm_base`, `litellm_key_env`, `litellm_model_prefix`, `ccr_provider`.
+
+OPENROUTER_API_KEY has no `models_url` — kept out of AI provider resolution because it interferes with codex OAuth.

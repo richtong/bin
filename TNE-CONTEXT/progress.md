@@ -522,3 +522,42 @@
 - Added `-include $(INCLUDE_DIRS)/include.avg.mk` to bin Makefile
 - bin PR #35 merged
 - User ran `make avg-sudoers` + `make avg-add` — `~/ws` excluded from AVG real-time scan
+
+<!-- delta merge @ 2026-05-29 06:34 UTC -->
+
+- _(change | 2026-05-25)_ **mlruns/ directory excluded from version control**
+  .gitignore now excludes mlruns/ directory where MLflow writes experiment artifacts during local runs
+- _(change | 2026-05-25)_ **Bulk PR merge operation across three repositories**
+  Eight pull requests admin-merged across tne-ai/bin, richtong/bin, and richtong/lib repositories
+- _(bugfix | 2026-05-25)_ **MLflow tracking URI with dynamic server detection**
+  install-ai.sh now sets MLFLOW_TRACKING_URI dynamically based on server availability
+- _(bugfix | 2026-05-25)_ **SHELL export guard prevents dircolors errors in zsh**
+  install-zsh.sh now exports SHELL before zinit plugins load to fix p10k instant prompt errors
+- _(change | 2026-05-25)_ **Closed PR 2110 and cleaned up redundant worktree and branch**
+  Removed fix-p-cpo5-routing worktree and branch after confirming changes already in main
+- _(change | 2026-05-25)_ **Cleaned up stale git worktrees with zombie locks from dead agent processes**
+  Removed 12 stale worktrees including 10 locked by dead Claude agent PIDs
+- _(change | 2026-05-25)_ **MLflow tracking path unified to $WS_DIR/db**
+  Fixed MLFLOW_TRACKING_URI to write to $WS_DIR/db instead of CWD/mlruns for both shell profile and LiteLLM config
+- _(change | 2026-05-25)_ **Set MLFLOW_TRACKING_URI to centralize trace storage**
+  Added environment variable to write MLflow traces to $WS_DIR/mlruns instead of CWD
+
+<!-- delta merge @ 2026-06-01 03:58 UTC -->
+
+- _(feature | 2026-06-01)_ **System optimization tooling consolidated AVG and Spotlight controls**
+  Built include.sys.mk and sys-optimize.sh to disable both AVG scanning and Spotlight indexing during AI operations
+- _(bugfix | 2026-06-01)_ **spotlight-status no longer requires sudo for read-only query**
+  Removed sudo prefix from mdutil status check to avoid unnecessary password prompt
+- _(feature | 2026-06-01)_ **Auto-optimization integrated into AI installation workflow**
+  install-ai.sh now automatically disables AVG and Spotlight before installing AI tools
+- _(feature | 2026-06-01)_ **System performance optimization for AI/dev sessions—AVG and Spotlight control**
+  Created consolidated Makefile include and bash wrapper to disable AVG scanning and Spotlight indexing during development
+
+<!-- delta merge @ 2026-06-01 17:00 UTC -->
+
+- _(change | 2026-06-01)_ **Created PR #42 for sys-optimize.sh in tne-ai/bin**
+  Pull request adds sys-optimize.sh wrapper and integrates automatic CPU optimization into install-ai.sh session startup
+- _(feature | 2026-06-01)_ **Unified system optimization targets in include.sys.mk**
+  Replaced include.avg.mk with include.sys.mk consolidating AVG scan exclusions and Spotlight indexing control for AI dev sessions
+- _(feature | 2026-06-01)_ **System optimization script for CPU pressure reduction**
+  Added sys-optimize.sh to disable AVG scanning and Spotlight indexing during AI dev sessions

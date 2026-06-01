@@ -680,3 +680,71 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   Research revealed KV cache data types, mmap/mlock memory management, prompt caching, micro-batching, and Flash Attention features.
 - _(discovery | 2026-05-21)_ **llama.cpp server command-line flags for performance tuning**
   Research identified critical flags for GPU offloading, threading, parallel requests, and continuous batching configuration.
+
+<!-- delta merge @ 2026-05-29 06:34 UTC -->
+
+- _(discovery | 2026-05-28)_ **MLflow creating mlruns directory in wrong location**
+  MLflow creates mlruns directory locally instead of directing to $WS_DIR workspace directory
+- _(discovery | 2026-05-25)_ **LiteLLM proxy rejects kimi-k2.6 special tokens with no fallback**
+  kimi-k2.6 model group triggers disallowed token error and has no configured fallback group
+- _(discovery | 2026-05-25)_ **cliproxyapi port configuration mismatch between include.ai.mk and litellm config**
+  include.ai.mk expects cliproxyapi on port 8317, but litellm config.yaml configures Gemini models to use port 8080
+- _(discovery | 2026-05-25)_ **LiteLLM UI serves Next.js application via /ui redirect**
+  LiteLLM proxy on port 4000 redirects /ui to /ui/ and serves a React Next.js dashboard application
+- _(discovery | 2026-05-25)_ **PR 2110 branch already merged into main via different path**
+  Rebase skipped commit 1e1178c70 because changes already exist in origin/main
+- _(discovery | 2026-05-25)_ **MLflow tracking logs to local mlruns instead of workspace directory**
+  MLflow creates local mlruns directory despite $WS_DIR configuration expectation
+- _(discovery | 2026-05-25)_ **MLflow creating mlruns in wrong directory**
+  MLflow defaults to creating mlruns locally instead of respecting $WS_DIR configuration
+- _(discovery | 2026-05-25)_ **LiteLLM does not read mlflow_tracking_uri from config**
+  The litellm_settings.mlflow_tracking_uri YAML config key is not referenced in LiteLLM source code
+- _(discovery | 2026-05-25)_ **LiteLLM MLflow integration silently swallows exceptions**
+  All MLflow logging errors are caught and logged only at debug level preventing failure visibility
+- _(discovery | 2026-05-25)_ **LiteLLM sidecar PostgreSQL connection failures**
+  LiteLLM proxy repeatedly fails to connect to PostgreSQL with FATAL terminating connection errors
+- _(discovery | 2026-05-25)_ **MLflow storage location differs between server and direct-write modes**
+  Server mode writes to $WS_DIR/db, callback direct-write mode writes to $WS_DIR/mlruns
+- _(discovery | 2026-05-25)_ **MLflow server can be started via make targets but is optional**
+  make mlflow target starts server with proper backend-store-uri but LiteLLM callback works without it
+- _(discovery | 2026-05-25)_ **MLflow traces writing to CWD instead of centralized location**
+  LiteLLM mlflow callback writes traces to ./mlruns when MLFLOW_TRACKING_URI unset
+- _(discovery | 2026-05-25)_ **Makefile ai target location traced to include.ai.mk**
+  Main Makefile delegates ai targets to included fragment file include.ai.mk
+
+<!-- delta merge @ 2026-06-01 01:57 UTC -->
+
+- _(discovery | 2026-05-31)_ **ccr-code routing shim discovered for alternative model access**
+  ccr-code is a bash wrapper that proxies Claude Code through claude-code-router to alternative models
+- _(discovery | 2026-05-31)_ **minimax-m2.7 model not accessible**
+  Model selection error indicates minimax-m2.7 does not exist or is not accessible in current environment
+- _(discovery | 2026-05-31)_ **minimax-m2.7 model unavailable in Claude Code**
+  Model selection error indicates minimax-m2.7 does not exist or user lacks access
+- _(discovery | 2026-05-31)_ **minimax model not found in configuration files**
+  Search for minimax references in JSON configuration files returned no results
+
+<!-- delta merge @ 2026-06-01 02:41 UTC -->
+
+- _(discovery | 2026-06-01)_ **TNE-CONTEXT directory lookup does not use shell find commands**
+  Investigation ruled out filesystem traversal commands as cause of 100% CPU utilization in hooks
+- _(discovery | 2026-06-01)_ **TNE plugin scripts use scoped find commands not broad home directory scans**
+  Found safe find usage with maxdepth limits in specific subdirectories; no source found for expensive unscoped scan
+- _(discovery | 2026-06-01)_ **Expensive find /Users/rich TNE-CONTEXT process completed and terminated**
+  PID 90852 consuming 25.6% CPU no longer running; only Apple Find My services remain
+- _(discovery | 2026-06-01)_ **TNE plugin hooks use Python path walking not shell find command**
+  Ruled out TNE plugin hooks as source of expensive find /Users/rich scan consuming 25.6% CPU
+
+<!-- delta merge @ 2026-06-01 03:58 UTC -->
+
+- _(discovery | 2026-06-01)_ **Mac 100% CPU caused by Spotlight, iTerm2, AVG, and multiple Claude sessions**
+  Diagnosed CPU overload with corespotlightd at 139%, iTerm2 at 107%, AVG at 53%, and 6 concurrent Claude sessions
+- _(discovery | 2026-06-01)_ **include.avg.mk is orphaned—no active references in codebase**
+  AVG antivirus exclusion Makefile include exists but is not included by any Makefile or script
+
+<!-- migrated from native memory @ 2026-06-01 03:58 UTC — feedback-yq-over-python -->
+
+Use `yq` (mikefarah/yq v4) for all YAML parsing in shell scripts. Do not embed Python heredocs or `python3 -c` calls for YAML work.
+
+**Why:** User has an explicit "r-" (ethos rule) against mixing languages in shell scripts. Python heredocs inside bash are harder to read and add a PyYAML dependency with a fallback line-parser.
+
+**How to apply:** Any time a shell function needs to read a YAML file, use `yq e "..." file.yaml`. The `//` alternative operator handles defaults (replaces `cfg.get('key', 'default')`). `@tsv` serializes arrays for `IFS=$'\t' read` loops. See `_secrets_parse_yaml` in `lib-secrets.sh` and `_ai_parse_providers` in `lib-ai.sh` for working examples.
