@@ -71,6 +71,9 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh lib-ai.sh
 
+log_verbose "disable AVG scanning and Spotlight indexing for AI dev session"
+"$SCRIPT_DIR/sys-optimize.sh" optimize || log_warning "sys-optimize failed — continuing"
+
 # https://lobehub.com/blog/5-ollama-web-ui-recommendation
 
 PACKAGE+=(
@@ -270,6 +273,19 @@ if in_os mac; then
 
 	PYTHON_PACKAGE+=(
 
+	)
+
+	# tne-engine-worker: persistent Temporal worker via brew services (r-cto-dev129)
+	# Tap + formula ship the service descriptor; brew services start handles LaunchAgent/systemd.
+	if ! brew list tne-engine-worker &>/dev/null 2>&1; then
+		brew tap tne-ai/tne-tap 2>/dev/null || true
+		brew install tne-ai/tne-tap/tne-engine-worker 2>/dev/null || log_warning "tne-engine-worker formula install failed — worker will start transiently at session start"
+	fi
+	if brew list tne-engine-worker &>/dev/null 2>&1 && ! brew services list | grep -q "tne-engine-worker.*started"; then
+		brew services start tne-engine-worker 2>/dev/null || true
+	fi
+
+	PYTHON_PACKAGE+=(
 		# cio ExternalSystem adapter SDKs (cio21-27 skills — r-cio91 domain)
 		# cio23-github-adapter: uses gh CLI (already installed) — no PyGithub needed
 		tweepy    # cio25-x-twitter-adapter: X/Twitter API v2 stream + search
