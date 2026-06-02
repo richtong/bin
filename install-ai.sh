@@ -563,7 +563,7 @@ log_verbose "Claude code router config moved to install-claude.sh"
 #   6 | Tencent      | Tencent Cloud Pro       | ~$28     | 6,000   | HY 2.0             | Claude Code, Cursor        | Multi-model bundle
 #   7 | Gemini       | Google AI Pro           | $20      | —       | gemini-2.5-flash   | Claude Code, Gemini CLI    | API key or OAuth
 #   8 | Claude       | Claude Max              | $100     | —       | claude-sonnet-4-6  | Claude Code (native)       | OAuth passthrough via LiteLLM
-#   9 | Codex (OAI)  | ChatGPT Pro + CLIProxy  | $200     | —       | gpt-4.1            | Claude Code via CLIProxyAPI| CLIProxyAPI wraps codex CLI as OpenAI endpoint
+#   9 | Codex (OAI)  | ChatGPT Pro + CLIProxy  | $200     | —       | gpt-5.5            | Claude Code via CLIProxyAPI| CLIProxyAPI wraps codex CLI as OpenAI endpoint
 #  10 | LM Studio    | local                   | free     | —       | any GGUF           | Claude Code                | Offline fallback; localhost:1234
 #  11 | Ollama       | local                   | free     | —       | devstral           | Claude Code                | Offline fallback; localhost:11434
 #
@@ -571,8 +571,8 @@ log_verbose "Claude code router config moved to install-claude.sh"
 #   https://coding-intl.dashscope.aliyuncs.com/apps/anthropic
 #   API key format: sk-sp-xxxxx  (plan-specific key from Model Studio)
 #
-# CLIProxyAPI wraps the Codex CLI as an OpenAI-compatible API endpoint:
-#   https://github.com/router-for-me/CLIProxyAPI  (runs at localhost:3100)
+# CLIProxyAPI wraps the Codex/Gemini CLIs as an OpenAI-compatible API endpoint:
+#   https://github.com/router-for-me/CLIProxyAPI  (runs at localhost:8317)
 #
 log_verbose "Generating litellm_config.yaml at $TNE_REPO"
 if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
@@ -627,7 +627,7 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 		[minimax]="{\"model_name\":\"${_MINIMAX,,}\",\"litellm_params\":{\"model\":\"openai/${_MINIMAX}\",\"api_base\":\"https://api.minimax.io/v1\",\"api_key\":\"os.environ/MINIMAX_API_KEY\"}}"
 		[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
 		[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
-		[codex]='{"model_name":"codex-cli","litellm_params":{"model":"openai/gpt-4.1","api_base":"http://localhost:3100/v1","api_key":"os.environ/OPENAI_API_KEY"}}'
+		[codex]='{"model_name":"gpt-5.5","litellm_params":{"model":"openai/gpt-5.5","api_base":"http://localhost:8317","api_key":"os.environ/CLIPROXYAPI_KEY"}}'
 		[lmstudio]='{"model_name":"lms-local","litellm_params":{"model":"openai/local","api_base":"http://localhost:1234/v1","api_key":"os.environ/LM_STUDIO_API_TOKEN"}}'
 		[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
 	)
