@@ -12,7 +12,7 @@ set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 OPTIND=1
 
-REPO_ORG="${REPO_ORG:-"richtong"}"
+REPO_ORG="${REPO_ORG:-"tne-ai"}"
 WS_DIR="${WS_DIR:-"$HOME/ws"}"
 VERACRYPT="${VERACRYPT:-false}"
 VERBOSE="${VERBOSE:-false}"
@@ -115,14 +115,16 @@ for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 				#        non-login shells go .bashrc -> (sees _PROFILE_SOURCED unset) -> .profile -> .bashrc
 				#        The guard prevents the infinite loop when .profile re-sources .bashrc.
 				export _PROFILE_SOURCED=1
-				# add the check because asdf and pipenv override homebrew
-				if [ -z "$HOMEBREW_PREFIX" ] || ! command -v brew >/dev/null; then
-					HOMEBREW_PREFIX="/opt/homebrew"
-					if  uname | grep -q Linux; then
-						HOMEBREW_PREFIX="/home/linuxbrew/.linuxbrew"
-					elif uname | grep -q Darwin && uname -m | grep -q x86_64; then
-						HOMEBREW_PREFIX="/usr/local"
-					fi
+				# Always re-run brew shellenv — /etc/profile's path_helper rebuilds PATH
+				# on every login and demotes Homebrew. Without re-running this, the
+				# Homebrew prefix (incl. homebrew bash) ends up after /usr/bin.
+				HOMEBREW_PREFIX="/opt/homebrew"
+				if  uname | grep -q Linux; then
+					HOMEBREW_PREFIX="/home/linuxbrew/.linuxbrew"
+				elif uname | grep -q Darwin && uname -m | grep -q x86_64; then
+					HOMEBREW_PREFIX="/usr/local"
+				fi
+				if [ -x "$HOMEBREW_PREFIX/bin/brew" ]; then
 					eval "$($HOMEBREW_PREFIX/bin/brew shellenv)"
 				fi
 				# chaining to if BASH .bash_profile -> .profile -> .bashrc
@@ -163,7 +165,15 @@ for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 done
 popd >/dev/null
 
+# Source .profile unconditionally to pick up HOMEBREW_PREFIX and brew shellenv
+# (puts Homebrew ahead of /usr/bin in PATH). On first run this was already sourced
+# inside the case block above; on subsequent runs the "Added by" marker skips that
+# block, so we re-source here to guarantee HOMEBREW_PREFIX is set.
+set +u
+# shellcheck disable=SC1091,SC1090
+if [[ -f "$HOME/.profile" ]]; then source "$HOME/.profile"; fi
 set -u
+
 if ! command -v brew >/dev/null; then
 	echo "$SCRIPTNAME: Brew installation failed" >&2
 	exit 1
@@ -183,7 +193,7 @@ else
 fi
 
 echo "$SCRIPTNAME: install latest bash and git"
-for package in bash coreutils git gh; do
+for package in bash zsh coreutils git gh; do
 	if ! brew list "$package" &>/dev/null; then
 		brew install "$package"
 	fi
@@ -281,6 +291,12 @@ if ! mkdir -p "$WS_DIR/git"; then
 fi
 
 if [[ ! -e "$WS_DIR/git/src" ]]; then
+	if [[ $OSTYPE =~ darwin ]]; then
+		echo "$SCRIPTNAME: opening 1Password — finish sign-in, enable the SSH agent" >&2
+		echo "  (Settings → Developer → Use the SSH agent), then load your GitHub key." >&2
+		open -a "1Password" || true
+		read -rp "$SCRIPTNAME: press Enter once 1Password SSH agent is configured..."
+	fi
 	echo "$SCRIPTNAME: when calling gh auth login make sure to name the key so it appears properly in gnome-keyring"
 	gh auth login
 	echo "$SCRIPTNAME: gh auth login creates a key ~/.ssh/id_ed25519 do not delete from .ssh/config"
