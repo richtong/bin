@@ -12,6 +12,7 @@ TAG=0.9
 # if you are in a ws controlled repo otherwise you  need a path
 # INCLUDE_DIRS ?= ../lib
 # INCLUDE_DIRS ?= $(HOME)/ws/git/src/lib
+WS_DIR ?= $(HOME)/ws
 INCLUDE_DIRS ?= $(WS_DIR)/git/src/lib
 # adjust for your org
 ORG ?= tne
@@ -28,7 +29,7 @@ ORG ?= tne
 # endif
 -include $(INCLUDE_DIRS)/include.mk
 -include $(INCLUDE_DIRS)/include.ai.mk
--include $(INCLUDE_DIRS)/include.avg.mk
+-include $(INCLUDE_DIRS)/include.sys.mk
 # -include $(INCLUDE_DIRS)/include.airflow.mk
 # -include $(INCLUDE_DIRS)/include.docker.mk
 # -include $(INCLUDE_DIRS)/include.gcp.base.mk
