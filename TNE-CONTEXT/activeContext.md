@@ -1,10 +1,21 @@
-## Current Focus
+## Task List
 
-| #   | Task                | Status     | Notes                                                                       |
-| --- | ------------------- | ---------- | --------------------------------------------------------------------------- |
-| 1   | make-models-dynamic | **Active** | ai_resolve_model_names → make ai-help live cloud models; lib+bin PRs merged |
-| 2   | pomatez-signed-dmg  | pending    | Blocked on Apple Developer ID cert renewal                                  |
-| 3   | merge-bin-pr-34     | pending    | Apple codesigning secrets in 1Password                                      |
+| #   | Task                                              | Status      | Notes                                                         |
+| --- | ------------------------------------------------- | ----------- | ------------------------------------------------------------- |
+| 1   | sys-optimize.sh PR #42                            | **Merged**  | Merged to main as commit b7513b4                              |
+| 2   | pomatez-signed-dmg                                | pending     | Blocked on Apple Developer ID cert renewal                    |
+| 3   | p-cpo4 ethos pyramid                              | in flight   | improve-p-cpo4-impl-pattern worktree has unpushed commit      |
+| 4   | End-to-end department creation orchestrator        | in flight   | Gap: p-cai-fleet6 scaffolds stubs only; no scaffold→fill→PR→sync skill |
+| 5   | OSS LLM loader decision                           | in flight   | Verdict: llama.cpp 9/10, Ollama 8/10, LM Studio 5/10 GUI-only |
+| 6   | install-tne.sh                                    | in flight   | New file staged (A) in bin repo, not yet committed            |
+| 7   | install-claude.sh CCR provider updates            | in flight   | Unstaged (M) in bin repo                                      |
+| 8   | install-mise.sh                                   | in flight   | Staged (M) in bin repo                                        |
+| 9   | install-markdown.sh                               | in flight   | Unstaged (M) in bin repo                                      |
+| 10  | Run p-cto5-rank-ccr-models                        | pending     | Refresh CCR model selection (prereq: /plugin reload)          |
+| 11  | Narrow GitHub Actions push triggers               | upcoming    | Change `**` → `[main, master]` across bin-adjacent repos      |
+| 12  | Fix: cai-umb-write.py not created                 | known issue | p-cai-mem2 falls back to direct Edit/Write tools              |
+| 13  | Fix: cto-dev21-stamp-skills.sh missing            | known issue | Per-skill hash stamping skipped during version bump            |
+| 14  | Fix: markdownlint-cli2 vs prettier loop           | known issue | Convergence required each session on TNE-CONTEXT files        |
 
 ## Current Session (2026-05-21)
 
@@ -39,11 +50,11 @@
 
 **Completed:**
 
-- Diagnosed Mac CPU spike: `com.avg.daemon` at 178% + `com.avg.Antivirus.EndpointSecurity` at 82% triggered by new Pomatez.app install
-- Found `lib/include.avg.mk` with `make avg-add/avg-remove/avg-status/avg-sudoers` targets (from prior session git log)
-- Added `-include $(INCLUDE_DIRS)/include.avg.mk` to bin Makefile
+- Diagnosed Mac CPU spike: com.avg.daemon at 178% + com.avg.Antivirus.EndpointSecurity at 82% triggered by new Pomatez.app install
+- Found lib/include.avg.mk with make avg-add/avg-remove/avg-status/avg-sudoers targets (from prior session git log)
+- Added -include $(INCLUDE_DIRS)/include.avg.mk to bin Makefile
 - bin PR #35 merged (squash, admin)
-- User ran `make avg-sudoers` + `make avg-add` — `~/ws` now excluded from AVG real-time scanning
+- User ran make avg-sudoers + make avg-add — ~/ws now excluded from AVG real-time scanning
 - Task #10 completed
 
 **Blockers at session end:**
@@ -61,14 +72,37 @@
 **Completed:**
 
 - Diagnosed 100% CPU: corespotlightd (139%), iTerm2 (107%), AVG (53%), 6x Claude sessions
-- Confirmed `find /Users/rich` PID 90852 was spawned by this session's investigation — not a hook
-- Built `lib/include.sys.mk` — replaces `include.avg.mk`; adds Spotlight targets + combined `sys-optimize/sys-restore/sys-status`
-- Built `bin/sys-optimize.sh` — bash wrapper mirroring avg-exclude.sh pattern, callable from CIO skills
-- Wired `install-ai.sh` to call `sys-optimize.sh optimize` early in run
-- Deleted `lib/include.avg.mk` (absorbed into include.sys.mk)
+- Confirmed find /Users/rich PID 90852 was spawned by this session's investigation — not a hook
+- Built lib/include.sys.mk — replaces include.avg.mk; adds Spotlight targets + combined sys-optimize/sys-restore/sys-status
+- Built bin/sys-optimize.sh — bash wrapper mirroring avg-exclude.sh pattern, callable from CIO skills
+- Wired install-ai.sh to call sys-optimize.sh optimize early in run
+- Deleted lib/include.avg.mk (absorbed into include.sys.mk)
 
 **Blockers at session end:**
 
-- None — run `make sys-sudoers` once to set up NOPASSWD for avg + mdutil
+- None — run make sys-sudoers once to set up NOPASSWD for avg + mdutil
 
 **Next session:** Merge bin PR #34, renew Apple cert, build signed DMG
+
+## Current Session (2026-06-01)
+
+<!-- session: cai-load-context:a1b2c3d4 -->
+
+**Focus:** Load TNE-CONTEXT from claude-mem observations
+
+**Completed:**
+
+- Pulled 42 claude-mem observations scoped to project=bin
+- Classified observations: 24 home, 15 cross-repo to tne-plugins, 3 cross-repo to lib
+- Updated activeContext.md Current Focus and added session block
+- Updated progress.md In Flight section
+
+**Blockers at session end:**
+
+- None
+
+**Next session:** Merge sys-optimize PR #42, continue p-cpo4 ethos pyramid implementation
+
+<!-- delta merge @ 2026-06-01 23:51 UTC -->
+- *(refactor | 2026-06-01)*  **Refactored cio32 to absorb cio28 as multi-operation hub**
+  cio32-administer-machine expanded to operation-based routing with cio28-analyze-system-performance deprecated and merged

@@ -115,3 +115,15 @@
 **Rationale**: make is idempotent for already-running services; safe to call ai every time
 **Alternatives rejected**: Checking port health inline in ai-run — less clean than make dependency graph
 **Implications**: make ai-run is now the single entry point; make ai-auth still manual (interactive OAuth)
+
+<!-- delta merge @ 2026-06-01 17:57 UTC -->
+- *(decision | 2026-06-01)*  **cio-host Sub-Department Created for Compass Host Machine Management**
+  OS-agnostic department established to manage local machine running Compass, separate from general p-cio cloud/IT functions.
+- *(decision | 2026-06-01)*  **Created cio-host sub-department for OS-agnostic Compass host machine management**
+  New sub-department separates local machine administration from general IT/cloud operations
+- *(decision | 2026-06-01)*  **Spotlight indexing enabled by default, disabled only on demand for heavy workloads**
+  AVG exclusion handles primary CPU drain; Spotlight only disabled explicitly for batch training or large builds
+
+<!-- delta merge @ 2026-06-01 23:51 UTC -->
+- *(decision | 2026-06-01)*  **CIO host machine skills consolidation planned**
+  Planning to merge multiple CIO skills affecting host machine into single parameterized skill with fix script
