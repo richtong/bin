@@ -98,8 +98,17 @@ pushd "$HOME" >/dev/null
 for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 
 	if [[ ! -e $PROFILE ]]; then
+		# Pick shebang. A naive `A && echo bash || B && echo zsh || echo sh`
+		# chain is broken: when echo bash succeeds, the next `&& echo zsh`
+		# still runs (the `||` only short-circuits the immediately preceding
+		# clause, not the whole expression), so the file gets `bash\nzsh`.
+		case "$PROFILE" in
+		*bash*) SHEBANG_INTERP=bash ;;
+		.z*)    SHEBANG_INTERP=zsh ;;
+		*)      SHEBANG_INTERP=sh ;;
+		esac
 		cat >"$PROFILE" <<-EOF
-			#!/usr/bin/env $([[ $PROFILE =~ bash ]] && echo bash || [[ $PROFILE =~ .z ]] && echo zsh || echo sh)
+			#!/usr/bin/env $SHEBANG_INTERP
 		EOF
 	fi
 
@@ -109,7 +118,7 @@ for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 		case $PROFILE in
 		.profile)
 			cat >>"$PROFILE" <<-'EOF'
-				echo ".profile called from $0"
+				# echo ".profile called from $0"
 				# Guard: mark .profile as sourced so .bashrc can detect non-login shells.
 				# Chain: login shells go .bash_profile -> .profile -> .bashrc
 				#        non-login shells go .bashrc -> (sees _PROFILE_SOURCED unset) -> .profile -> .bashrc
@@ -151,7 +160,7 @@ for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 			;;
 		.bashrc)
 			cat >>"$PROFILE" <<-'EOF'
-				echo ".bashrc: $BASH_SOURCE[0] called from $0"
+				# echo ".bashrc: $BASH_SOURCE[0] called from $0"
 				# Non-login shells (subshells, Claude Code, pipenv) skip .bash_profile and
 				# .profile, so PATH (including ~/.local/bin for pipx) is never set.
 				# Source .profile here if it hasn't run yet. The _PROFILE_SOURCED guard
@@ -165,14 +174,18 @@ for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 done
 popd >/dev/null
 
-# Source .profile unconditionally to pick up HOMEBREW_PREFIX and brew shellenv
-# (puts Homebrew ahead of /usr/bin in PATH). On first run this was already sourced
-# inside the case block above; on subsequent runs the "Added by" marker skips that
-# block, so we re-source here to guarantee HOMEBREW_PREFIX is set.
-set +u
-# shellcheck disable=SC1091,SC1090
-if [[ -f "$HOME/.profile" ]]; then source "$HOME/.profile"; fi
-set -u
+# Detect HOMEBREW_PREFIX and run brew shellenv to put Homebrew ahead of /usr/bin.
+# Sourcing .profile is unsafe here: .profile chains to .bashrc, and with set -eo
+# pipefail any non-zero exit in that chain kills this script prematurely.
+HOMEBREW_PREFIX="/opt/homebrew"
+if uname | grep -q Linux; then
+	HOMEBREW_PREFIX="/home/linuxbrew/.linuxbrew"
+elif uname | grep -q Darwin && uname -m | grep -q x86_64; then
+	HOMEBREW_PREFIX="/usr/local"
+fi
+if [[ -x "$HOMEBREW_PREFIX/bin/brew" ]]; then
+	eval "$("$HOMEBREW_PREFIX/bin/brew" shellenv)"
+fi
 
 if ! command -v brew >/dev/null; then
 	echo "$SCRIPTNAME: Brew installation failed" >&2
