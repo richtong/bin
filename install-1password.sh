@@ -225,77 +225,238 @@ fi
 
 PACKAGE+=(
 	1password-cli
+	cliclick # used below to auto-toggle 1Password Developer settings
 )
 
 log_verbose "Install ${PACKAGE[*]}"
 package_install "${PACKAGE[@]}"
 
-log_verbose "Verify 1Password CLI integration and SSH agent"
+log_verbose "Verify (and auto-enable) 1Password SSH agent + CLI integration"
 # https://developer.1password.com/docs/cli/get-started/#step-2-turn-on-the-1password-desktop-app-integration
 #
-# Why we don't try to flip the Developer toggles for you:
-#   - `op` CLI does not expose Settings > Developer toggles
-#   - 1Password 8 is SwiftUI and its accessibility tree does not let AppleScript
-#     navigate the Settings sidebar reliably — radio buttons don't fire AXPress,
-#     Developer-pane checkboxes are absent from the tree until visible
-#   - cliclick can click pixel coordinates, but a click is destructive when the
-#     setting is already on (it disables it). We can't read AXValue reliably,
-#     so we'd risk turning the agent off on every run
-#   - The TCC database that gates Accessibility is SIP-protected; we can't
-#     grant the permission needed to drive the GUI without manual consent
+# Strategy: probe ground-truth state first, click only what's off.
+# - SSH agent state: socket file + ssh-add -l responsiveness
+# - CLI integration state: op whoami exit code
+# - Clicking is via cliclick (System Events `click` doesn't fire SwiftUI
+#   radio buttons in 1Password 8). Coordinates are read from the live AX
+#   tree, not hardcoded — robust against window resize / layout drift.
+# - Idempotent: a successful re-run does no clicking.
 #
-# Right pattern: detect the *result* (SSH agent socket + responsiveness) and
-# only prompt the user if it's missing. Detection is idempotent and safe.
+# Requirements (one-time, manual):
+#   1. Accessibility permission for the calling terminal app:
+#      System Settings → Privacy & Security → Accessibility → enable iTerm/Terminal
+#   2. 1Password unlocked at least once.
 
-# Socket appears when "Use the SSH agent" is on AND user has signed in to the
-# desktop app at least once. A stale socket file can linger after a 1P crash,
-# so we also probe responsiveness with ssh-add -l.
 OP_SSH_AGENT_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
 
-# Returns 0 if 1Password SSH agent is enabled and serving keys.
 op_ssh_agent_ready() {
 	[[ -S $OP_SSH_AGENT_SOCK ]] || return 1
 	SSH_AUTH_SOCK="$OP_SSH_AGENT_SOCK" ssh-add -l >/dev/null 2>&1
 }
 
-# Returns 0 if `op` CLI can talk to the desktop app (CLI integration on +
-# user signed in). 'op whoami' returns non-zero if either is missing.
 op_cli_integration_ready() {
 	command -v op >/dev/null && op whoami >/dev/null 2>&1
+}
+
+# op_accessibility_granted: probe whether AppleScript UI scripting works.
+# When not granted, System Events refuses to read 1Password's AX tree and
+# all clicks silently no-op.
+op_accessibility_granted() {
+	osascript -e 'tell application "System Events" to UI elements enabled' 2>/dev/null | grep -q true
+}
+
+# op_open_developer_pane: ensure Settings is open and Developer pane is
+# visible. Echoes "ok" on success, empty on failure.
+op_open_developer_pane() {
+	# Open Settings via menu (idempotent — no-op if already open).
+	osascript >/dev/null 2>&1 <<-'APPLESCRIPT'
+		tell application "1Password" to activate
+		delay 0.5
+		tell application "System Events"
+			tell process "1Password"
+				try
+					-- Already open?
+					repeat with w in (every window)
+						if (name of w) is "Settings" then return
+					end repeat
+				end try
+				try
+					click menu item "Settings…" of menu "1Password" of menu bar 1
+				end try
+			end tell
+		end tell
+	APPLESCRIPT
+	sleep 2
+
+	# Get Developer radio button coords (or empty if missing).
+	local coords
+	coords=$(osascript 2>/dev/null <<-'APPLESCRIPT'
+		tell application "System Events"
+			tell process "1Password"
+				set sw to missing value
+				repeat with w in (every window)
+					try
+						if (name of w) is "Settings" then
+							set sw to w
+							exit repeat
+						end if
+					end try
+				end repeat
+				if sw is missing value then return ""
+				set elts to entire contents of sw
+				repeat with i from 1 to (count of elts)
+					set elt to item i of elts
+					try
+						if ((class of elt) as string is "radio button") and ((name of elt) as string is "Developer") then
+							set p to position of elt
+							set sz to size of elt
+							return ((item 1 of p) + ((item 1 of sz) / 2) as integer) & "," & ((item 2 of p) + ((item 2 of sz) / 2) as integer)
+						end if
+					end try
+				end repeat
+				return ""
+			end tell
+		end tell
+	APPLESCRIPT
+	)
+	if [[ -z $coords ]]; then return 1; fi
+
+	cliclick "c:$coords"
+	sleep 1.2
+
+	# Confirm Developer pane is rendered: SSH-related checkbox should be present.
+	for _ in 1 2 3 4 5; do
+		osascript 2>/dev/null <<-'APPLESCRIPT' | grep -q yes && return 0
+			tell application "System Events"
+				tell process "1Password"
+					set sw to missing value
+					repeat with w in (every window)
+						try
+							if (name of w) is "Settings" then
+								set sw to w
+								exit repeat
+							end if
+						end try
+					end repeat
+					if sw is missing value then return "no"
+					set elts to entire contents of sw
+					repeat with i from 1 to (count of elts)
+						set elt to item i of elts
+						try
+							if ((class of elt) as string is "checkbox") and ((name of elt) as string is "Use the SSH Agent") then return "yes"
+						end try
+					end repeat
+					return "no"
+				end tell
+			end tell
+		APPLESCRIPT
+		sleep 0.5
+	done
+	return 1
+}
+
+# op_checkbox_coords NAME: echo "X,Y" of a checkbox by exact name in Settings, or empty.
+op_checkbox_coords() {
+	local target="$1"
+	osascript 2>/dev/null <<-APPLESCRIPT
+		tell application "System Events"
+			tell process "1Password"
+				set sw to missing value
+				repeat with w in (every window)
+					try
+						if (name of w) is "Settings" then
+							set sw to w
+							exit repeat
+						end if
+					end try
+				end repeat
+				if sw is missing value then return ""
+				set elts to entire contents of sw
+				repeat with i from 1 to (count of elts)
+					set elt to item i of elts
+					try
+						if ((class of elt) as string is "checkbox") and ((name of elt) as string is "$target") then
+							set p to position of elt
+							set sz to size of elt
+							if (item 2 of sz) is 0 then return ""  -- scrolled off-screen
+							return ((item 1 of p) + ((item 1 of sz) / 2) as integer) & "," & ((item 2 of p) + ((item 2 of sz) / 2) as integer)
+						end if
+					end try
+				end repeat
+				return ""
+			end tell
+		end tell
+	APPLESCRIPT
+}
+
+# op_enable_toggle CHECKBOX_NAME PROBE_FUNC: click toggle only if probe says off,
+# then re-probe to confirm. Returns 0 on success or no-op, 1 on failure.
+op_enable_toggle() {
+	local name="$1" probe="$2"
+	if $probe; then
+		log_verbose "  $name already on (skip)"
+		return 0
+	fi
+	log_verbose "  $name is off — clicking via cliclick"
+	local coords
+	coords=$(op_checkbox_coords "$name")
+	if [[ -z $coords ]]; then
+		log_warning "  $name: could not locate checkbox in Settings (off-screen or renamed?)"
+		return 1
+	fi
+	cliclick "c:$coords"
+	# Wait up to 4s for the state probe to flip.
+	for _ in 1 2 3 4; do
+		sleep 1
+		$probe && { log_verbose "  $name: now on"; return 0; }
+	done
+	log_warning "  $name: clicked but probe still failing"
+	return 1
 }
 
 if in_os mac; then
 	open -a "1Password.app" || log_warning "Could not open 1Password.app"
 
-	ssh_ok=false
-	cli_ok=false
-	op_ssh_agent_ready && ssh_ok=true
-	op_cli_integration_ready && cli_ok=true
-
-	if $ssh_ok && $cli_ok; then
-		log_verbose "1Password SSH agent live (keys=$(SSH_AUTH_SOCK="$OP_SSH_AGENT_SOCK" ssh-add -l | wc -l | tr -d ' '))"
-		log_verbose "1Password CLI integration live ($(op whoami 2>/dev/null | head -1))"
+	# Auto-toggle ONLY the SSH agent: its probe (socket + ssh-add -l) is
+	# deterministic, so we never click destructively. CLI integration has no
+	# reliable probe (op whoami fails for "toggle off" OR "no signin this
+	# session" — indistinguishable), so we prompt for that one.
+	if op_ssh_agent_ready; then
+		log_verbose "1Password SSH agent already on"
 	else
-		log_warning "One or more 1Password Developer toggles are off. Open:"
-		log_warning "  1Password → Settings → Developer → enable:"
-		$ssh_ok || log_warning "    [ ] Use the SSH Agent              (socket missing or stale)"
-		$cli_ok || log_warning "    [ ] Integrate with 1Password CLI   (op whoami failed)"
-		log_warning "    [ ] Check for developer credentials on disk  (recommended)"
-		log_warning "Opening the Developer pane for you now…"
-		osascript <<-'APPLESCRIPT' 2>/dev/null || true
-			tell application "1Password" to activate
-			delay 0.5
-			tell application "System Events"
-				tell process "1Password"
-					try
-						click menu item "Settings…" of menu "1Password" of menu bar 1
-					end try
-				end tell
-			end tell
-		APPLESCRIPT
-		log_warning "After flipping the toggles, re-run this script to verify."
+		if ! op_accessibility_granted; then
+			log_warning "SSH agent off; cannot auto-enable: Accessibility not granted."
+			log_warning "System Settings > Privacy & Security > Accessibility → enable your terminal."
+			open "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility" || true
+		elif ! command -v cliclick >/dev/null; then
+			log_warning "SSH agent off; cliclick missing. brew install cliclick && re-run."
+		else
+			log_verbose "SSH agent off — navigating Settings → Developer to toggle"
+			if op_open_developer_pane; then
+				op_enable_toggle "Use the SSH Agent" op_ssh_agent_ready || true
+			else
+				log_warning "Could not open Developer pane automatically."
+			fi
+		fi
 	fi
+
+	# Report on both. SSH-agent state should now be ON if auto-toggle worked.
+	op_ssh_agent_ready \
+		&& log_verbose "1Password SSH agent: ON" \
+		|| log_warning "1Password SSH agent: OFF — toggle Settings > Developer > Use the SSH Agent manually"
+
+	if op_cli_integration_ready; then
+		log_verbose "1Password CLI integration: ON (op whoami succeeded)"
+	else
+		log_warning "1Password CLI integration: 'op whoami' failed. Two possible causes:"
+		log_warning "  (a) Settings > Developer > Integrate with 1Password CLI is off — enable it, or"
+		log_warning "  (b) you have not signed in to op in this terminal — run: eval \"\$(op signin)\""
+		log_warning "We do not auto-toggle (a) because (b) is indistinguishable from it and a"
+		log_warning "blind click would disable the toggle if it's actually on."
+	fi
+	log_verbose "Also recommend enabling: Settings > Developer > Check for developer credentials on disk"
 fi
+
 
 # https://developer.1password.com/docs/cli/shell-plugins/github/
 # -brew - only need brew if you are hitting the github api rate limit when
