@@ -312,8 +312,8 @@ fi
 # This is only v1.18 however, so need to use install-xquartz.sh instead
 #PACKAGES+=" xorg-server "
 # This seems to hang on some machines, need to debug
-log_verbose installing xquartz for remoting linux graphical sessions with ssh -Y
-"$SCRIPT_DIR/install-xquartz.sh"
+# log_verbose installing xquartz for remoting linux graphical sessions with ssh -Y
+# "$SCRIPT_DIR/install-xquartz.sh"
 
 # causes loop don't need
 # log_verbose get rid of need to cite for gnu parallel
