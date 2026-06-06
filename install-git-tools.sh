@@ -172,6 +172,11 @@ if ! gh auth status 2>/dev/null | grep -q "Logged in"; then
 	# (configured by install-1password.sh via IdentityAgent in ~/.ssh/config).
 	# No PAT or HTTPS credential helper needed — the SSH key lives in 1Password.
 	# workflow scope lets gh edit .github/workflows files.
+	log_verbose ">>> When gh prompts:"
+	log_verbose ">>>   'Generate a new SSH key to add to your GitHub account? (Y/n)'"
+	log_verbose ">>> answer 'n' — your GitHub SSH key already lives in 1Password and is"
+	log_verbose ">>> served via the IdentityAgent line in ~/.ssh/config. Generating a"
+	log_verbose ">>> new ~/.ssh/id_ed25519 would just be an unused stray file."
 	log_verbose "gh auth login --web --git-protocol ssh --scopes workflow"
 	gh auth login --web --git-protocol ssh --scopes workflow
 fi
