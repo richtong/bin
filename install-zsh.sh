@@ -73,8 +73,19 @@ fi
 log_verbose "Adding Oh My Zsh"
 # https://osxdaily.com/2021/11/15/how-install-oh-my-zsh-mac/
 if [[ ! -e $HOME/.oh-my-zsh ]]; then
-	log_verbose "Install On My Zsh"
-	sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
+	log_verbose "Install Oh My Zsh"
+	# KEEP_ZSHRC=yes  : do not overwrite our existing .zshrc (chezmoi-managed
+	#                   or stowed); otherwise omz copies its template over it
+	#                   and a fresh zsh hits 'compdef: command not found'
+	#                   because the template calls compdef before compinit.
+	# RUNZSH=no       : do not spawn a demo zsh at the end (interrupts the
+	#                   parent install script and runs a stale env).
+	# CHSH=no         : we set the login shell separately above; let chsh
+	#                   stay user-controlled.
+	# --unattended    : do not prompt for confirmation.
+	KEEP_ZSHRC=yes RUNZSH=no CHSH=no \
+		sh -c "$(curl -fsSL https://raw.github.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" \
+		"" --unattended
 fi
 
 # https://travis.media/top-10-oh-my-zsh-plugins-for-productive-developers/

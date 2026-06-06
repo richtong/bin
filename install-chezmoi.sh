@@ -214,6 +214,21 @@ if [[ -z $REPO_OS_SUFFIX ]]; then
 fi
 log_verbose "REPO_OS_SUFFIX:$REPO_OS_SUFFIX"
 
+# If running interactively and the user did not override -r, prompt for the
+# chezmoi source repo. We default to whatever REPO_PREFIX is (currently
+# richtong/dotfiles), but most users want their own. Non-interactive runs
+# (CI, sub-installer) keep the default so behavior is unchanged.
+if [[ -t 0 && -t 1 ]]; then
+	printf "%s\n" "Chezmoi dotfiles source repo (org/name, no host/protocol)."
+	printf "  Will be cloned via: git@github.com:<your-input>%s\n" "$REPO_OS_SUFFIX"
+	printf "  Press Enter to accept default [%s]: " "$REPO_PREFIX"
+	read -r _chezmoi_repo_input
+	if [[ -n $_chezmoi_repo_input ]]; then
+		REPO_PREFIX="$_chezmoi_repo_input"
+		log_verbose "user-chosen chezmoi repo: $REPO_PREFIX"
+	fi
+fi
+
 log_verbose "Init:$INIT_NEW_REPO"
 if $INIT_NEW_REPO; then
 	log_verbose "Initializing a new Chezmoi repo"
