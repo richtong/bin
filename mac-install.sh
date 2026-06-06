@@ -125,8 +125,9 @@ else
 	if [[ -d /Applications/Xcode.app ]] &&
 		! xcode-select -p 2>/dev/null | grep -q Xcode.app; then
 		log_verbose "Switching xcode-select to Xcode.app"
-		if ! sudo xcode-select -s /Applications/Xcode.app/Contents/Developer 2>/dev/null; then
-			log_warning "Could not switch xcode-select (needs sudo), run manually:"
+		# Do NOT redirect stderr — sudo writes its password prompt there.
+		if ! sudo xcode-select -s /Applications/Xcode.app/Contents/Developer; then
+			log_warning "Could not switch xcode-select, run manually:"
 			log_warning "  sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
 		fi
 	fi
@@ -134,8 +135,9 @@ else
 	if ! xcodebuild -version &>/dev/null; then
 		log_verbose "complete Xcode installation in GUI"
 		open -a Xcode || log_warning "Could not open Xcode.app"
-		if ! xcode_license_accept 2>/dev/null; then
-			log_warning "Could not accept Xcode license (needs sudo), run manually:"
+		# Do NOT redirect stderr — sudo writes its password prompt there.
+		if ! xcode_license_accept; then
+			log_warning "Could not accept Xcode license, run manually:"
 			log_warning "  sudo xcodebuild -license accept"
 		fi
 		# Only prompt for keypress in interactive shells
@@ -275,7 +277,7 @@ hash -r
 # options are not gone as well
 # log_verbose install vim compiled with python 2 bindings then remove--with-python2 use --with-python3
 #brew_install --with-override-system-vim --with-lua --with-python3 vim
-brew_install vim
+if ! brew_install vim; then log_warning "vim install failed (brew info vim returned non-zero)"; fi
 
 log_verbose hash -r to use the new packages
 hash -r
