@@ -178,7 +178,21 @@ if ! gh auth status 2>/dev/null | grep -q "Logged in"; then
 	# workflow scope lets gh edit .github/workflows files.
 	log_verbose "gh auth login --web --git-protocol https --scopes workflow"
 	gh auth login --web --git-protocol https --scopes workflow
-	log_verbose "switching gh's stored git_protocol to ssh"
+	# Flip gh's stored protocol AFTER auth completes. The flip is what we
+	# actually want for day-to-day use; https was only the value passed
+	# during `gh auth login` to dodge the unsuppressable SSH-key prompt.
+	#
+	# Effect of git_protocol=ssh: `gh repo clone foo/bar` writes a
+	# git@github.com:foo/bar.git remote (not https://...), so subsequent
+	# `git fetch/pull/push` authenticate via the 1Password SSH agent
+	# (IdentityAgent line in ~/.ssh/config) instead of via gh's HTTPS
+	# credential helper. This keeps secrets in 1Password and out of any
+	# credential store on disk.
+	#
+	# Existing repos with https://github.com/... remotes are unaffected —
+	# they'll still use gh as a credential helper. Only newly-created
+	# remotes follow the flipped protocol.
+	log_verbose "switching gh's stored git_protocol to ssh (see comment above)"
 	gh config set git_protocol ssh
 fi
 log_verbose "gh authenticated; git uses 1Password SSH agent for github.com"
