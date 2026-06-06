@@ -168,17 +168,18 @@ pipx_install "${PYTHON_PACKAGE[@]}"
 
 log_verbose "check if gh is authenticated"
 if ! gh auth status 2>/dev/null | grep -q "Logged in"; then
-	# Use SSH protocol so git operations go through the 1Password SSH agent
-	# (configured by install-1password.sh via IdentityAgent in ~/.ssh/config).
-	# No PAT or HTTPS credential helper needed — the SSH key lives in 1Password.
+	# We deliberately pass --git-protocol https here even though we want git
+	# to use SSH. Reason: --git-protocol ssh triggers an interactive
+	# "Generate a new SSH key to add to your GitHub account? (Y/n)" prompt
+	# that has no flag to suppress. With --git-protocol https that prompt
+	# is skipped entirely. We then flip gh's stored git_protocol to ssh
+	# *after* auth so any subsequent `gh repo clone` writes git@ remotes
+	# and git pushes through the 1Password SSH agent.
 	# workflow scope lets gh edit .github/workflows files.
-	log_verbose ">>> When gh prompts:"
-	log_verbose ">>>   'Generate a new SSH key to add to your GitHub account? (Y/n)'"
-	log_verbose ">>> answer 'n' — your GitHub SSH key already lives in 1Password and is"
-	log_verbose ">>> served via the IdentityAgent line in ~/.ssh/config. Generating a"
-	log_verbose ">>> new ~/.ssh/id_ed25519 would just be an unused stray file."
-	log_verbose "gh auth login --web --git-protocol ssh --scopes workflow"
-	gh auth login --web --git-protocol ssh --scopes workflow
+	log_verbose "gh auth login --web --git-protocol https --scopes workflow"
+	gh auth login --web --git-protocol https --scopes workflow
+	log_verbose "switching gh's stored git_protocol to ssh"
+	gh config set git_protocol ssh
 fi
 log_verbose "gh authenticated; git uses 1Password SSH agent for github.com"
 

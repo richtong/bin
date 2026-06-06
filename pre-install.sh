@@ -64,7 +64,8 @@ set -u
 
 echo "$SCRIPTNAME: install homebrew and bash" >&2
 if [[ $(uname) =~ Linux ]]; then
-	sudo apt install -y -qq curl git git-lfs
+	# git-lfs no longer used
+	sudo apt install -y -qq curl git
 fi
 if ! command -v brew >/dev/null; then
 	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"

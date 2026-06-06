@@ -56,7 +56,7 @@ while getopts "a:b:c:de:f:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
 
 			To bootstrap you should install the base operating system either Mac or Linux
 
-			1. Install brew install git and git-lfs
+			1. Install brew install git
 			2. mkdir ~/ws/git && cd ~/ws/git
 			3. git clone https://github.com/$REPO_ORG/src && cd ~/ws/git/src/bin
 			4. Run $SCRIPTNAME -h to see what you need
@@ -302,8 +302,9 @@ log_verbose "installing python"
 # the {-} means replace with null if FORCE_FLAG is not set
 log_verbose "Installing git tools"
 "$SCRIPT_DIR/install-git-tools.sh" -u "$REPO_USER" -e "$REPO_EMAIL"
-log_verbose must be installed is git lfs is used before installing repos
-"$BIN_DIR/install-git-lfs.sh"
+# git-lfs no longer used — keep call commented for easy re-enable
+# log_verbose must be installed is git lfs is used before installing repos
+# "$BIN_DIR/install-git-lfs.sh"
 log_verbose install repos only if not in docker
 
 # now assume we are installing src, src/bin and src/lib
