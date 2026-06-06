@@ -230,14 +230,71 @@ PACKAGE+=(
 log_verbose "Install ${PACKAGE[*]}"
 package_install "${PACKAGE[@]}"
 
-log_verbose "Enable command line integrations to store credentials in 1Password"
+log_verbose "Verify 1Password CLI integration and SSH agent"
 # https://developer.1password.com/docs/cli/get-started/#step-2-turn-on-the-1password-desktop-app-integration
-log_warning "In 1Password App go to Settings > Developers"
-log_warning "And enable Use the SSH Agents, Integrate with 1Password CLI"
-log_warning "and Check for devleoper credentials on disk"
-log_warning "Enable Settings > Browser > Get 1Password for your Browser"
+#
+# Why we don't try to flip the Developer toggles for you:
+#   - `op` CLI does not expose Settings > Developer toggles
+#   - 1Password 8 is SwiftUI and its accessibility tree does not let AppleScript
+#     navigate the Settings sidebar reliably — radio buttons don't fire AXPress,
+#     Developer-pane checkboxes are absent from the tree until visible
+#   - cliclick can click pixel coordinates, but a click is destructive when the
+#     setting is already on (it disables it). We can't read AXValue reliably,
+#     so we'd risk turning the agent off on every run
+#   - The TCC database that gates Accessibility is SIP-protected; we can't
+#     grant the permission needed to drive the GUI without manual consent
+#
+# Right pattern: detect the *result* (SSH agent socket + responsiveness) and
+# only prompt the user if it's missing. Detection is idempotent and safe.
+
+# Socket appears when "Use the SSH agent" is on AND user has signed in to the
+# desktop app at least once. A stale socket file can linger after a 1P crash,
+# so we also probe responsiveness with ssh-add -l.
+OP_SSH_AGENT_SOCK="$HOME/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+
+# Returns 0 if 1Password SSH agent is enabled and serving keys.
+op_ssh_agent_ready() {
+	[[ -S $OP_SSH_AGENT_SOCK ]] || return 1
+	SSH_AUTH_SOCK="$OP_SSH_AGENT_SOCK" ssh-add -l >/dev/null 2>&1
+}
+
+# Returns 0 if `op` CLI can talk to the desktop app (CLI integration on +
+# user signed in). 'op whoami' returns non-zero if either is missing.
+op_cli_integration_ready() {
+	command -v op >/dev/null && op whoami >/dev/null 2>&1
+}
+
 if in_os mac; then
-	open -a "1Password.app"
+	open -a "1Password.app" || log_warning "Could not open 1Password.app"
+
+	ssh_ok=false
+	cli_ok=false
+	op_ssh_agent_ready && ssh_ok=true
+	op_cli_integration_ready && cli_ok=true
+
+	if $ssh_ok && $cli_ok; then
+		log_verbose "1Password SSH agent live (keys=$(SSH_AUTH_SOCK="$OP_SSH_AGENT_SOCK" ssh-add -l | wc -l | tr -d ' '))"
+		log_verbose "1Password CLI integration live ($(op whoami 2>/dev/null | head -1))"
+	else
+		log_warning "One or more 1Password Developer toggles are off. Open:"
+		log_warning "  1Password → Settings → Developer → enable:"
+		$ssh_ok || log_warning "    [ ] Use the SSH Agent              (socket missing or stale)"
+		$cli_ok || log_warning "    [ ] Integrate with 1Password CLI   (op whoami failed)"
+		log_warning "    [ ] Check for developer credentials on disk  (recommended)"
+		log_warning "Opening the Developer pane for you now…"
+		osascript <<-'APPLESCRIPT' 2>/dev/null || true
+			tell application "1Password" to activate
+			delay 0.5
+			tell application "System Events"
+				tell process "1Password"
+					try
+						click menu item "Settings…" of menu "1Password" of menu bar 1
+					end try
+				end tell
+			end tell
+		APPLESCRIPT
+		log_warning "After flipping the toggles, re-run this script to verify."
+	fi
 fi
 
 # https://developer.1password.com/docs/cli/shell-plugins/github/

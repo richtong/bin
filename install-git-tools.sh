@@ -166,13 +166,16 @@ package_install "${PACKAGE[@]}"
 
 pipx_install "${PYTHON_PACKAGE[@]}"
 
-log_verbose "check if authenticated"
-if ! gh auth status | grep -q "Logged in"; then
-	log_verbose " need the workflow scope to allow edits of github actions"
-	gh auth login -s workflow
-	gh config set git_protocol ssh
+log_verbose "check if gh is authenticated"
+if ! gh auth status 2>/dev/null | grep -q "Logged in"; then
+	# Use SSH protocol so git operations go through the 1Password SSH agent
+	# (configured by install-1password.sh via IdentityAgent in ~/.ssh/config).
+	# No PAT or HTTPS credential helper needed — the SSH key lives in 1Password.
+	# workflow scope lets gh edit .github/workflows files.
+	log_verbose "gh auth login --web --git-protocol ssh --scopes workflow"
+	gh auth login --web --git-protocol ssh --scopes workflow
 fi
-log_verbose "authenticated"
+log_verbose "gh authenticated; git uses 1Password SSH agent for github.com"
 
 # https://dev.to/softprops/digitally-unmastered-the-github-cli-edition-1cc4
 # make it easy to set default-branch disable check as gh will interpret later

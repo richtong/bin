@@ -243,6 +243,16 @@ log_verbose "Install git and git tooling"
 package_install git
 # Install secrets before doing a git
 
+# 1Password must be installed BEFORE mac-install.sh and install-git-tools.sh:
+# - The 1Password SSH agent is the credential provider for all SSH-based git
+#   operations (github.com via .ssh/config IdentityAgent).
+# - install-git-tools.sh's `gh auth login --git-protocol ssh` relies on the
+#   agent being live so the device-code flow's verification key works.
+# - Note: pre-install.sh already installed the 1Password *app* via brew, so
+#   the GUI is available; this script installs the CLI, plugins, .ssh/config.
+log_verbose "install 1Password CLI and SSH agent config"
+"$SCRIPT_DIR/install-1password.sh"
+
 if [[ $OSTYPE =~ darwin ]]; then
 	log_verbose "mac-install.sh with ${MAC_FLAGS-no flags}"
 	"$SOURCE_DIR/bin/mac-install.sh" "${MAC_FLAGS-}"
@@ -251,9 +261,6 @@ if [[ $OSTYPE =~ darwin ]]; then
 	source_profile
 	log_verbose "using bash at $(command -v bash)"
 fi
-
-# install-1password requires mas install
-"$SCRIPT_DIR/install-1password.sh"
 
 if $INSTALL_SECRETS; then
 	log_verbose "Bailing secrets from veracrypt"
