@@ -108,6 +108,17 @@ log_verbose "Enable iTerm2 Python API for Claude to manage terminals"
 defaults write com.googlecode.iterm2 EnableAPIServer -bool true
 log_verbose "iTerm2 Python API enabled (restart iTerm2 to take effect)"
 
+# Pointer / focus defaults — must quit iTerm2 before writing, then restart.
+# Three-finger tap on trackpad acts as middle click (paste, close tab, etc.)
+# https://iterm2.com/documentation-hidden-settings.html
+log_verbose "Set iTerm2 pointer and focus defaults"
+defaults write com.googlecode.iterm2 ThreeFingerTapEmulatesThreeFingerClick -bool true
+# Focus follows mouse — hovering a window raises it without clicking
+defaults write com.googlecode.iterm2 FocusFollowsMouse -bool true
+# Right- or middle-click also raises the window (not just focus-follows-hover)
+defaults write com.googlecode.iterm2 FocusOnRightOrMiddleClick -bool true
+log_verbose "iTerm2 pointer defaults set (restart iTerm2 to take effect)"
+
 log_verbose "Install it2 CLI for AI agents to control iTerm2 sessions"
 UVX_PACKAGE+=(
 	it2 # iTerm2 Python API CLI for Claude to manage terminals
