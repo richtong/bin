@@ -186,9 +186,9 @@ PLUGIN+=(
 	macos     # tab opens directory in new tab, ofd open in finder
 	man       # insert man before previous command
 	marked2   # markdown preview
-	microk8s  # microk8s adds aliases like ce for enable or mh for helm, mst for m start
-	multipass # multipass - adds mp for multipass and mps for multipass shell
-	npm
+	# microk8s  # removed — plugin deleted from OMZ
+	# multipass # removed — plugin deleted from OMZ
+	# npm  # removed — plugin deleted from OMZ
 	# nvm removed - use mise for node version management
 	opentofu   # open source terraform
 	pip        # pip - command completion
