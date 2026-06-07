@@ -6,6 +6,18 @@
 ##
 ##
 #
+# Re-exec under Homebrew bash if we're running on macOS's stock 3.2.
+# macOS's `path_helper` builds PATH from /etc/paths first, so /bin/bash
+# (3.2) wins over /opt/homebrew/bin/bash (5.x) when invoked via env bash.
+# Rather than fight PATH, just point at the real binary if it exists.
+if [[ ${BASH_VERSINFO[0]:-0} -lt 4 ]]; then
+	for _candidate in /opt/homebrew/bin/bash /usr/local/bin/bash /home/linuxbrew/.linuxbrew/bin/bash; do
+		if [[ -x $_candidate ]]; then
+			exec "$_candidate" "$0" "$@"
+		fi
+	done
+	echo "WARN: running under bash $BASH_VERSION; no Homebrew bash 4+ found. Run pre-install.sh first." >&2
+fi
 set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
@@ -108,10 +120,16 @@ while getopts "a:b:c:de:f:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
 		exit 0
 		;;
 	d)
-		# invert the variable when flag is set and assume -v is on
+		# -d implies -v. Duplicate the verbose toggle rather than using
+		# bash 4+ `;&` fall-through, so this script still parses under
+		# macOS's default bash 3.2 (the version env bash resolves to
+		# before Homebrew's bin/ takes precedence in PATH).
 		DEBUGGING="$($DEBUGGING && echo false || echo true)"
 		export DEBUGGING
-		;&
+		VERBOSE="$($VERBOSE && echo false || echo true)"
+		export VERBOSE
+		if $VERBOSE; then export FLAGS+=" -v "; fi
+		;;
 	v)
 		VERBOSE="$($VERBOSE && echo false || echo true)"
 		export VERBOSE
@@ -424,12 +442,13 @@ fi
 
 # Note do not quote, want to process each as separate arguments
 log_verbose "installing ${PACKAGES[*]}"
-if [[ -v PACKAGES ]]; then
+# `[[ -v VAR ]]` is bash 4.2+; use the ${var+x} idiom for bash 3.2 fallback.
+if [[ -n ${PACKAGES+x} ]]; then
 	package_install "${PACKAGES[@]}"
 fi
 
 # currently no python packages are needed
-if [[ -v PYTHON_PACKAGES ]]; then
+if [[ -n ${PYTHON_PACKAGES+x} ]]; then
 	log_verbose "installing python packages ${PYTHON_PACKAGES[*]} in user mode and upgrade dependencies"
 	# pip_install --user --upgrade "${PYTHON_PACKAGES[@]}"
 	pipx_install "${PYTHON_PACKAGES[@]}"

@@ -214,11 +214,24 @@ if [[ -z $REPO_OS_SUFFIX ]]; then
 fi
 log_verbose "REPO_OS_SUFFIX:$REPO_OS_SUFFIX"
 
-# If running interactively and the user did not override -r, prompt for the
-# chezmoi source repo. We default to whatever REPO_PREFIX is (currently
-# richtong/dotfiles), but most users want their own. Non-interactive runs
-# (CI, sub-installer) keep the default so behavior is unchanged.
-if [[ -t 0 && -t 1 ]]; then
+# Detect whether chezmoi is already initialized against a git repo. If yes,
+# skip the prompt and the chezmoi init below — re-running would just clobber
+# the already-configured source state with whatever default we'd pick.
+_chezmoi_already_initialized=false
+if command -v chezmoi >/dev/null; then
+	_src="$(chezmoi source-path 2>/dev/null || true)"
+	if [[ -n $_src && -d "$_src/.git" ]]; then
+		_chezmoi_already_initialized=true
+		log_verbose "chezmoi already initialized at $_src (skipping repo prompt and init)"
+	fi
+fi
+
+# If running interactively, chezmoi is NOT already initialized, and the user
+# did not override -r, prompt for the chezmoi source repo. We default to
+# whatever REPO_PREFIX is (currently richtong/dotfiles), but most users want
+# their own. Non-interactive runs (CI, sub-installer) keep the default so
+# behavior is unchanged.
+if ! $_chezmoi_already_initialized && [[ -t 0 && -t 1 ]]; then
 	printf "%s\n" "Chezmoi dotfiles source repo (org/name, no host/protocol)."
 	printf "  Will be cloned via: git@github.com:<your-input>%s\n" "$REPO_OS_SUFFIX"
 	printf "  Press Enter to accept default [%s]: " "$REPO_PREFIX"
@@ -229,8 +242,10 @@ if [[ -t 0 && -t 1 ]]; then
 	fi
 fi
 
-log_verbose "Init:$INIT_NEW_REPO"
-if $INIT_NEW_REPO; then
+log_verbose "Init:$INIT_NEW_REPO already_initialized=$_chezmoi_already_initialized"
+if $_chezmoi_already_initialized; then
+	log_verbose "chezmoi already initialized — skipping init. Use 'chezmoi update' to pull."
+elif $INIT_NEW_REPO; then
 	log_verbose "Initializing a new Chezmoi repo"
 	chezmoi init
 	for FILE in "${INSTALL_CHEZMOI_FILE[@]}"; do

@@ -71,6 +71,43 @@ if ! command -v brew >/dev/null; then
 	/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
 fi
 
+# Force Homebrew first in PATH for ALL shells (login, non-login, subshells,
+# every `#!/usr/bin/env bash` script) — system-wide and persistent.
+#
+# Background: macOS's /etc/profile invokes /usr/libexec/path_helper which
+# builds PATH from /etc/paths (system dirs) first, then APPENDS each file
+# in /etc/paths.d/. Homebrew's installer drops a /etc/paths.d/homebrew file
+# with /opt/homebrew/bin, but appending puts it AFTER /usr/bin and /bin —
+# so /bin/bash (3.2) wins over /opt/homebrew/bin/bash (5.x). Shell-rc
+# tricks like `eval "$(brew shellenv)"` only fix interactive login shells;
+# the env-bash shebang in scripts still loses.
+#
+# Right fix: prepend /opt/homebrew/bin (or arch-correct equivalent) to
+# /etc/paths so path_helper itself emits the correct order. Idempotent:
+# we only edit if the homebrew prefix isn't already the first line.
+HOMEBREW_BIN=""
+if [[ $OSTYPE =~ darwin ]]; then
+	if [[ -x /opt/homebrew/bin/brew ]]; then
+		HOMEBREW_BIN=/opt/homebrew/bin
+	elif [[ -x /usr/local/bin/brew ]]; then
+		HOMEBREW_BIN=/usr/local/bin
+	fi
+fi
+if [[ -n $HOMEBREW_BIN && -f /etc/paths ]]; then
+	if [[ $(head -1 /etc/paths) != "$HOMEBREW_BIN" ]]; then
+		echo "$SCRIPTNAME: prepending $HOMEBREW_BIN to /etc/paths (needs sudo)" >&2
+		sudo sh -c "
+			cp /etc/paths /etc/paths.bak.\$(date +%Y%m%d%H%M%S)
+			grep -vx '$HOMEBREW_BIN' /etc/paths > /tmp/paths.\$\$
+			(echo '$HOMEBREW_BIN'; cat /tmp/paths.\$\$) > /etc/paths
+			rm /tmp/paths.\$\$
+		"
+		echo "$SCRIPTNAME: /etc/paths updated. New login shells will pick up Homebrew first." >&2
+	else
+		echo "$SCRIPTNAME: /etc/paths already has $HOMEBREW_BIN first" >&2
+	fi
+fi
+
 # Shell profile chain scaffolding — see lib/lib-config.sh for full explanation.
 #
 # Goal: PATH (including ~/.local/bin for pipx tools) must be available in ALL
