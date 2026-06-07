@@ -68,6 +68,7 @@ for shell in bash zsh; do
 	if ! config_mark "$(eval config_profile_nonexportable_$shell)"; then
 		config_add "$(eval config_profile_nonexportable_$shell)" <<-EOF
 			if command -v mise >/dev/null; then eval "\$(mise activate $shell)"; fi
+			if command -v direnv >/dev/null; then eval "\$(direnv hook $shell)"; fi
 		EOF
 	fi
 done
