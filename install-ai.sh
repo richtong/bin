@@ -152,7 +152,6 @@ log_verbose "packages installed"
 # log_verbose "Claude does not autoupdate"
 # claude config set -g autoUpdates false
 
-command -v llm >/dev/null 2>&1 && llm install "${LLM_PLUGIN[@]}" || log_verbose "llm not installed -- skipping llm plugins"
 
 code_install "${VSCODE[@]}"
 
