@@ -77,6 +77,19 @@ if ! config_mark; then
 	EOF
 fi
 
+log_verbose "Setup direnv allow directory (required for direnv allow to work)"
+mkdir -p "$HOME/.local/share/direnv/allow"
+
+log_verbose "Allow workspace .envrc if it exists"
+# mise sources .envrc via _.source in mise.toml so direnv still manages
+# complex env setup (op inject, git-crypt unlock, layout go/node/uv)
+# while mise handles tool versions -- they coexist via this allow.
+WORKSPACE_ENVRC="$(realpath "$SCRIPT_DIR/../.envrc" 2>/dev/null || true)"
+if [[ -f "$WORKSPACE_ENVRC" ]]; then
+	direnv allow "$WORKSPACE_ENVRC"
+	log_verbose "direnv allowed: $WORKSPACE_ENVRC"
+fi
+
 log_verbose "Global mise settings"
 if ! config_mark "$HOME/.config/mise/config.toml"; then
 	config_add "$HOME/.config/mise/config.toml" <<-EOF
