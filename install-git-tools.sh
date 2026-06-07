@@ -204,18 +204,21 @@ if ! gh auth status 2>/dev/null | grep -q "Logged in"; then
 fi
 log_verbose "gh authenticated; git uses 1Password SSH agent for github.com"
 
-# Second account: tne-ops -- used as approver for repos with branch protection
-# (self-approval blocked by GitHub). GH_USER=tne-ops in cto-dev11-squash-merge
-# approves + merges without manual browser clicks (r-cto-dev126 Principle VII).
-if ! gh auth status 2>/dev/null | grep -q "tne-ops"; then
-	log_verbose "Setting up tne-ops as secondary gh account for PR approvals"
+# Second account: GH_USER (default: tne-ops) -- approver for repos with branch protection.
+# Self-approval blocked by GitHub; cto-dev11-squash-merge reads GH_USER from env.
+# Set GH_USER in ~/ws/git/src/.envrc to change the approver account.
+# Per r-cto-dev126 Principle VII: pick the option that automates future instances.
+GH_USER="${GH_USER:-tne-ops}"
+if ! gh auth status 2>/dev/null | grep -q "$GH_USER"; then
+	log_verbose "Setting up $GH_USER as secondary gh account for PR approvals"
 	echo ""
-	echo "==> Second GitHub account setup (tne-ops)"
-	echo "    tne-ops approves PRs on repos where self-approval is blocked."
-	echo "    This makes \`cto merge\` fully automatic without browser clicks."
-	echo "    Log in as tne-ops when the browser opens. Skip with Ctrl-C if not available."
+	echo "==> Second GitHub account setup ($GH_USER)"
+	echo "    $GH_USER approves PRs on repos where self-approval is blocked."
+	echo "    GH_USER is set in ~/ws/git/src/.envrc -- override there to change."
+	echo "    Log in as $GH_USER when the browser opens. Skip with Ctrl-C if not available."
 	echo ""
-	gh auth login --hostname github.com --git-protocol ssh --scopes workflow || 		log_warning "tne-ops login skipped -- run: gh auth login --hostname github.com to add later"
+	gh auth login --hostname github.com --git-protocol ssh --scopes workflow || \
+		log_warning "$GH_USER login skipped -- run: gh auth login --hostname github.com to add later"
 fi
 
 # https://dev.to/softprops/digitally-unmastered-the-github-cli-edition-1cc4
