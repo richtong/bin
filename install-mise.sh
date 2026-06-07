@@ -81,6 +81,23 @@ fi
 log_verbose "Setup direnv allow directory (required for direnv allow to work)"
 mkdir -p "$HOME/.local/share/direnv/allow"
 
+# direnv's stdlib has no `use_mise` function — mise itself provides it via
+# `mise direnv`. Sourcing the output into ~/.config/direnv/direnvrc defines
+# use_mise globally so any .envrc can call `use mise`. Without this, every
+# direnv reload emits "use_mise: command not found".
+# https://mise.jdx.dev/direnv.html
+log_verbose "Wire mise into direnvrc so 'use mise' resolves"
+mkdir -p "$HOME/.config/direnv"
+if ! config_mark "$HOME/.config/direnv/direnvrc"; then
+	config_add "$HOME/.config/direnv/direnvrc" <<-'EOF'
+		# Defines use_mise so .envrc files can call `use mise`.
+		# https://mise.jdx.dev/direnv.html
+		if command -v mise >/dev/null; then
+			eval "$(mise direnv)"
+		fi
+	EOF
+fi
+
 log_verbose "Allow workspace .envrc if it exists"
 # mise sources .envrc via _.source in mise.toml so direnv still manages
 # complex env setup (op inject, git-crypt unlock, layout go/node/uv)
