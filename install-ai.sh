@@ -120,30 +120,6 @@ PACKAGE+=(
 
 )
 
-LLM_PLUGIN+=(
-	llm-gguf
-	llm-mlx
-	llm-mlc
-	llm-mistral
-	llm-gemini
-	llm-anthropic
-	llm-perplexity
-	llm-grok
-	llm-openrouter
-	# llm-cohere  # does not install on Mac
-	llm-together
-	llm-deepseek
-	llm-lambda-labs
-	# llm-tools-quickjs  # does not install on Mac
-	llm-tools-exa
-	# llm-tools-rag  # does not install on mac
-	llm-video-frames
-	llm-fragments-github
-	llm-hacker-news
-	llm-python
-
-)
-
 if $EXTRAS; then
 	PACKAGE+=(
 		db-browser-for-sqlite # Edit the open-webui webui.db
@@ -176,8 +152,7 @@ log_verbose "packages installed"
 # log_verbose "Claude does not autoupdate"
 # claude config set -g autoUpdates false
 
-log_verbose llm plugins
-llm install "${LLM_PLUGIN[@]}"
+command -v llm >/dev/null 2>&1 && llm install "${LLM_PLUGIN[@]}" || log_verbose "llm not installed -- skipping llm plugins"
 
 code_install "${VSCODE[@]}"
 
