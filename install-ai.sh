@@ -261,13 +261,13 @@ EOF
 		open-interpreter       # let's LLMs run code locally
 		"docling-serve[ui]"    # docling
 		kaggle                 # download kaggle data make sure
-		temporalio             # Temporal workflow SDK — durable orchestration for tne-engine
+		# temporalio: in engine/pyproject.toml, installed via uv sync (not pipx)
 	)
 
 	# tne-engine-worker: persistent Temporal worker via brew services (r-cto-dev129)
 	# Tap + formula ship the service descriptor; brew services start handles LaunchAgent/systemd.
 	if ! brew list tne-engine-worker &>/dev/null 2>&1; then
-		brew tap tne-ai/tne-tap 2>/dev/null || true
+		brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
 		brew install tne-ai/tne-tap/tne-engine-worker 2>/dev/null || log_warning "tne-engine-worker formula install failed — worker will start transiently at session start"
 	fi
 	if brew list tne-engine-worker &>/dev/null 2>&1 && ! brew services list | grep -q "tne-engine-worker.*started"; then
@@ -281,7 +281,7 @@ EOF
 	# tne-engine-worker: persistent Temporal worker via brew services (r-cto-dev129)
 	# Tap + formula ship the service descriptor; brew services start handles LaunchAgent/systemd.
 	if ! brew list tne-engine-worker &>/dev/null 2>&1; then
-		brew tap tne-ai/tne-tap 2>/dev/null || true
+		brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
 		brew install tne-ai/tne-tap/tne-engine-worker 2>/dev/null || log_warning "tne-engine-worker formula install failed — worker will start transiently at session start"
 	fi
 	if brew list tne-engine-worker &>/dev/null 2>&1 && ! brew services list | grep -q "tne-engine-worker.*started"; then
