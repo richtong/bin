@@ -378,6 +378,24 @@ log_verbose "Install markdown and mkdocs tools"
 
 mkdir -p "$WS_DIR"
 
+# Clone tne-ai/data into $WS_DIR/data. This is the dataset/model store used
+# by convert-hf-to-gguf.sh and other scripts under WS_DIR/data/. Override
+# with DATA_REPO_URL or DATA_DIR env vars. Skipped if already cloned;
+# `git pull` is left to the user (we don't want to overwrite uncommitted
+# local changes in a dataset working tree).
+DATA_REPO_URL="${DATA_REPO_URL:-git@github.com:tne-ai/data}"
+DATA_DIR="${DATA_DIR:-$WS_DIR/data}"
+if [[ -d $DATA_DIR/.git ]]; then
+	log_verbose "$DATA_DIR already cloned (skipping; use 'git -C $DATA_DIR pull' to update)"
+elif [[ -d $DATA_DIR && -n "$(ls -A "$DATA_DIR" 2>/dev/null)" ]]; then
+	log_warning "$DATA_DIR exists and is non-empty but not a git repo — refusing to clone over it"
+else
+	log_verbose "cloning $DATA_REPO_URL into $DATA_DIR"
+	if ! git clone "$DATA_REPO_URL" "$DATA_DIR"; then
+		log_warning "could not clone $DATA_REPO_URL (check 1Password SSH agent and gh auth)"
+	fi
+fi
+
 # common packages
 
 # bfg - remove passwords and big files you didn't mean to commit this is snap only
