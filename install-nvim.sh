@@ -83,7 +83,7 @@ PACKAGE+=(
 	# for none-ls which pretends it is null-ls in :checkhealth
 	# it let's non-LSP tools brdge in LSP to use telescope and trouble
 	# vimtex for Latex in LazyVim
-	biber
+	# biber  # LaTeX bibliography backend, not needed
 	fd  # better find used by LazyVim
 	fzf # fuzzy finder used by LazyVim picker
 	git
@@ -116,10 +116,10 @@ fi
 log_verbose "tiktoken for copilot-chat neovim plugin"
 luarocks install tiktoken_core 2>/dev/null || log_warning "luarocks tiktoken_core failed"
 
-log_verbose "latexmk for LazyVim vimtex (installed by install-latex.sh)"
-if ! command -v latexmk >/dev/null; then
-	"$SCRIPT_DIR/install-latex.sh" || log_warning "install-latex.sh failed, run it manually for vimtex support"
-fi
+# log_verbose "latexmk for LazyVim vimtex"
+# if ! command -v latexmk >/dev/null; then
+#	"$SCRIPT_DIR/install-latex.sh" || log_warning "install-latex.sh failed, run it manually for vimtex support"
+# fi
 
 # log_verbose "install IDE tools done by install.sh"
 # "$SCRIPT_DIR/install-lint.sh"

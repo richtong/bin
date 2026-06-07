@@ -299,6 +299,12 @@ log_verbose install complete Mac apps via brew
 CASKS+=(
 	vlc
 	google-drive
+	alt-tab
+	avg-antivirus
+	# brave-browser  # installed by install.sh
+	monitorcontrol
+	# signal  # moved to install.sh
+	rocket
 )
 
 log_verbose "cask install ${CASKS[*]}"
@@ -306,6 +312,8 @@ log_verbose "cask install ${CASKS[*]}"
 if ! cask_install "${CASKS[@]}"; then
 	log_warning "some installs of ${CASKS[*]}failed"
 fi
+
+"$SCRIPT_DIR/install-window-manager.sh"
 
 # XQuartz is the Mac X-server which you need to see ubuntu apps on a mac client
 # via ssh -Y _remote_ _graphical_program_

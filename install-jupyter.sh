@@ -174,7 +174,7 @@ package_install "${PACKAGE[@]}"
 
 log_verbose "Warning mactex is huge at 5GB so only basictex and load modules as"
 log_verbose "needed install if needed for pdfs"
-"$BIN_DIR/install-latex.sh"
+# "$BIN_DIR/install-latex.sh"  # latex not needed
 
 # this is for node applications but you need to know the node package names
 # Latex not up to date
