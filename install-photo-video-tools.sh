@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 ##
-## Flux changes screen color on a mac
+## Install photo, video, and media creation tools
 set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
@@ -122,6 +122,7 @@ package_install "${APP[@]}"
 CASK+=(
 
 	blender
+	hugin            # panorama photo stitcher
 	darktable
 	geotag
 	handbrake

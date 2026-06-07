@@ -10,6 +10,18 @@
 ##
 #
 set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+# Version managers (pyenv, conda) are DEPRECATED — use mise instead.
+# install-pyenv.sh and install-conda.sh have been merged here as stubs.
+# To install a specific python version: mise use python@3.12
+install_deprecated_version_managers() {
+	local mgr="${1:-}"
+	case "$mgr" in
+	  pyenv)  log_warning "pyenv is deprecated; use: mise use python@VERSION"; package_install pyenv ;;
+	  conda)  log_warning "conda is deprecated; use: mise use python@VERSION + uv"; brew_install anaconda ;;
+	  *)      log_verbose "No deprecated version manager requested" ;;
+	esac
+}
+
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 VERBOSE="${VERBOSE:-false}"

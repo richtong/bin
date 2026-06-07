@@ -7,6 +7,14 @@
 ##@returns 0 on success
 #
 set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+# NVM (Node Version Manager) is DEPRECATED — use mise instead.
+# install-nvm.sh has been merged here as a stub.
+# To install a specific node version: mise use node@20
+install_deprecated_nvm() {
+	log_warning "nvm is deprecated; use: mise use node@VERSION"
+	brew_install nvm
+}
+
 SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
 
 DEBUGGING="${DEBUGGING:-false}"

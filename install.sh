@@ -349,7 +349,7 @@ fi
 
 # required before install-zsh
 "$SCRIPT_DIR/install-tmux.sh"
-"$SCRIPT_DIR/install-powerline.sh"
+"$SCRIPT_DIR/install-prompt.sh"  # was install-powerline.sh → install-prompt.sh (r-cto-dev-install-naming)
 "$SCRIPT_DIR/install-solarized.sh"
 "$SCRIPT_DIR/install-nvim.sh"
 # install this after you stow
