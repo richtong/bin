@@ -182,7 +182,7 @@ PLUGIN+=(
 	iterm2    # iterm2 - iterm2_profile <profile> to change it
 	jsontools # pp_json pretty print urlencode_json
 	kubectl   # kubectl - completions and k kubectl, kaf kubectl apply -f
-	localstack
+	# localstack  # deprecated no long maintained
 	macos     # tab opens directory in new tab, ofd open in finder
 	man       # insert man before previous command
 	marked2   # markdown preview

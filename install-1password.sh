@@ -37,6 +37,10 @@ USE_OP_INJECT="${USE_OP_INJECT:-true}" # op read is slower
 
 OPTIND=1
 export FLAGS="${FLAGS:-""}"
+# deprecated
+# Localstack
+# 	plugin: localstack
+# 	field: api key
 
 while getopts "hdvfr:e:oc:nsk:x" opt; do
 	case "$opt" in
@@ -84,9 +88,6 @@ while getopts "hdvfr:e:oc:nsk:x" opt; do
 				plugin: huggingface-cli
 				field: user access token
 				url: https://huggingface.co/settings/tokens
-			Localstack
-				plugin: localstack
-				field: api key
 			OpenAI:
 				plugin: [openai]
 				field: api key
@@ -473,7 +474,7 @@ PLUGIN+=(
 	doctl
 	gh
 	huggingface-cli
-	localstack
+	# localstack  # deprecated
 	openai
 	oaieval
 	oaievalset

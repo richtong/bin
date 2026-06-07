@@ -54,7 +54,7 @@ source_lib lib-install.sh lib-util.sh
 tap_install aws/tap
 PACKAGE=(
 	aws/tap/aws-sam-cli
-	localstack
+	# localstack  # no longer maintained apr 2026
 )
 
 log_verbose "Installing ${PACKAGE[*]}"
@@ -75,7 +75,7 @@ log_verbose "Installing ${NODE_PACKAGE[*]}"
 npm_install -g "${NODE_PACKAGE[@]}"
 
 # https://docs.localstack.cloud/getting-started/quickstart/
-log_verbose "start localstack without paying otherwise you need "
-log_berbose "LOCALSTACK_AUTH_TOKEN or soon be deprecated LOCALSTACK_API_KEY"
-log_verbose with "ACTIVATE_PRO=0 localstack start"
-log_verbose "see https://docs.localstack.cloud/getting-started/quickstart/"
+# log_verbose "start localstack without paying otherwise you need "
+# log_berbose "LOCALSTACK_AUTH_TOKEN or soon be deprecated LOCALSTACK_API_KEY"
+# log_verbose with "ACTIVATE_PRO=0 localstack start"
+# log_verbose "see https://docs.localstack.cloud/getting-started/quickstart/"
