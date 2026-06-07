@@ -264,28 +264,52 @@ EOF
 		# temporalio: in engine/pyproject.toml, installed via uv sync (not pipx)
 	)
 
-	# tne-engine-worker: persistent Temporal worker via brew services (r-cto-dev129)
-	# Tap + formula ship the service descriptor; brew services start handles LaunchAgent/systemd.
-	if ! brew list tne-engine-worker &>/dev/null 2>&1; then
-		brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
-		brew install tne-ai/tne-tap/tne-engine-worker 2>/dev/null || log_warning "tne-engine-worker formula install failed — worker will start transiently at session start"
-	fi
-	if brew list tne-engine-worker &>/dev/null 2>&1 && ! brew services list | grep -q "tne-engine-worker.*started"; then
-		brew services start tne-engine-worker 2>/dev/null || true
+	# tne-engine-worker: write wrapper script directly (r-cto-dev129)
+	# The brew formula writes this exact script; we skip brew to avoid the
+	# HTTPS clone of tne-plugins that fails without GitHub credentials.
+	_worker_bin="$(brew --prefix)/bin/tne-engine-worker"
+	if [[ ! -x "$_worker_bin" ]]; then
+		mkdir -p "$(brew --prefix)/bin"
+		cat > "$_worker_bin" <<'WORKER_EOF'
+#!/bin/bash
+ENGINE_DIR="${TNE_ENGINE_DIR:-$HOME/.claude/plugins/marketplaces/tne-plugins/plugins/tne/engine}"
+if [[ ! -f "$ENGINE_DIR/pyproject.toml" ]]; then
+  echo "tne-engine not found at $ENGINE_DIR" >&2
+  echo "Run: /marketplace -> tne-plugins -> Install" >&2
+  exit 1
+fi
+export TNE_ENGINE_ALLOWED=1
+cd "$(dirname "$ENGINE_DIR")" || exit 1
+exec uv run --project engine python -m engine.temporal_worker "$@"
+WORKER_EOF
+		chmod 0755 "$_worker_bin"
+		log_verbose "tne-engine-worker wrapper installed to $_worker_bin"
 	fi
 
 	PYTHON_PACKAGE+=(
 
 	)
 
-	# tne-engine-worker: persistent Temporal worker via brew services (r-cto-dev129)
-	# Tap + formula ship the service descriptor; brew services start handles LaunchAgent/systemd.
-	if ! brew list tne-engine-worker &>/dev/null 2>&1; then
-		brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
-		brew install tne-ai/tne-tap/tne-engine-worker 2>/dev/null || log_warning "tne-engine-worker formula install failed — worker will start transiently at session start"
-	fi
-	if brew list tne-engine-worker &>/dev/null 2>&1 && ! brew services list | grep -q "tne-engine-worker.*started"; then
-		brew services start tne-engine-worker 2>/dev/null || true
+	# tne-engine-worker: write wrapper script directly (r-cto-dev129)
+	# The brew formula writes this exact script; we skip brew to avoid the
+	# HTTPS clone of tne-plugins that fails without GitHub credentials.
+	_worker_bin="$(brew --prefix)/bin/tne-engine-worker"
+	if [[ ! -x "$_worker_bin" ]]; then
+		mkdir -p "$(brew --prefix)/bin"
+		cat > "$_worker_bin" <<'WORKER_EOF'
+#!/bin/bash
+ENGINE_DIR="${TNE_ENGINE_DIR:-$HOME/.claude/plugins/marketplaces/tne-plugins/plugins/tne/engine}"
+if [[ ! -f "$ENGINE_DIR/pyproject.toml" ]]; then
+  echo "tne-engine not found at $ENGINE_DIR" >&2
+  echo "Run: /marketplace -> tne-plugins -> Install" >&2
+  exit 1
+fi
+export TNE_ENGINE_ALLOWED=1
+cd "$(dirname "$ENGINE_DIR")" || exit 1
+exec uv run --project engine python -m engine.temporal_worker "$@"
+WORKER_EOF
+		chmod 0755 "$_worker_bin"
+		log_verbose "tne-engine-worker wrapper installed to $_worker_bin"
 	fi
 
 	PYTHON_PACKAGE+=(
