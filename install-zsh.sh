@@ -230,32 +230,24 @@ log_verbose "Adding zinit ${PLUGIN[*]}"
 
 log_verbose "adding zinit plugins must be done early in installation"
 # https://gist.github.com/laggardkernel/4a4c4986ccdcaf47b91e8227f9868ded
-# powerlevel10k - status bar
+# Prompt: Starship (replaces Powerlevel10k — p10k on life support since 2024)
 # zsh-autosuggestions - long suggestions
+# Fix: compinit must only run once. OMZ calls it; Zinit must not re-run it.
+# Set ZINIT[COMPINIT_OPTS]=-C and call zinit cdreplay after snippets load.
 # test if compaudit returns any bad permissions and if it does seal it up.
 # https://stackoverflow.com/questions/12137431/test-if-a-command-outputs-an-empty-string
 # note that compaudit does not always exist so check for it and then its output
 
-# Ensure $SHELL is set before plugins load. zsh-dircolors-solarized calls `dircolors`
-# without -b, relying on $SHELL for syntax detection. p10k instant prompt spawns
-# subshells early where $SHELL may be unset, causing "dircolors: no SHELL environment
-# variable" errors. Must be first line of .zshrc. See ~/ws/git/src/BUGS.md BUG-004.
+# Ensure $SHELL is set before plugins load. Some plugins rely on $SHELL for
+# syntax detection. Must be set early. See ~/ws/git/src/BUGS.md BUG-004.
 if ! config_mark "$(config_profile_interactive_zsh)" "#" "" "SHELL export guard"; then
 	config_add "$(config_profile_interactive_zsh)" <<-'EOF'
 		export SHELL=${SHELL:-$(which zsh)}
 	EOF
 fi
 
-# Auto-clear stale p10k instant prompt cache when .zshrc is newer.
-# Prevents gitstatus failed to initialize errors after .zshrc edits.
-if ! config_mark "$(config_profile_interactive_zsh)" "#" "" "p10k cache staleness check"; then
-	config_add "$(config_profile_interactive_zsh)" <<-'EOF'
-		() {
-		  local cache=(${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-*.zsh(N))
-		  [[ -n $cache && ~/.zshrc -nt $cache[1] ]] && rm -f $cache
-		}
-	EOF
-fi
+# Clean up any stale p10k instant prompt caches (migration: p10k → starship)
+rm -f "${XDG_CACHE_HOME:-$HOME/.cache}"/p10k-instant-prompt-*.zsh 2>/dev/null || true
 
 if ! config_mark "$(config_profile_interactive_zsh)"; then
 	config_add "$(config_profile_interactive_zsh)" <<-EOF
@@ -268,16 +260,17 @@ if ! config_mark "$(config_profile_interactive_zsh)"; then
 		source \$ZSH/oh-my-zsh.sh &> /dev/null
 		source "\$(brew --prefix)/opt/zinit/zinit.zsh"
 		# https://github.com/zdharma-continuum/zinit
-		zinit depth"1" wait for \
-			${PLUGIN[*]}
-			zsh-users/zsh-autosuggestions \
-			zsh-users/zsh-syntax-highlighting \
-			oldratlee/hacker-quotes \
-			richtong/bash-my-gcp
-		# cannot wait still have to call
-		zinit light romkatv/powerlevel10k
-		zinit light joel-porquet/zsh-dircolors-solarized
-		setupsolarized
+		# ZINIT[COMPINIT_OPTS]=-C: OMZ already ran compinit — skip Zinit re-run.
+		# Prevents double-compinit startup tax (78-180ms per zprof; see research 2026-06-07).
+		ZINIT[COMPINIT_OPTS]=-C
+		zinit depth"1" wait for \\
+			${PLUGIN[*]} \\
+			zsh-users/zsh-autosuggestions zsh-users/zsh-syntax-highlighting oldratlee/hacker-quotes richtong/bash-my-gcp
+		# Replay compdef calls deferred by Zinit turbo mode
+		zinit cdreplay -q
+		# Prompt: Starship — wired by install-starship.sh
+		# (Powerlevel10k removed: on life support since 2024-05, no maintenance)
+		if command -v starship >/dev/null; then eval "\$(starship init zsh)"; fi
 	EOF
 fi
 
