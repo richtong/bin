@@ -208,17 +208,17 @@ log_verbose "gh authenticated; git uses 1Password SSH agent for github.com"
 # Self-approval blocked by GitHub; cto-dev11-squash-merge reads GH_USER from env.
 # Set GH_USER in ~/ws/git/src/.envrc to change the approver account.
 # Per r-cto-dev126 Principle VII: pick the option that automates future instances.
-GH_USER="${GH_USER:-tne-ops}"
-if ! gh auth status 2>/dev/null | grep -q "$GH_USER"; then
-	log_verbose "Setting up $GH_USER as secondary gh account for PR approvals"
+GH_APPROVER="${GH_APPROVER:-tne-ops}"
+if ! gh auth status 2>/dev/null | grep -q "$GH_APPROVER"; then
+	log_verbose "Setting up $GH_APPROVER as secondary gh account for PR approvals"
 	echo ""
-	echo "==> Second GitHub account setup ($GH_USER)"
-	echo "    $GH_USER approves PRs on repos where self-approval is blocked."
+	echo "==> Second GitHub account setup ($GH_APPROVER)"
+	echo "    $GH_APPROVER approves PRs on repos where self-approval is blocked."
 	echo "    GH_USER is set in ~/ws/git/src/.envrc -- override there to change."
-	echo "    Log in as $GH_USER when the browser opens. Skip with Ctrl-C if not available."
+	echo "    Log in as $GH_APPROVER when the browser opens. Skip with Ctrl-C if not available."
 	echo ""
 	gh auth login --hostname github.com --git-protocol ssh --scopes workflow || \
-		log_warning "$GH_USER login skipped -- run: gh auth login --hostname github.com to add later"
+		log_warning "$GH_APPROVER login skipped -- run: gh auth login --hostname github.com to add later"
 fi
 
 # https://dev.to/softprops/digitally-unmastered-the-github-cli-edition-1cc4
