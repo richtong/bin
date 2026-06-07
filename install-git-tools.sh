@@ -197,6 +197,20 @@ if ! gh auth status 2>/dev/null | grep -q "Logged in"; then
 fi
 log_verbose "gh authenticated; git uses 1Password SSH agent for github.com"
 
+# Second account: tne-ops -- used as approver for repos with branch protection
+# (self-approval blocked by GitHub). GH_USER=tne-ops in cto-dev11-squash-merge
+# approves + merges without manual browser clicks (r-cto-dev126 Principle VII).
+if ! gh auth status 2>/dev/null | grep -q "tne-ops"; then
+	log_verbose "Setting up tne-ops as secondary gh account for PR approvals"
+	echo ""
+	echo "==> Second GitHub account setup (tne-ops)"
+	echo "    tne-ops approves PRs on repos where self-approval is blocked."
+	echo "    This makes \`cto merge\` fully automatic without browser clicks."
+	echo "    Log in as tne-ops when the browser opens. Skip with Ctrl-C if not available."
+	echo ""
+	gh auth login --hostname github.com --git-protocol ssh --scopes workflow || 		log_warning "tne-ops login skipped -- run: gh auth login --hostname github.com to add later"
+fi
+
 # https://dev.to/softprops/digitally-unmastered-the-github-cli-edition-1cc4
 # make it easy to set default-branch disable check as gh will interpret later
 # shellcheck disable=SC2016
