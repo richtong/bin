@@ -123,6 +123,13 @@ if [[ ! $(git config --global protocol.file.allow) =~ always ]]; then
 	git config --global protocol.file.allow always
 fi
 
+# Rewrite HTTPS github.com clones to SSH so tools like brew that hardcode HTTPS
+# (e.g. brew install --HEAD formulas) work with SSH key auth and no credentials.
+# This is the canonical fix for "Device not configured" on private repo clones.
+if [[ -z "$(git config --global url."git@github.com:".insteadOf)" ]]; then
+	git config --global url."git@github.com:".insteadOf "https://github.com/"
+fi
+
 # https://git-scm.com/docs/git-config show summary of submodules
 # the number of commits to show -1 means all of them
 # this is very slow so remove for now particularly for WSL to Windows
