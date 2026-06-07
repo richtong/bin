@@ -218,8 +218,14 @@ PLUGIN+=(
 
 )
 
-log_verbose "add OMZ:: for zinit to PLUGIN"
-PLUGIN=("${PLUGIN[@]/#/OMZ::}")
+# GitHub dropped SVN support Jan 2024 — OMZ:: used SVN for directory downloads, all 404.
+# Use OMZP::name/name.plugin.zsh (raw single-file URL) instead.
+# See: https://github.com/zdharma-continuum/zinit/issues/664
+log_verbose "convert PLUGIN names to OMZP:: raw file snippets for zinit"
+for i in "${!PLUGIN[@]}"; do
+	name="${PLUGIN[$i]}"
+	PLUGIN[$i]="OMZP::${name}/${name}.plugin.zsh"
+done
 log_verbose "Adding zinit ${PLUGIN[*]}"
 
 log_verbose "adding zinit plugins must be done early in installation"
