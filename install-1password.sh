@@ -17,10 +17,19 @@ FORCE="${FORCE:-false}"
 
 # do not use OP_ as this is reserved for 1Password CLI
 OP_API_INIT="${OP_API_INIT:-false}"
-# if Private you do not need to set
-# the default is a tne.ai account do not change OP_ACCOUNT which is the general default
-# but you should copy the keys into your private repo
-# OP_API_ACCOUNT="${OP_API_ACCOUNT:-63OLTT7NNJDFLOMAMAIDXWXYQM}"
+# 1Password account that holds the DevOps vault.
+# OP_API_ACCOUNT_EMAIL is the human-readable identity; override to use a different account.
+# OP_ACCOUNT is the standard 1Password env var read by all op commands — set it once here
+# so every subsequent op call targets the right account without --account flags everywhere.
+# Resolved email → user_uuid at runtime; no hardcoded IDs.
+OP_API_ACCOUNT_EMAIL="${OP_API_ACCOUNT_EMAIL:user@example.com}"
+export OP_ACCOUNT="${OP_ACCOUNT:-$(op account list --format json 2>/dev/null | python3 -c "
+import json, sys
+for a in json.load(sys.stdin):
+    if a.get('email') == '${OP_API_ACCOUNT_EMAIL}':
+        print(a['user_uuid'])
+        break
+" 2>/dev/null)}"
 OP_API_VAULT_DEFAULT="${OP_API_VAULT_DEFAULT:-DevOps}"
 OP_API_KEY_DEFAULT="${OP_API_KEY_DEFAULT:-"api key"}"
 # OP_API_VAULT="${OP_API_VAULT:-Private}"
@@ -534,6 +543,7 @@ fi
 		# note that you need cat <<'EOF' because in a $() the EOF is captured by the
 		# subshell
 		echo "if any 1Password errors then no secrets are injected so make sure keys are correct"
+		# Switch to the TNE.ai 1Password account (where DevOps vault lives) before injecting.
 		eval "\$(cat <<'EOF' | op inject
 		# Plan/OAuth flags — set to true when using the subscription login rather than an API key.
 		# When set, install-1password.sh skips loading the corresponding API key from 1Password,
