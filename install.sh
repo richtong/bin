@@ -44,6 +44,8 @@ NEW_HOSTNAME="${NEW_HOSTNAME:-"$HOSTNAME"}"
 FORCE="${FORCE:-false}"
 MAC_SYSTEM_UPDATE="${MAC_SYSTEM_UPDATE:-false}"
 WS_DIR="${WS_DIR:-$HOME/ws}"
+DATA="${DATA:-$WS_DIR/data}"
+DATA_REPO_URL="${DATA_REPO_URL:-git@github.com:tne-ai/data}"
 
 SSH_USE_KEYCHAIN="${SSH_USE_KEYCHAIN:-false}"
 DOTFILES_STOW="${DOTFILES_STOW:-false}"
@@ -378,20 +380,18 @@ log_verbose "Install markdown and mkdocs tools"
 
 mkdir -p "$WS_DIR"
 
-# Clone tne-ai/data into $WS_DIR/data. This is the dataset/model store used
-# by convert-hf-to-gguf.sh and other scripts under WS_DIR/data/. Override
-# with DATA_REPO_URL or DATA_DIR env vars. Skipped if already cloned;
-# `git pull` is left to the user (we don't want to overwrite uncommitted
-# local changes in a dataset working tree).
-DATA_REPO_URL="${DATA_REPO_URL:-git@github.com:tne-ai/data}"
-DATA_DIR="${DATA_DIR:-$WS_DIR/data}"
-if [[ -d $DATA_DIR/.git ]]; then
-	log_verbose "$DATA_DIR already cloned (skipping; use 'git -C $DATA_DIR pull' to update)"
-elif [[ -d $DATA_DIR && -n "$(ls -A "$DATA_DIR" 2>/dev/null)" ]]; then
-	log_warning "$DATA_DIR exists and is non-empty but not a git repo — refusing to clone over it"
+# Clone the data repo (default: tne-ai/data) into $DATA (default: $WS_DIR/data).
+# Used by convert-hf-to-gguf.sh and other scripts under $DATA/. Override the
+# location with DATA= or the source with DATA_REPO_URL= at the top of this
+# script. Skipped if already cloned; `git pull` is left to the user so we
+# don't surprise-overwrite uncommitted local changes in a dataset tree.
+if [[ -d $DATA/.git ]]; then
+	log_verbose "$DATA already cloned (skipping; use 'git -C $DATA pull' to update)"
+elif [[ -d $DATA && -n "$(ls -A "$DATA" 2>/dev/null)" ]]; then
+	log_warning "$DATA exists and is non-empty but not a git repo — refusing to clone over it"
 else
-	log_verbose "cloning $DATA_REPO_URL into $DATA_DIR"
-	if ! git clone "$DATA_REPO_URL" "$DATA_DIR"; then
+	log_verbose "cloning $DATA_REPO_URL into $DATA"
+	if ! git clone "$DATA_REPO_URL" "$DATA"; then
 		log_warning "could not clone $DATA_REPO_URL (check 1Password SSH agent and gh auth)"
 	fi
 fi
