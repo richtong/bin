@@ -236,7 +236,7 @@ EOF
 	fi
 
 	log_verbose "current lm-studio bug magic file needed"
-	touch "$HOME/.lmstudio/.internal/http-server-config.json"
+	mkdir -p "$HOME/.lmstudio/.internal" && touch "$HOME/.lmstudio/.internal/http-server-config.json" || true
 
 	MAS+=(
 		6738511300 # Microsoft Copilot
