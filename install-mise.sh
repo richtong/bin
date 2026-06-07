@@ -86,11 +86,11 @@ if ! config_mark "$HOME/.config/mise/config.toml"; then
 		WS_DIR = '$HOME/ws'
 
 		[tools]
-		node = ['20', '22', '24']
-		python = ['3.11', '3.12', '3.13']
+		node = "latest"
+		python = "latest"
 		rust = "latest"
 		go = "latest"
-		java = "openjdk-21"
+		java = "latest"
 		ruff = "latest"
 		uv = "latest"
 
@@ -104,6 +104,8 @@ fi
 
 log_verbose "Installing all tools declared in mise config"
 mise install --yes 2>&1 || log_warning "mise install had errors, run 'mise install' manually"
+log_verbose "Upgrading all tools to latest"
+mise upgrade --yes 2>&1 || log_warning "mise upgrade had errors, run 'mise upgrade' manually"
 
 log_verbose "Remember to convert all .tool-versions and .direnv to mise.toml"
 log_verbose "for new directories, mise use node@22 python@3.12; mise set LOCAL_VAR=1"
