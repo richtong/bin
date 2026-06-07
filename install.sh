@@ -488,6 +488,7 @@ log_verbose "installing development and devops systems"
 "$SCRIPT_DIR/install-google-chrome.sh"
 if in_os mac; then cask_install brave-browser signal wechat whatsapp; fi
 "$SCRIPT_DIR/install-vscode.sh"
+"$SCRIPT_DIR/install-ai.sh"
 "$SCRIPT_DIR/install-messaging.sh"
 "$SCRIPT_DIR/install-pomodoro.sh"
 

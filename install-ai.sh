@@ -208,9 +208,11 @@ if in_os mac; then
 	# Only needed when routing Gemini via OAuth plan (not API key); set GEMINI_SUB=true to install
 	GEMINI_SUB="${GEMINI_SUB:-false}"
 	# LiteLLM sidecar deps — postgres for spend tracking, redis for caching
+	# temporal CLI — required for tne-engine workflow orchestration (r-cto-dev129)
 	PACKAGE+=(
 		postgresql@17 # LiteLLM spend logs + budget guardrails
 		redis         # LiteLLM response cache (TTL 3600s)
+		temporal      # Temporal CLI — tne-engine workflow orchestration (r-cto-dev129)
 	)
 
 	if [[ "$GEMINI_SUB" == "true" ]]; then
