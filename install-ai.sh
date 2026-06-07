@@ -242,7 +242,7 @@ EOF
 		6738511300 # Microsoft Copilot
 	)
 
-	mas_install "${MAS[@]}"
+	mas_install "${MAS[@]}" || log_warning "mas (App Store) install failed — run manually or sign in to App Store first"
 
 	PYTHON_PACKAGE+=(
 		# open-webui  ## deprecating use of open-webui/ollama, use lm-studio instead
