@@ -579,27 +579,26 @@ if $DIRENV_PROFILE; then
 	fi
 fi
 
-# shell too for each)
-# since the 1password op needs user input we cannot put in the .profile
-log_verbose "Add bash and zsh completions"
-if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable)"; then
-	config_add "$(config_profile_nonexportable)" <<-EOF
+# On macOS, bash login shells (every new terminal window) read ~/.bash_profile once.
+# ~/.bashrc runs on every subshell spawn — wrong place for op inject (fires repeatedly).
+# Use ~/.bash_profile so secrets load exactly once per session.
+BASH_PROFILE="$HOME/.bash_profile"
+log_verbose "Add bash completions and op inject to $BASH_PROFILE"
+if ! config_mark ${FORCE:+-f} "$BASH_PROFILE"; then
+	config_add "$BASH_PROFILE" <<-EOF
 		# shellcheck disable=SC1090
-		source <(op completion bash)
+		source <(op completion bash) 2>/dev/null || true
 		if [[ -e \$HOME/.config/op/plugins.sh ]]; then . "\$HOME/.config/op/plugins.sh"; fi
 	EOF
 	if $SHELL_PROFILE; then
-		config_add "$(config_profile_nonexportable)" <<-EOF
-			# only run in a true interactive shell — bun and Claude Code hook subprocesses
-			# spawn via \$SHELL -lc (login but not interactive), so [[ -o interactive ]] is
-			# false for them. [[ -t 1 ]] was insufficient: some non-interactive login shells
-			# have a tty. Also guard with _TNE_SECRETS_LOADED to prevent re-injection.
-			if [[ -o interactive ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
+		config_add "$BASH_PROFILE" <<-EOF
+			# op inject runs once per login shell (macOS terminal window = login shell)
+			if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 			export _TNE_SECRETS_LOADED=1
 		EOF
 		log_verbose "adding 1password_export"
-		1password_export "$(config_profile_nonexportable)"
-		config_add "$(config_profile_nonexportable)" <<-EOF
+		1password_export "$BASH_PROFILE"
+		config_add "$BASH_PROFILE" <<-EOF
 			fi
 		EOF
 	fi
