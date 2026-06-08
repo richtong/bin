@@ -278,6 +278,46 @@ else
 	log_warning "Set manually: gh variable set RUNNER_LABEL --org $ORG --body $BLACKSMITH_RUNNER"
 	log_warning "Or via: https://github.com/organizations/$ORG/settings/variables/actions"
 fi
+
+# Branch protection for ObjectSkills repos — idempotent, repo-scoped.
+# Ensures the GitHub UI Merge button is blocked on tne-plugins and any other
+# repos that adopt the ObjectSkills workflow. All merges must flow through
+# /tne:cto-dev11-squash-merge, which stamps plugin.json, syncs graphs, and
+# fast-forwards the marketplace clone before merging.
+#
+# Required status checks applied to main:
+#   require-pr / check        — blocks direct pushes (existing)
+#   require-tool-merge / check — blocks GitHub UI merge button (new)
+#
+# How it works:
+#   cto-dev11-squash-merge labels the PR "merged-via-tool" before gh pr merge.
+#   The require-tool-merge workflow checks for that label. Without it the
+#   GitHub UI Merge button fails the required check and is blocked.
+#
+# Repos: space-separated list of org/repo slugs to protect.
+OBJECTSKILLS_REPOS="${OBJECTSKILLS_REPOS:-tne-ai/tne-plugins}"
+REQUIRED_CHECKS=(
+	"require-pr / check"
+	"require-tool-merge / check"
+)
+
+for repo_slug in $OBJECTSKILLS_REPOS; do
+	log_verbose "Applying branch protection to $repo_slug main"
+	CHECK_ARGS=()
+	for check in "${REQUIRED_CHECKS[@]}"; do
+		CHECK_ARGS+=(--field "checks[][context]=$check")
+	done
+	if gh api "repos/$repo_slug/branches/main/protection/required_status_checks" \
+		--method PATCH \
+		--field strict=true \
+		"${CHECK_ARGS[@]}" \
+		--silent 2>/dev/null; then
+		log_verbose "Branch protection set: $repo_slug main requires ${REQUIRED_CHECKS[*]}"
+	else
+		log_warning "Could not set branch protection on $repo_slug (need repo admin rights)"
+		log_warning "Set manually: gh api repos/$repo_slug/branches/main/protection/required_status_checks --method PATCH --field strict=true --field 'checks[][context]=require-pr / check' --field 'checks[][context]=require-tool-merge / check'"
+	fi
+done
 # gh completion now handled by homebrew
 # https://cli.github.com/manual/gh_completion
 # eval "$(gh completion -s bash)"
