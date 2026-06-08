@@ -505,14 +505,20 @@ ENTRY+=(
 
 WORKING_DIR="$PWD"
 PUSHED=false
-if $FORCE || $OP_API_INIT; then
+# Run op plugin init when:
+#   - signed in (op whoami succeeds) AND plugins.sh missing/empty (first-time setup), OR
+#   - OP_API_INIT=true explicitly requested (re-init), OR
+#   - FORCE=true (re-run everything)
+# op plugin init is interactive — it prompts to link vault items. It silently skips
+# already-configured plugins on re-runs, so running it on first signin is safe.
+if { op whoami >/dev/null 2>&1 && [[ ! -s $HOME/.config/op/plugins.sh ]]; } || $OP_API_INIT || $FORCE; then
 	if ! pushd "$HOME" >/dev/null; then
 		log_warning "Could not go to HOME $HOME will create .op in $CWD"
 		PUSHED=true
 	fi
 	for PLUG in "${PLUGIN[@]}"; do
 		log_verbose "Installing $PLUG"
-		op plugin init "$PLUG" || true  # requires interactive terminal; skip in non-interactive runs
+		op plugin init "$PLUG" || true  # requires interactive terminal; skips gracefully if not
 	done
 fi
 
