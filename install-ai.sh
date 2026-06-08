@@ -186,7 +186,7 @@ if in_os mac; then
 	PACKAGE+=(
 		postgresql@17 # LiteLLM spend logs + budget guardrails
 		redis         # LiteLLM response cache (TTL 3600s)
-		temporal      # Temporal CLI — tne-engine workflow orchestration (r-cto-dev129)
+		tne-ai/tne-tap/temporal # Temporal with --db-filename fix (revert to plain temporal when Homebrew/homebrew-core#286780 merges)
 		bun           # Bun JS runtime — required by claude-mem plugin hook dispatcher (bun-runner.js)
 	)
 
