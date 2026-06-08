@@ -520,6 +520,10 @@ log_verbose "OpenClaw setup moved to install-openclaw.sh"
 
 log_verbose "Claude code router config moved to install-claude.sh"
 
+log_verbose "LiteLLM config + Prisma + LaunchAgent moved to install-litellm.sh"
+# shellcheck disable=SC1091
+"$SCRIPT_DIR/install-litellm.sh" ${FLAGS:+"$FLAGS"}
+
 # ── AI Observability + Routing: generate litellm_config.yaml ─────────────────
 # LiteLLM replaces CCR as the unified proxy for all AI coding plans.
 # Claude Code points to LiteLLM via ANTHROPIC_BASE_URL=http://localhost:4000.
