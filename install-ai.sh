@@ -235,8 +235,6 @@ EOF
 			log_warning "brew services start logrotate failed — run manually"
 	fi
 
-	log_verbose "current lm-studio bug magic file needed"
-	mkdir -p "$HOME/.lmstudio/.internal" && touch "$HOME/.lmstudio/.internal/http-server-config.json" || true
 
 	MAS+=(
 		6738511300 # Microsoft Copilot
@@ -540,7 +538,7 @@ log_verbose "Claude code router config moved to install-claude.sh"
 #   7 | Gemini       | Google AI Pro           | $20      | —       | gemini-2.5-flash   | Claude Code, Gemini CLI    | API key or OAuth
 #   8 | Claude       | Claude Max              | $100     | —       | claude-sonnet-4-6  | Claude Code (native)       | OAuth passthrough via LiteLLM
 #   9 | Codex (OAI)  | ChatGPT Pro + CLIProxy  | $200     | —       | gpt-5.5            | Claude Code via CLIProxyAPI| CLIProxyAPI wraps codex CLI as OpenAI endpoint
-#  10 | LM Studio    | local                   | free     | —       | any GGUF           | Claude Code                | Offline fallback; localhost:1234
+#  10 | llama-server | local (GGUF via lms)    | free     | —       | any GGUF           | Claude Code (lls/*)        | Offline fallback; localhost:8081; models downloaded via LM Studio
 #  11 | Ollama       | local                   | free     | —       | devstral           | Claude Code                | Offline fallback; localhost:11434
 #
 # Qwen Coding Plan API base (Anthropic-compatible):
@@ -577,7 +575,7 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 	config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_experiment_name' '"ai-usage"'
 
 	# Provider model_list entries — keyed by PROVIDERS list token
-	# Priority: qwen > kimi > glm > minimax > gemini > claude > codex > lmstudio > ollama
+	# Priority: qwen > kimi > glm > minimax > gemini > claude > codex > ollama
 	# Always prefer coding-plan API keys/URLs over raw PAYG API keys.
 	# qwen:   Alibaba Model Studio Coding Plan Pro ($50/mo) — Anthropic-compat URL
 	# kimi:   Kimi Code plan ($19/mo) — Anthropic-protocol native
@@ -604,7 +602,8 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 		[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
 		[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
 		[codex]='{"model_name":"gpt-5.5","litellm_params":{"model":"openai/gpt-5.5","api_base":"http://localhost:8317","api_key":"os.environ/CLIPROXYAPI_KEY"}}'
-		[lmstudio]='{"model_name":"lms-local","litellm_params":{"model":"openai/local","api_base":"http://localhost:1234/v1","api_key":"os.environ/LM_STUDIO_API_TOKEN"}}'
+		# lmstudio removed: LM Studio HTTP server (localhost:1234) is not used as a LiteLLM backend.
+		# GGUF models downloaded by LM Studio are served via llama-server (lls/* entries, localhost:8081).
 		[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
 	)
 
@@ -791,7 +790,6 @@ if [[ -d "$TNE_REPO" ]] && command -v yq >/dev/null 2>&1; then
 		"GEMINI_API_KEY:gemini"
 		"DEEPSEEK_API_KEY:deepseek"
 		"OPENROUTER_API_KEY:openrouter"
-		"LM_STUDIO_API_TOKEN:lms-local"
 	)
 	for _entry in "${_provider_env_map[@]}"; do
 		_env_var="${_entry%%:*}"
@@ -862,9 +860,10 @@ else
 fi
 
 # LiteLLM secret wiring: LITELLM_MASTER_KEY, ALIBABA_API_KEY, QWEN_CODING_API_KEY,
-# LM_STUDIO_API_TOKEN, and ANTHROPIC_API_KEY_REAL are resolved at login via the
-# op inject block in ~/.zshrc (added by install-1password.sh). ANTHROPIC_CUSTOM_HEADERS
-# references $LITELLM_MASTER_KEY — the shell expands it after op inject runs.
+# and ANTHROPIC_API_KEY_REAL are resolved at login via the op inject block in ~/.zshrc
+# (added by install-1password.sh). LM Studio is not a LiteLLM backend — it is used
+# only to download GGUF models; llama-server (lls/*) serves them to LiteLLM.
+# ANTHROPIC_CUSTOM_HEADERS references $LITELLM_MASTER_KEY — expanded after op inject.
 # Do NOT add op:// references or sed-inject into shell profiles here.
 
 log_verbose "Install MCP protocols using and insert 1Password secrets"
@@ -1088,8 +1087,6 @@ MCP_LOCATIONS+=(
 	"$HOME/Library/Application Support/Claude Desktop/claude-desktop.json"
 	# Roo Code, Cline, TNE Compass in VSCode or Code
 	"$HOME/Library/Application Support/{VSCodium,Code}/User/globalStorage/{rooveterinaryinc.roo-cline,tne-ai.tne-code,saoudrizwan.claude-dev}/settings/mcp_settings.json"
-	# LM Studio
-	"$HOME/.lmstudio/mcp.json"
 )
 for config in "${MCP_LOCATIONS[@]}"; do
 	$FORCE && rm -f "$config"
