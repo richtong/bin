@@ -17,7 +17,7 @@ export FLAGS="${FLAGS:-""}"
 # note INSTALL_CHEZMOI has lots of globals that start like this, so we do not use those
 # but INSTALL_CHEZMOI_MOI
 INIT_NEW_REPO="${INIT_NEW_REPO:-false}"
-REPO_PREFIX="${REPO_PREFIX:-richtong/chezmoi}"
+REPO_PREFIX="${REPO_PREFIX:-richtong/dotfiles}"
 REPO_OS_SUFFIX="${REPO_OS_SUFFIX:-}"
 REPO_DEST="${REPO_DEST:-$HOME}"
 BRANCH="${BRANCH:-}"
