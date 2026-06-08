@@ -582,7 +582,7 @@ fi
 # shell too for each)
 # since the 1password op needs user input we cannot put in the .profile
 log_verbose "Add bash and zsh completions"
-if ! config_mark "$(config_profile_nonexportable)"; then
+if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable)"; then
 	config_add "$(config_profile_nonexportable)" <<-EOF
 		# shellcheck disable=SC1090
 		source <(op completion bash)
@@ -610,7 +610,7 @@ fi
 # Use a distinct marker so this zsh-specific block doesn't collide with the
 # bash-section config_mark above — both target .zshrc on zsh systems, and
 # the same "Added by $SCRIPTNAME" marker causes this block to be skipped.
-if ! config_mark "$(config_profile_nonexportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh"; then
+if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh"; then
 	config_add "$(config_profile_nonexportable_zsh)" <<-EOF
 		if [[ -e \$HOME/.config/op/plugins.sh ]]; then . "\$HOME/.config/op/plugins.sh"; fi
 	EOF
