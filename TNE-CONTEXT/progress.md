@@ -575,3 +575,20 @@
   Two-step fix resolved macOS Gatekeeper blocking issue completely
 - *(bugfix | 2026-06-01)*  **Removed macOS quarantine attributes from MarkText.app**
   Executed xattr -cr to clear Gatekeeper quarantine flags preventing app launch
+
+<!-- delta merge @ 2026-06-08 -->
+- *(change | 2026-06-08)* **Removed hardcoded GITHUB_TOKEN from dotfiles and install scripts**
+  Eliminated embedded GitHub credential from ~/.bash_profile, ~/.zshrc, ~/ws/git/src/.envrc, and install-1password.sh; credentials now sourced at runtime
+- *(feature | 2026-06-04)* **kimi-k2.6 routed through claude-code-proxy (:3457) — PR #86 merged**
+  Fixed litellm-sync to route kimi-k2.6 model group through claude-code-proxy instead of direct API; prevents disallowed token errors
+- *(feature | 2026-06-04)* **ObjectSkills branch protection added to install-git-tools.sh — PR #87 merged**
+  install-git-tools.sh now configures ObjectSkills branch protection rules via gh API
+- *(change | 2026-06-04)* **chezmoi REPO_PREFIX default restored to richtong/dotfiles (reverted d855bc4, then 5c16661)**
+  fix(chezmoi): corrected default REPO_PREFIX from richtong/dotfiles → richtong/chezmoi → restored to richtong/dotfiles
+
+## In Flight (2026-06-08)
+
+- **install-litellm.sh** — M (unstaged) — SambaNova/DeepSeek-V3 + MODELS_EXCLUDE filter; needs commit
+- **ai-help.sh + litellm-start.sh** — untracked new files, not yet committed
+- **.gitignore** — M (unstaged)
+- **p-cpo4 ethos pyramid** — improve-p-cpo4-impl-pattern worktree has unpushed commit

@@ -1,21 +1,24 @@
 ## Task List
 
-| #   | Task                                              | Status      | Notes                                                         |
-| --- | ------------------------------------------------- | ----------- | ------------------------------------------------------------- |
-| 1   | sys-optimize.sh PR #42                            | **Merged**  | Merged to main as commit b7513b4                              |
-| 2   | pomatez-signed-dmg                                | pending     | Blocked on Apple Developer ID cert renewal                    |
-| 3   | p-cpo4 ethos pyramid                              | in flight   | improve-p-cpo4-impl-pattern worktree has unpushed commit      |
+| #   | Task                                              | Status      | Notes                                                                   |
+| --- | ------------------------------------------------- | ----------- | ----------------------------------------------------------------------- |
+| 1   | sys-optimize.sh PR #42                            | **Merged**  | Merged to main as commit b7513b4                                        |
+| 2   | pomatez-signed-dmg                                | pending     | Blocked on Apple Developer ID cert renewal                              |
+| 3   | p-cpo4 ethos pyramid                              | in flight   | improve-p-cpo4-impl-pattern worktree has unpushed commit                |
 | 4   | End-to-end department creation orchestrator        | in flight   | Gap: p-cai-fleet6 scaffolds stubs only; no scaffold→fill→PR→sync skill |
-| 5   | OSS LLM loader decision                           | in flight   | Verdict: llama.cpp 9/10, Ollama 8/10, LM Studio 5/10 GUI-only |
-| 6   | install-tne.sh                                    | in flight   | New file staged (A) in bin repo, not yet committed            |
-| 7   | install-claude.sh CCR provider updates            | in flight   | Unstaged (M) in bin repo                                      |
-| 8   | install-mise.sh                                   | in flight   | Staged (M) in bin repo                                        |
-| 9   | install-markdown.sh                               | in flight   | Unstaged (M) in bin repo                                      |
-| 10  | Run p-cto5-rank-ccr-models                        | pending     | Refresh CCR model selection (prereq: /plugin reload)          |
-| 11  | Narrow GitHub Actions push triggers               | upcoming    | Change `**` → `[main, master]` across bin-adjacent repos      |
-| 12  | Fix: cai-umb-write.py not created                 | known issue | p-cai-mem2 falls back to direct Edit/Write tools              |
-| 13  | Fix: cto-dev21-stamp-skills.sh missing            | known issue | Per-skill hash stamping skipped during version bump            |
-| 14  | Fix: markdownlint-cli2 vs prettier loop           | known issue | Convergence required each session on TNE-CONTEXT files        |
+| 5   | OSS LLM loader decision                           | **Done**    | Verdict written: llama.cpp 9/10, Ollama 8/10, LM Studio 5/10 GUI-only  |
+| 6   | install-tne.sh                                    | **Merged**  | Committed and pushed                                                    |
+| 7   | install-claude.sh CCR provider updates            | **Merged**  | Committed and pushed                                                    |
+| 8   | install-mise.sh                                   | **Merged**  | Committed and pushed                                                    |
+| 9   | install-markdown.sh                               | **Merged**  | Committed and pushed                                                    |
+| 10  | install-litellm.sh                                | in flight   | M (unstaged) — SambaNova/DeepSeek-V3 + MODELS_EXCLUDE; needs commit    |
+| 11  | ai-help.sh + litellm-start.sh                     | in flight   | Untracked new files in bin repo                                         |
+| 12  | .gitignore                                        | in flight   | M (unstaged) in bin repo                                                |
+| 13  | Run p-cto5-rank-ccr-models                        | pending     | Refresh CCR model selection (prereq: /plugin reload)                    |
+| 14  | Narrow GitHub Actions push triggers               | upcoming    | Change `**` → `[main, master]` across bin-adjacent repos               |
+| 15  | Fix: cai-umb-write.py not created                 | known issue | p-cai-mem2 falls back to direct Edit/Write tools                        |
+| 16  | Fix: cto-dev21-stamp-skills.sh missing            | known issue | Per-skill hash stamping skipped during version bump                     |
+| 17  | Fix: markdownlint-cli2 vs prettier loop           | known issue | Convergence required each session on TNE-CONTEXT files                  |
 
 ## Current Session (2026-05-21)
 
@@ -106,3 +109,24 @@
 <!-- delta merge @ 2026-06-01 23:51 UTC -->
 - *(refactor | 2026-06-01)*  **Refactored cio32 to absorb cio28 as multi-operation hub**
   cio32-administer-machine expanded to operation-based routing with cio28-analyze-system-performance deprecated and merged
+
+## Current Session (2026-06-08)
+
+<!-- session: cai-load-context:EDBADE8F -->
+
+**Focus:** Session start — context load from claude-mem; litellm + ai-help tooling in flight
+
+**Context:**
+- install-litellm.sh modified (unstaged) — SambaNova/DeepSeek-V3 + MODELS_EXCLUDE filter added
+- ai-help.sh + litellm-start.sh — new untracked files, not yet committed
+- .gitignore modified (unstaged)
+- GITHUB_TOKEN removed from ~/.bash_profile, ~/.zshrc, ~/ws/git/src/.envrc, install-1password.sh (obs #681)
+- Recent merged: kimi-k2.6 → claude-code-proxy routing fix (PR #86), ObjectSkills branch protection (PR #87), chezmoi REPO_PREFIX fixes
+
+**Open Blockers:**
+- None
+
+**Next Steps:**
+1. Commit + push install-litellm.sh, ai-help.sh, litellm-start.sh, .gitignore changes
+2. Continue p-cpo4 ethos pyramid (unpushed worktree commit)
+3. Renew Apple Developer cert → build pomatez signed DMG

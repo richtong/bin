@@ -127,3 +127,11 @@
 <!-- delta merge @ 2026-06-01 23:51 UTC -->
 - *(decision | 2026-06-01)*  **CIO host machine skills consolidation planned**
   Planning to merge multiple CIO skills affecting host machine into single parameterized skill with fix script
+
+## [2026-06-08] — Remove hardcoded GITHUB_TOKEN from shell configs and install scripts
+
+**Decision**: Remove embedded GITHUB_TOKEN from ~/.bash_profile, ~/.zshrc, ~/ws/git/src/.envrc, and install-1password.sh
+**Context**: Token was hardcoded in shell initialization files and version-controlled install scripts — a credential leak risk
+**Rationale**: Credentials must be sourced from runtime resolution (1Password op://, gh auth, or env injection) not embedded in plaintext config files
+**Alternatives rejected**: Keeping token in .envrc with restricted git (env file still visible; .envrc often committed)
+**Implications**: Any credential needed at runtime must use `op run`, `gh auth token`, or explicit env injection — never hardcoded in shell profiles or install scripts

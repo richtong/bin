@@ -22,7 +22,8 @@ FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
 MODE="${MODE:-sync}"          # sync | list | force
-PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,glm}"
+MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon)}"   # regex — models matching this are never added
+PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,glm,sambanova}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
 TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
@@ -137,6 +138,7 @@ declare -A _LITELLM_PROVIDERS=(
 	[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
 	[codex]='{"model_name":"gpt-5.5","litellm_params":{"model":"openai/gpt-5.5","api_base":"http://localhost:8317","api_key":"os.environ/CLIPROXYAPI_KEY"}}'
 	[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
+	[sambanova]='{"model_name":"deepseek-v3","litellm_params":{"model":"sambanova/DeepSeek-V3-0324","api_key":"os.environ/SAMBANOVA_API_KEY"}}'
 )
 
 IFS=',' read -ra _PROVIDER_LIST <<<"$PROVIDERS"
@@ -157,12 +159,14 @@ if nc -z localhost "$CLIPROXYAPI_PORT" 2>/dev/null && [[ -n "${CLIPROXYAPI_KEY:-
 	_body=$(echo "$_resp" | sed '$d')
 	if [[ "$_code" == "200" ]]; then
 		echo "$_body" | python3 -c "
-import sys, json, subprocess
+import sys, json, subprocess, re
 data = json.load(sys.stdin)
 cfg = '${LITELLM_CFG}'
 port = '${CLIPROXYAPI_PORT}'
+exclude_pat = r'${MODELS_EXCLUDE}'
 existing = set(subprocess.check_output(['yq', '.model_list[].model_name', cfg], text=True).split())
-new = [m['id'] for m in sorted(data['data'], key=lambda x: x['id']) if m['id'] not in existing]
+new = [m['id'] for m in sorted(data['data'], key=lambda x: x['id'])
+       if m['id'] not in existing and not (exclude_pat and re.search(exclude_pat, m['id']))]
 for mid in new:
     entry = json.dumps({'model_name': mid, 'litellm_params': {'model': 'openai/' + mid,
         'api_base': 'http://localhost:' + port, 'api_key': 'os.environ/CLIPROXYAPI_KEY'}})
