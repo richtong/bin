@@ -128,6 +128,8 @@ if ! config_mark "$(config_profile)" "# " "" "Claude Code experimental"; then
 		# Opus is reserved for the main interactive session. Override per-session:
 		#   export CLAUDE_CODE_SUBAGENT_MODEL=claude-opus-4-7
 		[[ -v CLAUDE_CODE_SUBAGENT_MODEL ]] || export CLAUDE_CODE_SUBAGENT_MODEL="claude-sonnet-4-6"
+		# Prevent auto-upgrade to sonnet[1m] — requires usage credits outside Max plan (DISABLE_1M_CONTEXT=1)
+		[[ -v CLAUDE_CODE_DISABLE_1M_CONTEXT ]] || export CLAUDE_CODE_DISABLE_1M_CONTEXT=1
 	EOF
 fi
 
@@ -421,6 +423,7 @@ done
 # General Claude Code env vars
 # $new_env is the base; existing .env values win (preserves user overrides)
 ENV_JQ='{
+	"CLAUDE_CODE_DISABLE_1M_CONTEXT": "1",
 	"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
 	"CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS": "30000",
 	"CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE": "1",
