@@ -204,6 +204,17 @@ if ! gh auth status 2>/dev/null | grep -q "Logged in"; then
 fi
 log_verbose "gh authenticated; git uses 1Password SSH agent for github.com"
 
+# GH_ORG: default GitHub org for forks, new repos, and submodules.
+# Set in ~/ws/git/src/.envrc; read by SessionStart hook and skills.
+GH_ORG="${GH_ORG:-tne-ai}"
+if ! config_mark "$(config_profile)" "# " "" "GH_ORG"; then
+	config_add "$(config_profile)" <<-EOF
+		# GitHub org — default for forks and new repos (override in .envrc)
+		export GH_ORG="${GH_ORG}"
+	EOF
+fi
+log_verbose "GH_ORG=$GH_ORG"
+
 # Second account: GH_USER (default: tne-ops) -- approver for repos with branch protection.
 # Self-approval blocked by GitHub; cto-dev11-squash-merge reads GH_USER from env.
 # Set GH_USER in ~/ws/git/src/.envrc to change the approver account.
