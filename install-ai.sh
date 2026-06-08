@@ -187,6 +187,7 @@ if in_os mac; then
 		postgresql@17 # LiteLLM spend logs + budget guardrails
 		redis         # LiteLLM response cache (TTL 3600s)
 		temporal      # Temporal CLI — tne-engine workflow orchestration (r-cto-dev129)
+		bun           # Bun JS runtime — required by claude-mem plugin hook dispatcher (bun-runner.js)
 	)
 
 	if [[ "$GEMINI_SUB" == "true" ]]; then
