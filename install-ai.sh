@@ -522,6 +522,13 @@ log_verbose "OpenClaw setup moved to install-openclaw.sh"
 
 log_verbose "Claude code router config moved to install-claude.sh"
 
+# ── AI stack services (install order: dependencies first) ────────────────────
+log_verbose "AI service installs — postgres/redis/temporal/mlflow before litellm"
+"$SCRIPT_DIR/install-postgres.sh" ${FLAGS:+"$FLAGS"}
+"$SCRIPT_DIR/install-redis.sh"   ${FLAGS:+"$FLAGS"}
+"$SCRIPT_DIR/install-temporal.sh" ${FLAGS:+"$FLAGS"}
+"$SCRIPT_DIR/install-mlflow.sh"  ${FLAGS:+"$FLAGS"}
+
 log_verbose "LiteLLM config + Prisma + LaunchAgent moved to install-litellm.sh"
 # shellcheck disable=SC1091
 "$SCRIPT_DIR/install-litellm.sh" ${FLAGS:+"$FLAGS"}
