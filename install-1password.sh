@@ -512,7 +512,7 @@ if $FORCE || $OP_API_INIT; then
 	fi
 	for PLUG in "${PLUGIN[@]}"; do
 		log_verbose "Installing $PLUG"
-		op plugin init "$PLUG"
+		op plugin init "$PLUG" || true  # requires interactive terminal; skip in non-interactive runs
 	done
 fi
 
