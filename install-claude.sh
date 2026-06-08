@@ -448,7 +448,11 @@ echo "$EXISTING" | jq \
 	--argjson new_env "$ENV_JQ" \
 	'.enabledPlugins = ((.enabledPlugins // {}) + $new_plugins | to_entries | sort_by(.key) | from_entries)
 	 | .env = (($new_env + (.env // {})) | to_entries | sort_by(.key) | from_entries)
-	 | .statusLine //= {"type": "command", "command": "bash ~/.claude/statusline-command.sh"}' \
+	 | .statusLine //= {"type": "command", "command": "bash ~/.claude/statusline-command.sh"}
+	 | .effortLevel = "max"
+	 | .tui //= "fullscreen"
+	 | .skipWorkflowUsageWarning //= true
+	 | .theme //= "auto"' \
 	>"$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
 
 log_verbose "settings.json updated"
