@@ -20,13 +20,14 @@ INIT_NEW_REPO="${INIT_NEW_REPO:-false}"
 REPO_PREFIX="${REPO_PREFIX:-richtong/dotfiles}"
 REPO_OS_SUFFIX="${REPO_OS_SUFFIX:-}"
 REPO_DEST="${REPO_DEST:-$HOME}"
+BRANCH="${BRANCH:-}"
 
 OPTIND=1
-while getopts "hdvfo:ir:g:" opt; do
+while getopts "hdvfo:ir:g:b:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Installs 1Password
+			Installs chezmoi dotfile manager
 			usage: $SCRIPTNAME [ flags ]
 			flags:
 			          -h help
@@ -36,7 +37,8 @@ while getopts "hdvfo:ir:g:" opt; do
 
 			          -r Repository to use for chezmoi (default: $REPO_PREFIX)
 					  -g Where the dotfiles should go (default: $REPO_DEST)
-			          -i Initialize a new repo and add dotfiles to it (default: $INIT_NEW_REPO)
+			          -b Branch to checkout (default: repo default branch)
+		          -i Initialize a new repo and add dotfiles to it (default: $INIT_NEW_REPO)
 
 			          Note this only works for the same architecture, unlike rich's dotfiles
 			          so you will need a dotfile repo for at least MacOS and Linux and
@@ -204,7 +206,6 @@ if [[ -z $REPO_OS_SUFFIX ]]; then
 		fi
 		;;
 	linux)
-		$
 		if in_wsl; then
 			REPO_OS_SUFFIX=wsl-
 		fi
@@ -240,6 +241,14 @@ if ! $_chezmoi_already_initialized && [[ -t 0 && -t 1 ]]; then
 		REPO_PREFIX="$_chezmoi_repo_input"
 		log_verbose "user-chosen chezmoi repo: $REPO_PREFIX"
 	fi
+
+	printf "%s\n" "Chezmoi branch to checkout (leave blank for repo default branch)."
+	printf "  Press Enter to accept default [%s]: " "${BRANCH:-<repo default>}"
+	read -r _chezmoi_branch_input
+	if [[ -n $_chezmoi_branch_input ]]; then
+		BRANCH="$_chezmoi_branch_input"
+		log_verbose "user-chosen branch: $BRANCH"
+	fi
 fi
 
 log_verbose "Init:$INIT_NEW_REPO already_initialized=$_chezmoi_already_initialized"
@@ -272,9 +281,13 @@ elif $INIT_NEW_REPO; then
 	log_verbose "if an entry is wrong then chezmoi -e _file_"
 	log_exit "run again when this is satisfactory"
 else
-	log_verbose "chezmoi init from $REPO_PREFIX$REPO_OS_SUFFIX"
-	chezmoi init "git@github.com:$REPO_PREFIX$REPO_OS_SUFFIX"
-	log_warning "Now manually inspect wth chezmoz cd chezmoi diff and then chezmoi apply"
+	log_verbose "chezmoi init from $REPO_PREFIX$REPO_OS_SUFFIX branch=${BRANCH:-<default>}"
+	_chezmoi_init_args=("git@github.com:$REPO_PREFIX$REPO_OS_SUFFIX")
+	if [[ -n $BRANCH ]]; then
+		_chezmoi_init_args+=(--branch "$BRANCH")
+	fi
+	chezmoi init "${_chezmoi_init_args[@]}"
+	log_warning "Now manually inspect with: chezmoi cd && chezmoi diff && chezmoi apply"
 fi
 
 log_verbose "can also install per directory with asdf plugin add chezmoi"
