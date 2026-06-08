@@ -293,10 +293,13 @@ if [[ ! -f "$PLIST" ]] || $FORCE; then
   <dict>
     <key>PATH</key><string>/opt/homebrew/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin</string>
     <key>HOME</key><string>$HOME</string>
+    <!-- DATABASE_URL intentionally omitted from launchd plist.
+         Prisma Client Python cannot find its binary in launchd's clean env.
+         LiteLLM runs healthy without it (Max plan OAuth passthrough works).
+         To enable spend tracking: run litellm manually in a shell session:
+           DATABASE_URL=postgresql://$USER@localhost/litellm litellm --config ~/.config/litellm/config.yaml
+         or use Docker where Prisma binaries resolve correctly. -->
   </dict>
-  <!-- DATABASE_URL omitted: spend tracking requires prisma generate + db push.
-       Run: DATABASE_URL=postgresql://$USER@localhost/litellm make litellm-db
-       or set DATABASE_URL in ~/Library/LaunchAgents/ai.tne.litellm.plist manually. -->
   <key>ProgramArguments</key>
   <array>
     <string>$LITELLM_BIN</string>
