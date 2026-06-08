@@ -607,7 +607,10 @@ if ! config_mark "$(config_profile_nonexportable)"; then
 fi
 
 # assuming oh-my-zsh is installed
-if ! config_mark "$(config_profile_nonexportable_zsh)"; then
+# Use a distinct marker so this zsh-specific block doesn't collide with the
+# bash-section config_mark above — both target .zshrc on zsh systems, and
+# the same "Added by $SCRIPTNAME" marker causes this block to be skipped.
+if ! config_mark "$(config_profile_nonexportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh"; then
 	config_add "$(config_profile_nonexportable_zsh)" <<-EOF
 		if [[ -e \$HOME/.config/op/plugins.sh ]]; then . "\$HOME/.config/op/plugins.sh"; fi
 	EOF
