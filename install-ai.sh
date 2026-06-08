@@ -382,6 +382,8 @@ done
 if pipx list | grep -q "^package litellm"; then
 	log_verbose "pipx inject litellm mlflow — makes mlflow importable inside litellm venv"
 	pipx inject litellm mlflow
+	log_verbose "pipx inject litellm prisma — needed for spend tracking DB"
+	pipx inject litellm prisma
 fi
 
 # guard: DMG_PACKAGE only populated inside "if in_os mac", unset on non-Mac

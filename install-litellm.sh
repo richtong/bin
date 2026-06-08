@@ -240,6 +240,17 @@ fi
 # ── 5. Prisma generate + db push (stamped) ───────────────────────────────────
 # WHY venv Python: litellm uses Prisma Client Python inside its pipx venv.
 # Running system prisma writes to the wrong env — always use the venv's prisma.
+# Step 5a: inject prisma into the litellm venv so python -m prisma is available.
+if command -v litellm >/dev/null 2>&1; then
+	if ! pipx list | grep -q "^package litellm" 2>/dev/null; then
+		log_warning "litellm not in pipx — skipping prisma inject"
+	elif ! pipx runpip litellm show prisma >/dev/null 2>&1; then
+		log_verbose "injecting prisma into litellm venv"
+		pipx inject litellm prisma
+	else
+		log_verbose "prisma already injected in litellm venv"
+	fi
+fi
 if command -v litellm >/dev/null 2>&1; then
 	_venv=$(pipx environment --value PIPX_LOCAL_VENVS 2>/dev/null)/litellm
 	_schema=$(echo "$_venv"/lib/python*/site-packages/litellm/proxy/schema.prisma)
@@ -247,7 +258,7 @@ if command -v litellm >/dev/null 2>&1; then
 		_schema_hash=$(md5 -q "$_schema" 2>/dev/null || md5sum "$_schema" 2>/dev/null | awk '{print $1}')
 		if [[ "$(cat "$PRISMA_STAMP" 2>/dev/null)" != "$_schema_hash" ]]; then
 			log_verbose "prisma generate (schema changed or first run)"
-			PATH="$_venv/bin:$PATH" "$_venv/bin/prisma" generate --schema "$_schema"
+			PATH="$_venv/bin:$PATH" "$_venv/bin/python" -m prisma generate --schema "$_schema"
 			DATABASE_URL="${DATABASE_URL:-postgresql://$USER@localhost/$LITELLM_DB}" \
 				PATH="$_venv/bin:$PATH" "$_venv/bin/prisma" db push --schema "$_schema" --accept-data-loss
 			mkdir -p "$(dirname "$PRISMA_STAMP")" && echo "$_schema_hash" >"$PRISMA_STAMP"
@@ -282,8 +293,10 @@ if [[ ! -f "$PLIST" ]] || $FORCE; then
   <dict>
     <key>PATH</key><string>/opt/homebrew/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin</string>
     <key>HOME</key><string>$HOME</string>
-    <key>DATABASE_URL</key><string>postgresql://$USER@localhost/$LITELLM_DB</string>
   </dict>
+  <!-- DATABASE_URL omitted: spend tracking requires prisma generate + db push.
+       Run: DATABASE_URL=postgresql://$USER@localhost/litellm make litellm-db
+       or set DATABASE_URL in ~/Library/LaunchAgents/ai.tne.litellm.plist manually. -->
   <key>ProgramArguments</key>
   <array>
     <string>$LITELLM_BIN</string>
