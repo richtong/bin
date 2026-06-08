@@ -579,26 +579,25 @@ if $DIRENV_PROFILE; then
 	fi
 fi
 
-# On macOS, bash login shells (every new terminal window) read ~/.bash_profile once.
-# ~/.bashrc runs on every subshell spawn — wrong place for op inject (fires repeatedly).
-# Use ~/.bash_profile so secrets load exactly once per session.
-BASH_PROFILE="$HOME/.bash_profile"
-log_verbose "Add bash completions and op inject to $BASH_PROFILE"
-if ! config_mark ${FORCE:+-f} "$BASH_PROFILE"; then
-	config_add "$BASH_PROFILE" <<-EOF
+# config_profile_shell returns ~/.bash_profile (bash) or ~/.zprofile (zsh).
+# These login-shell profiles run once per terminal window — correct place for
+# op inject. ~/.bashrc / ~/.zshrc run on every subshell and are wrong for secrets.
+log_verbose "Add bash completions and op inject to $(config_profile_shell)"
+if ! config_mark ${FORCE:+-f} "$(config_profile_shell)"; then
+	config_add "$(config_profile_shell)" <<-EOF
 		# shellcheck disable=SC1090
 		source <(op completion bash) 2>/dev/null || true
 		if [[ -e \$HOME/.config/op/plugins.sh ]]; then . "\$HOME/.config/op/plugins.sh"; fi
 	EOF
 	if $SHELL_PROFILE; then
-		config_add "$BASH_PROFILE" <<-EOF
+		config_add "$(config_profile_shell)" <<-EOF
 			# op inject runs once per login shell (macOS terminal window = login shell)
 			if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 			export _TNE_SECRETS_LOADED=1
 		EOF
 		log_verbose "adding 1password_export"
-		1password_export "$BASH_PROFILE"
-		config_add "$BASH_PROFILE" <<-EOF
+		1password_export "$(config_profile_shell)"
+		config_add "$(config_profile_shell)" <<-EOF
 			fi
 		EOF
 	fi
