@@ -38,7 +38,7 @@ DIRENV_PROFILE="${ENV_PROFILE:-true}"
 DIRENV_PATH="${DIRENV_PATH:-$HOME/ws/git/src.envrc}"
 SANDBOX="${SANDBOX:-false}"
 # only install in the GITHUB repo
-SHELL_PROFILE="${SHELL_PROFILE:-false}"
+SHELL_PROFILE="${SHELL_PROFILE:-true}"
 SSH_CONFIG="${SSH_CONFIG:-"$HOME/.ssh/config"}"
 SSH_SIGNING_KEY="${SSH_SIGNING_KEY:-false}"
 
