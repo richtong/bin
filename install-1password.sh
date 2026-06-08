@@ -636,11 +636,18 @@ if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_zsh)" "#" "" "Adde
 
 fi
 
-# https://developer.1password.com/docs/cli/get-started/#step-2-turn-on-the-1password-desktop-app-integration
-log_verbose "login to 1Password"
-if ! op signin 2>/dev/null; then
+# Sign in to 1Password CLI. Two paths:
+#   - Desktop app integration ON: op whoami succeeds without any signin (proxies via app)
+#   - Desktop app integration OFF: eval "$(op signin)" prompts interactively for Touch ID / master password
+# eval is required — op signin outputs shell exports (OP_SESSION_*) that must be eval'd to take effect.
+log_verbose "Signing in to 1Password CLI"
+if op whoami >/dev/null 2>&1; then
+	log_verbose "1Password CLI already signed in (desktop app integration active)"
+elif eval "$(op signin --account "${OP_API_ACCOUNT_EMAIL:user@example.com}" 2>&1)"; then
+	log_verbose "1Password CLI signin successful"
+else
 	log_warning "op signin failed (may need interactive 1Password approval)"
-	log_warning "  Run manually: op signin"
+	log_warning "  Run manually: eval \"\$(op signin)\""
 fi
 
 log_verbose "Add .ssh/config settings for 1Password"
