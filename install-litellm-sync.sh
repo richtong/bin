@@ -130,7 +130,7 @@ fi
 # ── 2. Upsert latest model names into litellm config ──────────────────────────
 declare -A _LITELLM_PROVIDERS=(
 	[qwen]="{\"model_name\":\"${_QWEN,,}\",\"litellm_params\":{\"model\":\"openai/${_QWEN}\",\"api_base\":\"https://coding-intl.dashscope.aliyuncs.com/apps/anthropic\",\"api_key\":\"os.environ/QWEN_CODING_API_KEY\"}}"
-	[kimi]="{\"model_name\":\"${_KIMI,,}\",\"litellm_params\":{\"model\":\"openai/${_KIMI}\",\"api_base\":\"https://api.moonshot.cn/v1\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
+	[kimi]="{\"model_name\":\"${_KIMI,,}\",\"litellm_params\":{\"model\":\"openai/${_KIMI}\",\"api_base\":\"http://localhost:3457\",\"api_key\":\"placeholder\"}}"
 	[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"openai/${_GLM}\",\"api_base\":\"https://api.z.ai/api/anthropic/v1/messages\",\"api_key\":\"os.environ/ZHIPUAI_API_KEY\"}}"
 	[minimax]="{\"model_name\":\"${_MINIMAX,,}\",\"litellm_params\":{\"model\":\"openai/${_MINIMAX}\",\"api_base\":\"https://api.minimax.io/v1\",\"api_key\":\"os.environ/MINIMAX_API_KEY\"}}"
 	[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
