@@ -581,10 +581,27 @@ if $DIRENV_PROFILE; then
 	log_verbose "Installing in direnv is slow"
 	touch "$DIRENV_PATH"
 	if ! config_mark ${FORCE:+-f} "$DIRENV_PATH"; then
+		# Wrap in _TNE_SECRETS_LOADED guard — direnv is re-sourced on every cd;
+		# the guard prevents repeated op inject calls in the same process tree.
+		config_add "$DIRENV_PATH" <<-'GUARDEOF'
+			if [[ -z "${_TNE_SECRETS_LOADED:-}" ]]; then
+			export _TNE_SECRETS_LOADED=1
+		GUARDEOF
 		1password_export "$DIRENV_PATH"
+		config_add "$DIRENV_PATH" <<-'GUARDEOF'
+			fi # _TNE_SECRETS_LOADED guard
+		GUARDEOF
 	fi
 fi
 
+# Both ~/.bash_profile AND ~/.zshrc receive the same secrets block intentionally.
+# Rationale: users may invoke either bash or zsh as their login shell depending on
+# the terminal, IDE, or script shebang, so secrets must be available in both shells.
+# ~/.bash_profile is the bash login-shell profile (one per terminal window).
+# ~/.zshrc is sourced for interactive zsh sessions; the [[ -o interactive ]] guard
+# prevents injection in non-interactive subshells (Claude Code hooks, bun, etc.).
+# Both files use _TNE_SECRETS_LOADED to prevent double-injection.
+#
 # config_profile_shell returns ~/.bash_profile (bash) or ~/.zprofile (zsh).
 # These login-shell profiles run once per terminal window — correct place for
 # op inject. ~/.bashrc / ~/.zshrc run on every subshell and are wrong for secrets.
