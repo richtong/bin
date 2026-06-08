@@ -215,6 +215,28 @@ for _shell_cfg in \
 	log_verbose "ANTHROPIC_BASE_URL set in $_shell_cfg"
 done
 
+# ── 4b. Ensure PostgreSQL DB exists (needed for spend tracking + Prisma) ──────
+# Idempotent: skip if DB already exists.
+if command -v psql >/dev/null 2>&1; then
+	_pg_timeout=15
+	until pg_isready -q 2>/dev/null || [[ _pg_timeout -le 0 ]]; do
+		brew services start postgresql@17 2>/dev/null || brew services start postgresql 2>/dev/null || true
+		sleep 1; ((_pg_timeout--))
+	done
+	if pg_isready -q 2>/dev/null; then
+		if psql -lqt 2>/dev/null | grep -q "^\s*${LITELLM_DB}\s*|"; then
+			log_verbose "PostgreSQL DB '$LITELLM_DB' already exists"
+		else
+			createdb "$LITELLM_DB" 2>/dev/null && log_verbose "Created PostgreSQL DB '$LITELLM_DB'" \
+				|| log_warning "createdb $LITELLM_DB failed — spend tracking will be disabled"
+		fi
+	else
+		log_warning "PostgreSQL not running — skipping DB creation (spend tracking disabled)"
+	fi
+else
+	log_warning "psql not found — skipping DB creation (install postgresql via brew)"
+fi
+
 # ── 5. Prisma generate + db push (stamped) ───────────────────────────────────
 # WHY venv Python: litellm uses Prisma Client Python inside its pipx venv.
 # Running system prisma writes to the wrong env — always use the venv's prisma.
@@ -290,6 +312,48 @@ if launchctl list ai.tne.litellm >/dev/null 2>&1; then
 else
 	launchctl load "$PLIST"
 	log_verbose "Loaded ai.tne.litellm — litellm starts now and on every login"
+fi
+
+# ── 8. Post-install verification ──────────────────────────────────────────────
+log_verbose "install-litellm.sh: running post-install checks"
+_ok=true
+_check_service() {
+	local name=$1 port=$2 url=${3:-}
+	if [[ -n "$url" ]]; then
+		if curl -sf "$url" >/dev/null 2>&1; then
+			log_verbose "✅ $name :$port — healthy"
+		else
+			log_warning "❌ $name :$port — not responding at $url"
+			_ok=false
+		fi
+	elif nc -z localhost "$port" 2>/dev/null; then
+		log_verbose "✅ $name :$port — reachable"
+	else
+		log_warning "❌ $name :$port — not reachable"
+		_ok=false
+	fi
+}
+
+_check_service "litellm"   "${LITELLM_PORT:-4000}"  "http://localhost:${LITELLM_PORT:-4000}/health/readiness"
+_check_service "mlflow"    "${MLFLOW_PORT:-5001}"    "http://localhost:${MLFLOW_PORT:-5001}/health"
+_check_service "postgres"  "${POSTGRES_PORT:-5432}"
+_check_service "redis"     "${REDIS_PORT:-6379}"
+_check_service "temporal"  "${TEMPORAL_PORT:-7233}"
+
+# DB connectivity check (spend tracking)
+if pg_isready -q 2>/dev/null; then
+	if psql -lqt 2>/dev/null | grep -q "^\s*${LITELLM_DB}\s*|"; then
+		log_verbose "✅ postgres DB '$LITELLM_DB' — exists (spend tracking enabled)"
+	else
+		log_warning "❌ postgres DB '$LITELLM_DB' — missing (spend tracking disabled)"
+		_ok=false
+	fi
+fi
+
+if $_ok; then
+	log_verbose "install-litellm.sh: all checks passed"
+else
+	log_warning "install-litellm.sh: some services not ready — run 'make ai' to start missing services"
 fi
 
 log_verbose "install-litellm.sh complete — config: $LITELLM_CFG, service: ai.tne.litellm"
