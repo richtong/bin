@@ -35,7 +35,7 @@ OP_API_KEY_DEFAULT="${OP_API_KEY_DEFAULT:-"api key"}"
 # OP_API_VAULT="${OP_API_VAULT:-Private}"
 VERSION="${VERSION:-8}"
 DIRENV_PROFILE="${ENV_PROFILE:-true}"
-DIRENV_PATH="${DIRENV_PATH:-$HOME/ws/git/src.envrc}"
+DIRENV_PATH="${DIRENV_PATH:-$HOME/ws/git/src/.envrc}"
 SANDBOX="${SANDBOX:-false}"
 # only install in the GITHUB repo
 SHELL_PROFILE="${SHELL_PROFILE:-true}"
@@ -574,7 +574,7 @@ if $DIRENV_PROFILE; then
 	log_verbose "Install these in the universal export for the user"
 	log_verbose "Installing in direnv is slow"
 	touch "$DIRENV_PATH"
-	if ! config_mark "$DIRENV_PATH"; then
+	if ! config_mark ${FORCE:+-f} "$DIRENV_PATH"; then
 		1password_export "$DIRENV_PATH"
 	fi
 fi
