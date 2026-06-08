@@ -551,7 +551,7 @@ fi
 		export ANTHROPIC_MAX=true     # claude /login — Claude Max plan covers Claude Code
 		export GEMINI_OAUTH=true      # gemini auth login — Google account / Gemini plan
 		export CODEX_CHATGPT=true     # codex login — ChatGPT plan covers Codex CLI
-		if ! command -v claude >/dev/null || ! $ANTHROPIC_MAX; then
+		if ! command -v claude >/dev/null || ! \$ANTHROPIC_MAX; then
 			# [[ -v ANTHROPIC_API_KEY ]] || export "ANTHROPIC_API_KEY"="$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 			[[ -v ANTHROPIC_API_KEY ]] || export ANTHROPIC_API_KEY="op://<vault>/Anthropic API Key Dev/api key"
 		fi
