@@ -2,8 +2,8 @@
 
 ## vim: set noet ts=4 sw=4:
 ##
-## install desktop AI tools like ChatGPT and Stability Diffusion
-## Automatic detection of model size
+## Install and manage Ollama local models (pull/rm/update)
+## Memory-aware: skips models that exceed available RAM
 ##
 ## https://www.digitaltrends.com/computing/how-to-run-stable-diffusion-on-your-mac/
 #

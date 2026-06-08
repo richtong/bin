@@ -804,8 +804,11 @@ fi
 # no need for gp4all
 #download_url_open "https://gpt4all.io/installers/gpt4all-installer-darwin.dmg"
 
-# install models needs ollama running so do not run here
-# "$BIN_DIR/install-models.sh"
+# Model sync: resolve latest provider model names + upsert into litellm config
+"$SCRIPT_DIR/install-litellm-sync.sh" ${FLAGS:+"$FLAGS"}
+
+# Ollama local models (pull/rm based on available RAM) — needs ollama running
+# "$SCRIPT_DIR/install-ollama-models.sh" ${FLAGS:+"$FLAGS"}
 
 # log_verbose "install comfyUI and models"
 # "$BIN_DIR/install-comfyui.sh"
