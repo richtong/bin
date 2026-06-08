@@ -291,11 +291,8 @@ declare -A MARKETPLACES=(
 	# Keys here MUST match that convention — otherwise the reconciler creates
 	# a second clone under its own name alongside ours.
 	["claude-plugins-official"]="anthropics/claude-plugins-official"
-	["anthropic-agent-skills"]="anthropics/skills"
 	# Community
 	["thedotmack"]="thedotmack/claude-mem"
-	["piercelamb-plugins"]="piercelamb/deep-project"
-	["superpowers-marketplace"]="obra/superpowers-marketplace"
 	# TNE — reconciler names this "tne-ai-tne-plugins" (org-repo convention)
 	["tne-ai-tne-plugins"]="tne-ai/tne-plugins"
 )
@@ -340,14 +337,7 @@ PLUGINS_DISABLED=(
 	hookify@claude-plugins-official
 
 	# Official Anthropic skills
-	document-skills@anthropic-agent-skills
-	example-skills@anthropic-agent-skills
-
 	# Community deep-* plugins
-	deep-implement@piercelamb-plugins
-	deep-plan@piercelamb-plugins
-	deep-project@piercelamb-plugins
-
 	# Other disabled
 	figma@claude-plugins-official
 	playwright@claude-plugins-official
