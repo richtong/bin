@@ -527,63 +527,67 @@
 - User ran `make avg-sudoers` + `make avg-add` — `~/ws` excluded from AVG real-time scan
 
 <!-- delta merge @ 2026-06-01 17:57 UTC -->
-- *(bugfix | 2026-06-01)*  **Mac 100% CPU fixed by re-applying AVG exclusion after daemon restart**
+
+- _(bugfix | 2026-06-01)_ **Mac 100% CPU fixed by re-applying AVG exclusion after daemon restart**
   AVG daemon spin loop resolved by re-adding workspace exclusion via avg-exclude.sh after restart wiped rules
-- *(change | 2026-06-01)*  **Created PR #42 for sys-optimize.sh in tne-ai/bin**
+- _(change | 2026-06-01)_ **Created PR #42 for sys-optimize.sh in tne-ai/bin**
   Pull request adds sys-optimize.sh wrapper and integrates automatic CPU optimization into install-ai.sh session startup
-- *(feature | 2026-06-01)*  **Unified system optimization targets in include.sys.mk**
+- _(feature | 2026-06-01)_ **Unified system optimization targets in include.sys.mk**
   Replaced include.avg.mk with include.sys.mk consolidating AVG scan exclusions and Spotlight indexing control for AI dev sessions
-- *(feature | 2026-06-01)*  **System optimization script for CPU pressure reduction**
+- _(feature | 2026-06-01)_ **System optimization script for CPU pressure reduction**
   Added sys-optimize.sh to disable AVG scanning and Spotlight indexing during AI dev sessions
-- *(feature | 2026-06-01)*  **System optimization tooling consolidated AVG and Spotlight controls**
+- _(feature | 2026-06-01)_ **System optimization tooling consolidated AVG and Spotlight controls**
   Built include.sys.mk and sys-optimize.sh to disable both AVG scanning and Spotlight indexing during AI operations
-- *(bugfix | 2026-06-01)*  **spotlight-status no longer requires sudo for read-only query**
+- _(bugfix | 2026-06-01)_ **spotlight-status no longer requires sudo for read-only query**
   Removed sudo prefix from mdutil status check to avoid unnecessary password prompt
-- *(feature | 2026-06-01)*  **Auto-optimization integrated into AI installation workflow**
+- _(feature | 2026-06-01)_ **Auto-optimization integrated into AI installation workflow**
   install-ai.sh now automatically disables AVG and Spotlight before installing AI tools
-- *(feature | 2026-06-01)*  **System performance optimization for AI/dev sessions—AVG and Spotlight control**
+- _(feature | 2026-06-01)_ **System performance optimization for AI/dev sessions—AVG and Spotlight control**
   Created consolidated Makefile include and bash wrapper to disable AVG scanning and Spotlight indexing during development
-- *(change | 2026-05-25)*  **mlruns/ directory excluded from version control**
+- _(change | 2026-05-25)_ **mlruns/ directory excluded from version control**
   .gitignore now excludes mlruns/ directory where MLflow writes experiment artifacts during local runs
-- *(change | 2026-05-25)*  **Bulk PR merge operation across three repositories**
+- _(change | 2026-05-25)_ **Bulk PR merge operation across three repositories**
   Eight pull requests admin-merged across tne-ai/bin, richtong/bin, and richtong/lib repositories
-- *(bugfix | 2026-05-25)*  **MLflow tracking URI with dynamic server detection**
+- _(bugfix | 2026-05-25)_ **MLflow tracking URI with dynamic server detection**
   install-ai.sh now sets MLFLOW_TRACKING_URI dynamically based on server availability
-- *(bugfix | 2026-05-25)*  **SHELL export guard prevents dircolors errors in zsh**
+- _(bugfix | 2026-05-25)_ **SHELL export guard prevents dircolors errors in zsh**
   install-zsh.sh now exports SHELL before zinit plugins load to fix p10k instant prompt errors
-- *(change | 2026-05-25)*  **Closed PR 2110 and cleaned up redundant worktree and branch**
+- _(change | 2026-05-25)_ **Closed PR 2110 and cleaned up redundant worktree and branch**
   Removed fix-p-cpo5-routing worktree and branch after confirming changes already in main
-- *(change | 2026-05-25)*  **Cleaned up stale git worktrees with zombie locks from dead agent processes**
+- _(change | 2026-05-25)_ **Cleaned up stale git worktrees with zombie locks from dead agent processes**
   Removed 12 stale worktrees including 10 locked by dead Claude agent PIDs
-- *(change | 2026-05-25)*  **MLflow tracking path unified to $WS_DIR/db**
+- _(change | 2026-05-25)_ **MLflow tracking path unified to $WS_DIR/db**
   Fixed MLFLOW_TRACKING_URI to write to $WS_DIR/db instead of CWD/mlruns for both shell profile and LiteLLM config
-- *(change | 2026-05-25)*  **Set MLFLOW_TRACKING_URI to centralize trace storage**
+- _(change | 2026-05-25)_ **Set MLFLOW_TRACKING_URI to centralize trace storage**
   Added environment variable to write MLflow traces to $WS_DIR/mlruns instead of CWD
 
 <!-- delta merge @ 2026-06-01 18:48 UTC -->
-- *(change | 2026-06-01)*  **TNE-CONTEXT files updated from claude-mem observations**
+
+- _(change | 2026-06-01)_ **TNE-CONTEXT files updated from claude-mem observations**
   activeContext.md and progress.md refreshed with 42 project=bin observations and 2 new tasks created
 
 <!-- delta merge @ 2026-06-01 23:51 UTC -->
-- *(change | 2026-06-01)*  **Deprecated cio28-analyze-system-performance with routing stub**
+
+- _(change | 2026-06-01)_ **Deprecated cio28-analyze-system-performance with routing stub**
   cio28 marked deprecated in frontmatter and body replaced with routing instructions to cio32 OPERATION=diagnose
-- *(feature | 2026-06-01)*  **Added Gatekeeper app fix utility to cio32**
+- _(feature | 2026-06-01)_ **Added Gatekeeper app fix utility to cio32**
   New fix-app operation removes quarantine and ad-hoc signs blocked macOS apps on Tahoe 26+
-- *(bugfix | 2026-06-01)*  **Ad-hoc signed MarkText.app to bypass macOS code signature validation**
+- _(bugfix | 2026-06-01)_ **Ad-hoc signed MarkText.app to bypass macOS code signature validation**
   Applied local codesign with force and deep flags to replace existing signature
-- *(bugfix | 2026-06-01)*  **MarkText.app successfully launched after quarantine removal and ad-hoc signing**
+- _(bugfix | 2026-06-01)_ **MarkText.app successfully launched after quarantine removal and ad-hoc signing**
   Two-step fix resolved macOS Gatekeeper blocking issue completely
-- *(bugfix | 2026-06-01)*  **Removed macOS quarantine attributes from MarkText.app**
+- _(bugfix | 2026-06-01)_ **Removed macOS quarantine attributes from MarkText.app**
   Executed xattr -cr to clear Gatekeeper quarantine flags preventing app launch
 
 <!-- delta merge @ 2026-06-08 -->
-- *(change | 2026-06-08)* **Removed hardcoded GITHUB_TOKEN from dotfiles and install scripts**
+
+- _(change | 2026-06-08)_ **Removed hardcoded GITHUB_TOKEN from dotfiles and install scripts**
   Eliminated embedded GitHub credential from ~/.bash_profile, ~/.zshrc, ~/ws/git/src/.envrc, and install-1password.sh; credentials now sourced at runtime
-- *(feature | 2026-06-04)* **kimi-k2.6 routed through claude-code-proxy (:3457) — PR #86 merged**
+- _(feature | 2026-06-04)_ **kimi-k2.6 routed through claude-code-proxy (:3457) — PR #86 merged**
   Fixed litellm-sync to route kimi-k2.6 model group through claude-code-proxy instead of direct API; prevents disallowed token errors
-- *(feature | 2026-06-04)* **ObjectSkills branch protection added to install-git-tools.sh — PR #87 merged**
+- _(feature | 2026-06-04)_ **ObjectSkills branch protection added to install-git-tools.sh — PR #87 merged**
   install-git-tools.sh now configures ObjectSkills branch protection rules via gh API
-- *(change | 2026-06-04)* **chezmoi REPO_PREFIX default restored to richtong/dotfiles (reverted d855bc4, then 5c16661)**
+- _(change | 2026-06-04)_ **chezmoi REPO_PREFIX default restored to richtong/dotfiles (reverted d855bc4, then 5c16661)**
   fix(chezmoi): corrected default REPO_PREFIX from richtong/dotfiles → richtong/chezmoi → restored to richtong/dotfiles
 
 ## In Flight (2026-06-08)
@@ -594,5 +598,11 @@
 - **p-cpo4 ethos pyramid** — improve-p-cpo4-impl-pattern worktree has unpushed commit
 
 <!-- delta merge @ 2026-06-08 session-end -->
-- *(feature | 2026-06-08)* **PR #88 merged: litellm-start.sh via op inject + ai-help.sh**
+
+- _(feature | 2026-06-08)_ **PR #88 merged: litellm-start.sh via op inject + ai-help.sh**
   litellm-start.sh auto-generated from api-keys.yaml using op inject for 1Password secret resolution; LaunchAgent now calls script instead of litellm binary; ai-help.sh lists cloud/local/ollama models with billing tags; .gitignore adds .worktree/; install-litellm.sh generates portable $HOME-relative paths + mkdir log dir + surfaces op inject errors
+
+<!-- delta merge @ 2026-06-08 session-start -->
+
+- _(discovery | 2026-06-08)_ **litellm-start.sh: provider API keys not injected via op inject**
+  Health check shows 0 healthy / 10 unhealthy endpoints — LITELLM_MASTER_KEY resolved but api-keys.yaml still contains raw op:// references for Anthropic, OpenAI, Gemini, SambaNova. Fix: run `op inject` on api-keys.yaml before litellm reads it, or pre-export provider keys as env vars in litellm-start.sh.

@@ -106,7 +106,7 @@ _GEMINI="${AI_MODEL_GEMINI_LATEST:-gemini-2.5-flash}"
 log_verbose "resolved models: qwen=$_QWEN kimi=$_KIMI glm=$_GLM minimax=$_MINIMAX gemini=$_GEMINI"
 
 declare -A _LITELLM_PROVIDERS=(
-	[qwen]="{\"model_name\":\"${_QWEN,,}\",\"litellm_params\":{\"model\":\"openai/${_QWEN}\",\"api_base\":\"https://coding-intl.dashscope.aliyuncs.com/apps/anthropic\",\"api_key\":\"os.environ/QWEN_CODING_API_KEY\"}}"
+	[qwen]="{\"model_name\":\"${_QWEN,,}\",\"litellm_params\":{\"model\":\"openai/${_QWEN}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
 	[kimi]="{\"model_name\":\"${_KIMI,,}\",\"litellm_params\":{\"model\":\"openai/${_KIMI}\",\"api_base\":\"https://api.moonshot.cn/v1\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
 	[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"openai/${_GLM}\",\"api_base\":\"https://api.z.ai/api/anthropic/v1/messages\",\"api_key\":\"os.environ/ZHIPUAI_API_KEY\"}}"
 	[minimax]="{\"model_name\":\"${_MINIMAX,,}\",\"litellm_params\":{\"model\":\"openai/${_MINIMAX}\",\"api_base\":\"https://api.minimax.io/v1\",\"api_key\":\"os.environ/MINIMAX_API_KEY\"}}"
@@ -164,7 +164,10 @@ else
 
 	while IFS=$'\t' read -r model_key _ _ path; do
 		_gguf_file=$(find "$LMS_CACHE" -name "*.gguf" -path "*${path}*" 2>/dev/null | head -1)
-		[[ -z "$_gguf_file" ]] && { log_warning "lls: no GGUF for $model_key — skipping"; continue; }
+		[[ -z "$_gguf_file" ]] && {
+			log_warning "lls: no GGUF for $model_key — skipping"
+			continue
+		}
 		_gguf_basename=$(basename "$_gguf_file" .gguf)
 
 		if ! grep -qF "[$_gguf_basename]" "$LLS_PRESETS" 2>/dev/null; then
@@ -206,7 +209,10 @@ for _shell_cfg in \
 	"$HOME/.config/fish/conf.d/tne-ai.fish" \
 	"$HOME/.zshrc" "$HOME/.zshrc.local" "$HOME/.bashrc.local"; do
 	[[ -f "$_shell_cfg" ]] || continue
-	grep -q "ANTHROPIC_BASE_URL" "$_shell_cfg" && { log_verbose "ANTHROPIC_BASE_URL already in $_shell_cfg"; continue; }
+	grep -q "ANTHROPIC_BASE_URL" "$_shell_cfg" && {
+		log_verbose "ANTHROPIC_BASE_URL already in $_shell_cfg"
+		continue
+	}
 	# shellcheck disable=SC2016
 	if [[ "$_shell_cfg" == *.fish ]]; then
 		printf '\n# LiteLLM proxy — Claude Code Max plan passthrough\nset -gx ANTHROPIC_BASE_URL "%s"\nset -gx ANTHROPIC_CUSTOM_HEADERS "x-litellm-api-key: Bearer $LITELLM_MASTER_KEY"\n' "$_LITELLM_URL" >>"$_shell_cfg"
@@ -222,14 +228,18 @@ if command -v psql >/dev/null 2>&1; then
 	_pg_timeout=15
 	until pg_isready -q 2>/dev/null || [[ _pg_timeout -le 0 ]]; do
 		brew services start postgresql@17 2>/dev/null || brew services start postgresql 2>/dev/null || true
-		sleep 1; ((_pg_timeout--))
+		sleep 1
+		((_pg_timeout--))
 	done
 	if pg_isready -q 2>/dev/null; then
 		if psql -lqt 2>/dev/null | grep -q "^\s*${LITELLM_DB}\s*|"; then
 			log_verbose "PostgreSQL DB '$LITELLM_DB' already exists"
 		else
-			createdb "$LITELLM_DB" 2>/dev/null && log_verbose "Created PostgreSQL DB '$LITELLM_DB'" \
-				|| log_warning "createdb $LITELLM_DB failed — spend tracking will be disabled"
+			if createdb "$LITELLM_DB" 2>/dev/null; then
+				log_verbose "Created PostgreSQL DB '$LITELLM_DB'"
+			else
+				log_warning "createdb $LITELLM_DB failed — spend tracking will be disabled"
+			fi
 		fi
 	else
 		log_warning "PostgreSQL not running — skipping DB creation (spend tracking disabled)"
@@ -295,7 +305,7 @@ if [[ -f "$API_KEYS_YAML" ]] && command -v yq >/dev/null 2>&1; then
 		mkdir -p "\$(dirname "\$LOG")"
 		eval "\$(printf '%s\n' '$_inject_block' | op inject)"
 		exec litellm --config "\$LITELLM_CFG" --port "\$LITELLM_PORT" --host 127.0.0.1 >>"\$LOG" 2>&1
-		SCRIPT_EOF
+	SCRIPT_EOF
 	chmod +x "$LITELLM_START"
 	log_verbose "Generated $LITELLM_START"
 else
@@ -372,11 +382,11 @@ _check_service() {
 	fi
 }
 
-_check_service "litellm"   "${LITELLM_PORT:-4000}"  "http://localhost:${LITELLM_PORT:-4000}/health/readiness"
-_check_service "mlflow"    "${MLFLOW_PORT:-5001}"    "http://localhost:${MLFLOW_PORT:-5001}/health"
-_check_service "postgres"  "${POSTGRES_PORT:-5432}"
-_check_service "redis"     "${REDIS_PORT:-6379}"
-_check_service "temporal"  "${TEMPORAL_PORT:-7233}"
+_check_service "litellm" "${LITELLM_PORT:-4000}" "http://localhost:${LITELLM_PORT:-4000}/health/readiness"
+_check_service "mlflow" "${MLFLOW_PORT:-5001}" "http://localhost:${MLFLOW_PORT:-5001}/health"
+_check_service "postgres" "${POSTGRES_PORT:-5432}"
+_check_service "redis" "${REDIS_PORT:-6379}"
+_check_service "temporal" "${TEMPORAL_PORT:-7233}"
 
 # DB connectivity check (spend tracking)
 if pg_isready -q 2>/dev/null; then
