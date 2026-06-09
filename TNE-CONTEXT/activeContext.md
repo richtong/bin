@@ -114,19 +114,17 @@
 
 <!-- session: cai-load-context:EDBADE8F -->
 
-**Focus:** Session start — context load from claude-mem; litellm + ai-help tooling in flight
+**Focus:** PR #88 — litellm-start.sh via op inject + ai-help.sh; bin cleanup
 
-**Context:**
-- install-litellm.sh modified (unstaged) — SambaNova/DeepSeek-V3 + MODELS_EXCLUDE filter added
-- ai-help.sh + litellm-start.sh — new untracked files, not yet committed
-- .gitignore modified (unstaged)
-- GITHUB_TOKEN removed from ~/.bash_profile, ~/.zshrc, ~/ws/git/src/.envrc, install-1password.sh (obs #681)
-- Recent merged: kimi-k2.6 → claude-code-proxy routing fix (PR #86), ObjectSkills branch protection (PR #87), chezmoi REPO_PREFIX fixes
+**Completed:**
+- PR #88 merged to tne-ai/bin: litellm-start.sh (op inject secret resolution), ai-help.sh (model listing), .gitignore (.worktree/), install-litellm.sh (LaunchAgent + portable $HOME paths)
+- Fixed: litellm-start.sh log dir mkdir + op inject error surfacing (no 2>/dev/null)
+- bin main branch cleaned up — reset to origin/main (was diverged with local UMB commits)
+- p-cpo4 ethos pyramid worktree: branch gone (stale UMB entry), task dropped
+- pomatez DMG task dropped (deferred indefinitely)
 
 **Open Blockers:**
 - None
 
 **Next Steps:**
-1. Commit + push install-litellm.sh, ai-help.sh, litellm-start.sh, .gitignore changes
-2. Continue p-cpo4 ethos pyramid (unpushed worktree commit)
-3. Renew Apple Developer cert → build pomatez signed DMG
+- objectskills-protect worktree still open (feat/objectskills-branch-protection-20260608)

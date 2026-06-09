@@ -592,3 +592,7 @@
 - **ai-help.sh + litellm-start.sh** — untracked new files, not yet committed
 - **.gitignore** — M (unstaged)
 - **p-cpo4 ethos pyramid** — improve-p-cpo4-impl-pattern worktree has unpushed commit
+
+<!-- delta merge @ 2026-06-08 session-end -->
+- *(feature | 2026-06-08)* **PR #88 merged: litellm-start.sh via op inject + ai-help.sh**
+  litellm-start.sh auto-generated from api-keys.yaml using op inject for 1Password secret resolution; LaunchAgent now calls script instead of litellm binary; ai-help.sh lists cloud/local/ollama models with billing tags; .gitignore adds .worktree/; install-litellm.sh generates portable $HOME-relative paths + mkdir log dir + surfaces op inject errors
