@@ -7,7 +7,7 @@
 ##   1. Seeds ~/.config/litellm/config.yaml from repo template
 ##   2. Merges provider model_list entries (PROVIDERS list)
 ##   3. Adds lls/* llama-server entries (from LM Studio GGUF models)
-##   4. Sets ANTHROPIC_BASE_URL + ANTHROPIC_CUSTOM_HEADERS in shell configs
+##   4. Ensures PostgreSQL DB exists (spend tracking + Prisma)
 ##   5. Runs Prisma generate + db push (once, stamped)
 ##   6. Writes ~/Library/LaunchAgents/ai.tne.litellm.plist
 ##   7. Loads plist via launchctl
@@ -203,26 +203,7 @@ else
 fi
 log_verbose "litellm_config.yaml written to $LITELLM_CFG"
 
-# ── 4. ANTHROPIC_BASE_URL + ANTHROPIC_CUSTOM_HEADERS in shell configs ─────────
-_LITELLM_URL="http://localhost:${LITELLM_PORT:-4000}"
-for _shell_cfg in \
-	"$HOME/.config/fish/conf.d/tne-ai.fish" \
-	"$HOME/.zshrc" "$HOME/.zshrc.local" "$HOME/.bashrc.local"; do
-	[[ -f "$_shell_cfg" ]] || continue
-	grep -q "ANTHROPIC_BASE_URL" "$_shell_cfg" && {
-		log_verbose "ANTHROPIC_BASE_URL already in $_shell_cfg"
-		continue
-	}
-	# shellcheck disable=SC2016
-	if [[ "$_shell_cfg" == *.fish ]]; then
-		printf '\n# LiteLLM proxy — Claude Code Max plan passthrough\nset -gx ANTHROPIC_BASE_URL "%s"\nset -gx ANTHROPIC_CUSTOM_HEADERS "x-litellm-api-key: Bearer $LITELLM_MASTER_KEY"\n' "$_LITELLM_URL" >>"$_shell_cfg"
-	else
-		printf '\n# LiteLLM proxy — Claude Code Max plan passthrough\nexport ANTHROPIC_BASE_URL="%s"\nexport ANTHROPIC_CUSTOM_HEADERS="x-litellm-api-key: Bearer $LITELLM_MASTER_KEY"\n' "$_LITELLM_URL" >>"$_shell_cfg"
-	fi
-	log_verbose "ANTHROPIC_BASE_URL set in $_shell_cfg"
-done
-
-# ── 4b. Ensure PostgreSQL DB exists (needed for spend tracking + Prisma) ──────
+# ── 4. Ensure PostgreSQL DB exists (needed for spend tracking + Prisma) ──────
 # Idempotent: skip if DB already exists.
 if command -v psql >/dev/null 2>&1; then
 	_pg_timeout=15
@@ -289,7 +270,7 @@ fi
 API_KEYS_YAML="${API_KEYS_YAML:-${WS_DIR:-$HOME/ws}/git/src/lib/api-keys.yaml}"
 LITELLM_START="${SCRIPT_DIR}/litellm-start.sh"
 if [[ -f "$API_KEYS_YAML" ]] && command -v yq >/dev/null 2>&1; then
-	_inject_block=$(yq 'to_entries | .[] | select(.value.litellm == true) |
+	_inject_block=$(yq 'to_entries | .[] | select(.value.litellm == true and .value.disabled != true) |
 		"export " + .key + "=\"op://" + (.value.op_vault // "DevOps") + "/" + .value.op_item + "/" + (.value.op_field // "api key") + "\""
 		' "$API_KEYS_YAML" 2>/dev/null)
 	_port="${LITELLM_PORT:-4000}"
