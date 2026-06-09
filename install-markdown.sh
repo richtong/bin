@@ -90,13 +90,73 @@ PACKAGE+=(
 	markdownlint-cli2
 	markdown-toc
 	pango
-	zettlr
-	# mark-text: preferred markdown editor; brew cask deprecated (Gatekeeper issue,
-	# disabled 2026-09-01) — install manually from https://github.com/marktext/marktext
-	# mark-text
+	# zettlr: deprecated in favour of MarkText
 )
 
 package_install "${PACKAGE[@]}"
+
+# ── MarkText install ──────────────────────────────────────────────────────────
+# Preferred markdown editor. Strategy:
+#   1. Skip if already installed
+#   2. Try brew cask (deprecated upstream, disabled 2026-09-01 — works until then)
+#   3. Fall back to GitHub release DMG (permanent, bypasses Gatekeeper via xattr)
+# https://github.com/marktext/marktext
+MARKTEXT_APP="/Applications/MarkText.app"
+MARKTEXT_BUNDLE="com.github.marktext.marktext"
+MARKTEXT_GITHUB_LATEST="https://api.github.com/repos/marktext/marktext/releases/latest"
+
+install_marktext_from_github() {
+	log_verbose "Installing MarkText from GitHub releases"
+	local dmg_url
+	dmg_url=$(curl -fsSL "$MARKTEXT_GITHUB_LATEST" \
+		| python3 -c "import sys,json; r=json.load(sys.stdin); \
+		  print(next(a['browser_download_url'] for a in r['assets'] \
+		  if a['name'].endswith('.dmg') and 'arm64' in a['name']), '')" 2>/dev/null)
+	# fallback to x64 if no arm64 asset
+	if [[ -z "$dmg_url" ]]; then
+		dmg_url=$(curl -fsSL "$MARKTEXT_GITHUB_LATEST" \
+			| python3 -c "import sys,json; r=json.load(sys.stdin); \
+			  print(next((a['browser_download_url'] for a in r['assets'] \
+			  if a['name'].endswith('.dmg')), ''))" 2>/dev/null)
+	fi
+	if [[ -z "$dmg_url" ]]; then
+		log_warning "MarkText: could not determine DMG URL from GitHub — install manually from https://github.com/marktext/marktext/releases"
+		return 1
+	fi
+	local cache_dir="${WS_DIR:-$HOME/ws}/cache"
+	mkdir -p "$cache_dir"
+	local dmg_file="$cache_dir/marktext-latest.dmg"
+	log_verbose "Downloading MarkText DMG from $dmg_url"
+	curl -fsSL -o "$dmg_file" "$dmg_url" || { log_warning "MarkText DMG download failed"; return 1; }
+	local mount_point
+	mount_point=$(hdiutil attach "$dmg_file" -nobrowse -noautoopen 2>/dev/null \
+		| grep "/Volumes/" | awk '{print $NF}')
+	if [[ -z "$mount_point" ]]; then
+		log_warning "MarkText: failed to mount DMG"; return 1
+	fi
+	local app_src
+	app_src=$(find "$mount_point" -maxdepth 1 -name "*.app" | head -1)
+	if [[ -n "$app_src" ]]; then
+		sudo cp -R "$app_src" /Applications/
+		log_verbose "Clearing Gatekeeper quarantine on $MARKTEXT_APP"
+		sudo xattr -dr com.apple.quarantine "$MARKTEXT_APP" 2>/dev/null || true
+	fi
+	hdiutil detach "$mount_point" -quiet 2>/dev/null || true
+	rm -f "$dmg_file"
+}
+
+if [[ $OSTYPE =~ darwin ]]; then
+	if [[ -d "$MARKTEXT_APP" ]]; then
+		log_verbose "MarkText already installed at $MARKTEXT_APP"
+	elif brew install --cask mark-text 2>/dev/null; then
+		log_verbose "MarkText installed via brew cask"
+		# Clear quarantine regardless — brew cask may leave it set
+		sudo xattr -dr com.apple.quarantine "$MARKTEXT_APP" 2>/dev/null || true
+	else
+		log_verbose "brew cask mark-text unavailable — falling back to GitHub DMG"
+		install_marktext_from_github || log_warning "MarkText install failed — install manually from https://github.com/marktext/marktext/releases"
+	fi
+fi
 
 # Install global markdownlint config to $HOME if not already present
 # This provides sane defaults (no line-length on tables/headings/code,
@@ -140,8 +200,9 @@ if command -v duti >/dev/null 2>&1; then
 		MARKDOWN_BUNDLE_ID="com.zettlr.app"
 		log_verbose "MarkText not found — setting Zettlr as default editor for markdown files"
 	fi
-	# markdown extensions: .md .markdown .mdown .mkdn .mkd .mdwn .mdtxt .mdtext .rmd
-	MARKDOWN_EXTENSIONS=(
+	# markdown + structured text extensions handled by MarkText
+	MARKTEXT_EXTENSIONS=(
+		# markdown
 		.md
 		.markdown
 		.mdown
@@ -151,13 +212,21 @@ if command -v duti >/dev/null 2>&1; then
 		.mdtxt
 		.mdtext
 		.rmd
+		# structured data — MarkText opens these as plain text with syntax awareness
+		.yaml
+		.yml
+		.json
+		.toml
 	)
-	for ext in "${MARKDOWN_EXTENSIONS[@]}"; do
+	for ext in "${MARKTEXT_EXTENSIONS[@]}"; do
 		log_verbose "Setting $MARKDOWN_BUNDLE_ID as default for $ext"
 		duti -s "$MARKDOWN_BUNDLE_ID" "$ext" all 2>/dev/null || true
 	done
 	# Also set for the net.daringfireball.markdown UTI if available
 	duti -s "$MARKDOWN_BUNDLE_ID" net.daringfireball.markdown all 2>/dev/null || true
+	# public.yaml-source, public.json UTIs
+	duti -s "$MARKDOWN_BUNDLE_ID" public.yaml-source all 2>/dev/null || true
+	duti -s "$MARKDOWN_BUNDLE_ID" public.json all 2>/dev/null || true
 	# Note: not setting public.plain-text as that would override the default for .txt files
 fi
 
