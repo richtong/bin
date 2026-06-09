@@ -596,3 +596,7 @@
 <!-- delta merge @ 2026-06-08 session-end -->
 - *(feature | 2026-06-08)* **PR #88 merged: litellm-start.sh via op inject + ai-help.sh**
   litellm-start.sh auto-generated from api-keys.yaml using op inject for 1Password secret resolution; LaunchAgent now calls script instead of litellm binary; ai-help.sh lists cloud/local/ollama models with billing tags; .gitignore adds .worktree/; install-litellm.sh generates portable $HOME-relative paths + mkdir log dir + surfaces op inject errors
+
+<!-- delta merge @ 2026-06-08 session-start -->
+- *(discovery | 2026-06-08)* **litellm-start.sh: provider API keys not injected via op inject**
+  Health check shows 0 healthy / 10 unhealthy endpoints — LITELLM_MASTER_KEY resolved but api-keys.yaml still contains raw op:// references for Anthropic, OpenAI, Gemini, SambaNova. Fix: run `op inject` on api-keys.yaml before litellm reads it, or pre-export provider keys as env vars in litellm-start.sh.
