@@ -1,26 +1,26 @@
 ## Task List
 
-| #   | Task                                              | Status      | Notes                                                                   |
-| --- | ------------------------------------------------- | ----------- | ----------------------------------------------------------------------- |
-| 1   | sys-optimize.sh PR #42                            | **Merged**  | Merged to main as commit b7513b4                                        |
-| 2   | pomatez-signed-dmg                                | pending     | Blocked on Apple Developer ID cert renewal                              |
-| 3   | p-cpo4 ethos pyramid                              | in flight   | improve-p-cpo4-impl-pattern worktree has unpushed commit                |
-| 4   | End-to-end department creation orchestrator        | in flight   | Gap: p-cai-fleet6 scaffolds stubs only; no scaffold→fill→PR→sync skill |
-| 5   | OSS LLM loader decision                           | **Done**    | Verdict written: llama.cpp 9/10, Ollama 8/10, LM Studio 5/10 GUI-only  |
-| 6   | install-tne.sh                                    | **Merged**  | Committed and pushed                                                    |
-| 7   | install-claude.sh CCR provider updates            | **Merged**  | Committed and pushed                                                    |
-| 8   | install-mise.sh                                   | **Merged**  | Committed and pushed                                                    |
-| 9   | install-markdown.sh                               | **Merged**  | Committed and pushed                                                    |
-| 10  | install-litellm.sh + ai-help.sh + litellm-start.sh | **Merged** | PR #88 merged — op inject startup, LaunchAgent wired, model listing    |
-| 11  | .gitignore                                        | **Merged**  | PR #88 — .worktree/ excluded                                            |
-| 12  | Run p-cto5-rank-ccr-models                        | pending     | Refresh CCR model selection (prereq: /plugin reload)                    |
-| 13  | Narrow GitHub Actions push triggers               | upcoming    | Change `**` → `[main, master]` across bin-adjacent repos               |
-| 14  | Fix: litellm-start.sh provider keys not injected  | blocker     | op inject only resolves LITELLM_MASTER_KEY; api-keys.yaml op:// refs unexpanded — 0/10 endpoints healthy |
-| 15  | Fix: no litellm vars in .zshrc                    | blocker     | Audit install scripts for litellm env var exports to shell profiles     |
-| 16  | objectskills-protect worktree                     | in flight   | feat/objectskills-branch-protection-20260608 — check/merge pending     |
-| 17  | Fix: cai-umb-write.py not created                 | known issue | p-cai-mem2 falls back to direct Edit/Write tools                        |
-| 18  | Fix: cto-dev21-stamp-skills.sh missing            | known issue | Per-skill hash stamping skipped during version bump                     |
-| 19  | Fix: markdownlint-cli2 vs prettier loop           | known issue | Convergence required each session on TNE-CONTEXT files                  |
+| #   | Task                                               | Status      | Notes                                                                                                    |
+| --- | -------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------- |
+| 1   | sys-optimize.sh PR #42                             | **Merged**  | Merged to main as commit b7513b4                                                                         |
+| 2   | pomatez-signed-dmg                                 | pending     | Blocked on Apple Developer ID cert renewal                                                               |
+| 3   | p-cpo4 ethos pyramid                               | in flight   | improve-p-cpo4-impl-pattern worktree has unpushed commit                                                 |
+| 4   | End-to-end department creation orchestrator        | in flight   | Gap: p-cai-fleet6 scaffolds stubs only; no scaffold→fill→PR→sync skill                                   |
+| 5   | OSS LLM loader decision                            | **Done**    | Verdict written: llama.cpp 9/10, Ollama 8/10, LM Studio 5/10 GUI-only                                    |
+| 6   | install-tne.sh                                     | **Merged**  | Committed and pushed                                                                                     |
+| 7   | install-claude.sh CCR provider updates             | **Merged**  | Committed and pushed                                                                                     |
+| 8   | install-mise.sh                                    | **Merged**  | Committed and pushed                                                                                     |
+| 9   | install-markdown.sh                                | **Merged**  | Committed and pushed                                                                                     |
+| 10  | install-litellm.sh + ai-help.sh + litellm-start.sh | **Merged**  | PR #88 merged — op inject startup, LaunchAgent wired, model listing                                      |
+| 11  | .gitignore                                         | **Merged**  | PR #88 — .worktree/ excluded                                                                             |
+| 12  | Run p-cto5-rank-ccr-models                         | pending     | Refresh CCR model selection (prereq: /plugin reload)                                                     |
+| 13  | Narrow GitHub Actions push triggers                | upcoming    | Change `**` → `[main, master]` across bin-adjacent repos                                                 |
+| 14  | Fix: litellm-start.sh provider keys not injected   | blocker     | op inject only resolves LITELLM_MASTER_KEY; api-keys.yaml op:// refs unexpanded — 0/10 endpoints healthy |
+| 15  | Fix: no litellm vars in .zshrc                     | blocker     | Audit install scripts for litellm env var exports to shell profiles                                      |
+| 16  | objectskills-protect worktree                      | in flight   | feat/objectskills-branch-protection-20260608 — check/merge pending                                       |
+| 17  | Fix: cai-umb-write.py not created                  | known issue | p-cai-mem2 falls back to direct Edit/Write tools                                                         |
+| 18  | Fix: cto-dev21-stamp-skills.sh missing             | known issue | Per-skill hash stamping skipped during version bump                                                      |
+| 19  | Fix: markdownlint-cli2 vs prettier loop            | known issue | Convergence required each session on TNE-CONTEXT files                                                   |
 
 ## Current Session (2026-05-21)
 
@@ -109,7 +109,8 @@
 **Next session:** Merge sys-optimize PR #42, continue p-cpo4 ethos pyramid implementation
 
 <!-- delta merge @ 2026-06-01 23:51 UTC -->
-- *(refactor | 2026-06-01)*  **Refactored cio32 to absorb cio28 as multi-operation hub**
+
+- _(refactor | 2026-06-01)_ **Refactored cio32 to absorb cio28 as multi-operation hub**
   cio32-administer-machine expanded to operation-based routing with cio28-analyze-system-performance deprecated and merged
 
 ## Current Session (2026-06-08)
@@ -119,6 +120,7 @@
 **Focus:** PR #88 — litellm-start.sh via op inject + ai-help.sh; bin cleanup
 
 **Completed:**
+
 - PR #88 merged to tne-ai/bin: litellm-start.sh (op inject secret resolution), ai-help.sh (model listing), .gitignore (.worktree/), install-litellm.sh (LaunchAgent + portable $HOME paths)
 - Fixed: litellm-start.sh log dir mkdir + op inject error surfacing (no 2>/dev/null)
 - bin main branch cleaned up — reset to origin/main (was diverged with local UMB commits)
@@ -126,9 +128,11 @@
 - pomatez DMG task dropped (deferred indefinitely)
 
 **Open Blockers:**
+
 - None
 
 **Next Steps:**
+
 - objectskills-protect worktree still open (feat/objectskills-branch-protection-20260608)
 
 ## Current Session (2026-06-08)
@@ -138,15 +142,18 @@
 **Focus:** Context load — PR #88 shipped; fixing litellm provider key injection
 
 **Completed:**
+
 - Pulled 7 claude-mem observations (all HOME, project=bin)
 - Updated task list: tasks 10/11 → Merged (PR #88)
 - Identified blocker: litellm-start.sh op inject does not expand api-keys.yaml provider secrets
 
 **Open Blockers:**
+
 - Task #14: litellm provider key injection fix
 - Task #15: audit .zshrc for litellm env var exports
 
 **Next Steps:**
+
 1. Fix litellm-start.sh: op inject on api-keys.yaml before launch
 2. Verify nothing writes litellm vars to .zshrc
 3. Check objectskills-protect worktree

@@ -1,0 +1,307 @@
+#!/usr/bin/env bash
+# vim: set noet ts=4 sw=4:
+#
+## Start the full AI stack: postgres, redis, mlflow, litellm, temporal,
+## cliproxyapi, kimi proxy. Ported from lib/include.ai.mk `make ai`.
+##
+## Usage: start-ai.sh [--stop] [--status] [-v] [-q]
+##   (no flags)  Start all services
+##   --stop      Stop all sidecars (keep brew services running)
+##   --status    Print port status and exit (no changes)
+##
+## Called by: check-ai.sh --start, make ai (delegates here)
+##
+## @author Rich Tong
+## @returns 0 if all required services are up
+#
+set -uo pipefail && SCRIPTNAME="${BASH_SOURCE[0]}"
+SCRIPTNAME="$(basename "$SCRIPTNAME")"
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
+DEBUGGING="${DEBUGGING:-false}"
+VERBOSE="${VERBOSE:-false}"
+QUIET="${QUIET:-false}"
+export FLAGS="${FLAGS:-""}"
+
+# ── Config (mirrors include.ai.mk defaults) ───────────────────────────────────
+POSTGRES_PORT="${POSTGRES_PORT:-5432}"
+REDIS_PORT="${REDIS_PORT:-6379}"
+MLFLOW_PORT="${MLFLOW_PORT:-5001}"
+LITELLM_PORT="${LITELLM_PORT:-4000}"
+TEMPORAL_PORT="${TEMPORAL_PORT:-7233}"
+TEMPORAL_UI_PORT="${TEMPORAL_UI_PORT:-8233}"
+CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
+KIMI_CLAUDE_PROXY_PORT="${KIMI_CLAUDE_PROXY_PORT:-3457}"
+LLS_PORT="${LLS_PORT:-8081}"
+
+WS_DIR="${WS_DIR:-$HOME/ws}"
+TNE_LOG_DIR="${TNE_LOG_DIR:-$WS_DIR/logs}"
+TNE_DB_DIR="${TNE_DB_DIR:-$WS_DIR/db}"
+MLFLOW_DIR="${TNE_DB_DIR}/mlflow"
+TEMPORAL_DB="${TEMPORAL_DB:-$TNE_DB_DIR/temporal/temporal.db}"
+TEMPORAL_PLIST="${TEMPORAL_PLIST:-$HOME/Library/LaunchAgents/homebrew.mxcl.temporal.plist}"
+LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
+LITELLM_DB="${LITELLM_DB:-litellm}"
+LITELLM_START="${LITELLM_START:-$SCRIPT_DIR/litellm-start.sh}"
+
+MODE="start"
+OPTIND=1
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+	--stop) MODE="stop" ;;
+	--status) MODE="status" ;;
+	-h | --help)
+		grep "^##" "$0" | sed 's/^## \{0,1\}//'
+		exit 0
+		;;
+	-d) DEBUGGING="$($DEBUGGING && echo false || echo true)" ;;
+	-v) VERBOSE=true ;;
+	-q) QUIET=true ;;
+	*)
+		echo "Unknown flag: $1" >&2
+		exit 1
+		;;
+	esac
+	shift
+done
+
+# shellcheck source=./include.sh
+# shellcheck disable=SC1091
+if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
+
+port_ready() { nc -z localhost "$1" 2>/dev/null; }
+log() { $QUIET || echo "  $*"; }
+log_ok() { $QUIET || echo "  ✓ $*"; }
+log_skip() { $QUIET || echo "  – $* (already running)"; }
+
+wait_port() {
+	local port="$1" label="${2:-service}" timeout="${3:-30}"
+	local i=0
+	until port_ready "$port" || [[ $i -ge $timeout ]]; do
+		sleep 1
+		((i++)) || true
+	done
+	if port_ready "$port"; then
+		log_ok "$label :$port ready"
+	else
+		echo "  ✗ $label :$port did not start within ${timeout}s" >&2
+		return 1
+	fi
+}
+
+# ── Stop ──────────────────────────────────────────────────────────────────────
+do_stop() {
+	log "Stopping sidecars..."
+	# Kill by port: mlflow, litellm, cliproxyapi, kimi proxy, lls
+	for port in "$MLFLOW_PORT" "$LITELLM_PORT" "$CLIPROXYAPI_PORT" "$KIMI_CLAUDE_PROXY_PORT" "$LLS_PORT"; do
+		lsof -ti :"$port" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
+	done
+	pkill -f "litellm-start.sh" 2>/dev/null || true
+	pkill -f "claude-code-proxy serve" 2>/dev/null || true
+	log_ok "Sidecars stopped (postgres/redis/temporal remain managed by brew services)"
+}
+
+# ── Status ────────────────────────────────────────────────────────────────────
+do_status() {
+	local services=(
+		"postgres:$POSTGRES_PORT"
+		"redis:$REDIS_PORT"
+		"mlflow:$MLFLOW_PORT"
+		"litellm:$LITELLM_PORT"
+		"temporal:$TEMPORAL_PORT"
+		"cliproxyapi:$CLIPROXYAPI_PORT"
+		"kimi-proxy:$KIMI_CLAUDE_PROXY_PORT"
+		"llama-server:$LLS_PORT"
+	)
+	echo "  AI stack status:"
+	for svc in "${services[@]}"; do
+		local name="${svc%%:*}" port="${svc##*:}"
+		if port_ready "$port"; then
+			echo "    ✓ $name :$port"
+		else
+			echo "    ✗ $name :$port"
+		fi
+	done
+}
+
+# ── Start ─────────────────────────────────────────────────────────────────────
+start_postgres() {
+	if port_ready "$POSTGRES_PORT"; then
+		log_skip "postgres"
+		return 0
+	fi
+	log "Starting postgres..."
+	brew services start postgresql@17 2>/dev/null ||
+		brew services start postgresql 2>/dev/null ||
+		{
+			echo "  ✗ postgres: brew services failed" >&2
+			return 1
+		}
+	wait_port "$POSTGRES_PORT" postgres 30
+	# Ensure litellm DB exists
+	if pg_isready -q 2>/dev/null; then
+		psql -lqt 2>/dev/null | grep -q "^\s*${LITELLM_DB}\s*|" ||
+			createdb "$LITELLM_DB" 2>/dev/null ||
+			echo "  ⚠ createdb $LITELLM_DB failed — spend tracking disabled"
+	fi
+}
+
+start_redis() {
+	if port_ready "$REDIS_PORT"; then
+		log_skip "redis"
+		return 0
+	fi
+	log "Starting redis..."
+	brew services start redis 2>/dev/null ||
+		{
+			echo "  ✗ redis: brew services failed" >&2
+			return 1
+		}
+	wait_port "$REDIS_PORT" redis 30
+}
+
+start_mlflow() {
+	if port_ready "$MLFLOW_PORT"; then
+		log_skip "mlflow"
+		return 0
+	fi
+	mkdir -p "$MLFLOW_DIR/artifacts"
+	local cmd
+	cmd=$(command -v mlflow 2>/dev/null || echo "uvx mlflow")
+	log "Starting mlflow ($cmd)..."
+	# Double-fork: setsid + stdin redirect prevents SIGTERM on tool-call exit
+	setsid bash -c "
+		$cmd server \
+			--host 127.0.0.1 --port $MLFLOW_PORT \
+			--backend-store-uri sqlite:///$MLFLOW_DIR/mlflow.db \
+			--default-artifact-root $MLFLOW_DIR/artifacts \
+			</dev/null >>$TNE_LOG_DIR/mlflow.log 2>&1
+	" &>/dev/null &
+	# Don't wait — overlaps with postgres/redis startup
+}
+
+wait_mlflow() {
+	wait_port "$MLFLOW_PORT" mlflow 60
+}
+
+start_litellm() {
+	if curl -sf "http://localhost:$LITELLM_PORT/health/readiness" >/dev/null 2>&1; then
+		log_skip "litellm"
+		return 0
+	fi
+	# Kill stale processes
+	lsof -ti :"$LITELLM_PORT" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
+	pkill -f "bin/litellm" 2>/dev/null || true
+	sleep 1
+
+	if [[ -x "$LITELLM_START" ]]; then
+		log "Starting litellm via $LITELLM_START..."
+		setsid bash -c "$LITELLM_START </dev/null >>$TNE_LOG_DIR/litellm.log 2>&1" &>/dev/null &
+	else
+		echo "  ✗ litellm-start.sh not found at $LITELLM_START — run: install-litellm.sh" >&2
+		return 1
+	fi
+	wait_port "$LITELLM_PORT" litellm 60
+}
+
+start_temporal() {
+	if port_ready "$TEMPORAL_PORT"; then
+		log_skip "temporal"
+		return 0
+	fi
+	mkdir -p "$(dirname "$TEMPORAL_DB")"
+	log "Starting temporal (persistent DB: $TEMPORAL_DB)..."
+	# Write plist with current paths
+	mkdir -p "$(dirname "$TEMPORAL_PLIST")"
+	cat >"$TEMPORAL_PLIST" <<PLIST_EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>KeepAlive</key><true/>
+  <key>Label</key><string>homebrew.mxcl.temporal</string>
+  <key>RunAtLoad</key><true/>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/opt/homebrew/opt/temporal/bin/temporal</string>
+    <string>server</string><string>start-dev</string>
+    <string>--db-filename</string><string>$TEMPORAL_DB</string>
+    <string>--ui-port</string><string>$TEMPORAL_UI_PORT</string>
+  </array>
+  <key>StandardErrorPath</key><string>$TNE_LOG_DIR/temporal.log</string>
+  <key>StandardOutPath</key><string>$TNE_LOG_DIR/temporal.log</string>
+  <key>WorkingDirectory</key><string>$(dirname "$TEMPORAL_DB")</string>
+</dict></plist>
+PLIST_EOF
+	brew services stop temporal >/dev/null 2>&1 || true
+	brew services start temporal --file="$TEMPORAL_PLIST" >/dev/null 2>&1 ||
+		{
+			echo "  ✗ temporal: brew services failed" >&2
+			return 1
+		}
+	wait_port "$TEMPORAL_PORT" temporal 30
+}
+
+start_cliproxyapi() {
+	if port_ready "$CLIPROXYAPI_PORT"; then
+		log_skip "cliproxyapi"
+		return 0
+	fi
+	command -v cliproxyapi >/dev/null 2>&1 ||
+		{
+			echo "  ✗ cliproxyapi not installed — brew install cliproxyapi" >&2
+			return 1
+		}
+	# Seed XDG config from homebrew default if not present (never read from homebrew at runtime)
+	local _cfg="$HOME/.config/cliproxyapi/config.yaml"
+	if [[ ! -f "$_cfg" ]]; then
+		mkdir -p "$(dirname "$_cfg")"
+		cp /opt/homebrew/etc/cliproxyapi.conf "$_cfg" 2>/dev/null ||
+			{
+				echo "  ✗ cliproxyapi config not found — run: chezmoi apply" >&2
+				return 1
+			}
+		log "Seeded $_cfg from homebrew default"
+	fi
+	log "Starting cliproxyapi..."
+	setsid bash -c "cliproxyapi -config $_cfg \
+		</dev/null >>$TNE_LOG_DIR/cliproxyapi.log 2>&1" &>/dev/null &
+	wait_port "$CLIPROXYAPI_PORT" cliproxyapi 15
+}
+
+start_kimi_proxy() {
+	if port_ready "$KIMI_CLAUDE_PROXY_PORT"; then
+		log_skip "kimi proxy"
+		return 0
+	fi
+	command -v claude-code-proxy >/dev/null 2>&1 ||
+		{
+			echo "  ⚠ claude-code-proxy not installed — kimi model unavailable"
+			return 0
+		}
+	log "Starting kimi proxy (claude-code-proxy)..."
+	setsid bash -c "PORT=$KIMI_CLAUDE_PROXY_PORT claude-code-proxy serve \
+		</dev/null >>$TNE_LOG_DIR/kimi-proxy.log 2>&1" &>/dev/null &
+	wait_port "$KIMI_CLAUDE_PROXY_PORT" "kimi proxy" 15
+}
+
+do_start() {
+	mkdir -p "$TNE_LOG_DIR" "$TNE_DB_DIR"
+	echo "Starting AI stack..."
+	# Start mlflow early (slow); overlaps with postgres/redis
+	start_mlflow
+	start_postgres
+	start_redis
+	wait_mlflow
+	start_litellm
+	start_temporal
+	start_cliproxyapi
+	start_kimi_proxy
+	echo ""
+	do_status
+}
+
+case "$MODE" in
+start) do_start ;;
+stop) do_stop ;;
+status) do_status ;;
+esac
