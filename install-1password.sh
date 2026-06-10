@@ -300,34 +300,35 @@ op_open_developer_pane() {
 
 	# Get Developer radio button coords (or empty if missing).
 	local coords
-	coords=$(osascript 2>/dev/null <<-'APPLESCRIPT'
-		tell application "System Events"
-			tell process "1Password"
-				set sw to missing value
-				repeat with w in (every window)
-					try
-						if (name of w) is "Settings" then
-							set sw to w
-							exit repeat
-						end if
-					end try
-				end repeat
-				if sw is missing value then return ""
-				set elts to entire contents of sw
-				repeat with i from 1 to (count of elts)
-					set elt to item i of elts
-					try
-						if ((class of elt) as string is "radio button") and ((name of elt) as string is "Developer") then
-							set p to position of elt
-							set sz to size of elt
-							return ((item 1 of p) + ((item 1 of sz) / 2) as integer) & "," & ((item 2 of p) + ((item 2 of sz) / 2) as integer)
-						end if
-					end try
-				end repeat
-				return ""
+	coords=$(
+		osascript 2>/dev/null <<-'APPLESCRIPT'
+			tell application "System Events"
+				tell process "1Password"
+					set sw to missing value
+					repeat with w in (every window)
+						try
+							if (name of w) is "Settings" then
+								set sw to w
+								exit repeat
+							end if
+						end try
+					end repeat
+					if sw is missing value then return ""
+					set elts to entire contents of sw
+					repeat with i from 1 to (count of elts)
+						set elt to item i of elts
+						try
+							if ((class of elt) as string is "radio button") and ((name of elt) as string is "Developer") then
+								set p to position of elt
+								set sz to size of elt
+								return ((item 1 of p) + ((item 1 of sz) / 2) as integer) & "," & ((item 2 of p) + ((item 2 of sz) / 2) as integer)
+							end if
+						end try
+					end repeat
+					return ""
+				end tell
 			end tell
-		end tell
-	APPLESCRIPT
+		APPLESCRIPT
 	)
 	if [[ -z $coords ]]; then return 1; fi
 
@@ -418,7 +419,10 @@ op_enable_toggle() {
 	# Wait up to 4s for the state probe to flip.
 	for _ in 1 2 3 4; do
 		sleep 1
-		$probe && { log_verbose "  $name: now on"; return 0; }
+		$probe && {
+			log_verbose "  $name: now on"
+			return 0
+		}
 	done
 	log_warning "  $name: clicked but probe still failing"
 	return 1
@@ -451,9 +455,11 @@ if in_os mac; then
 	fi
 
 	# Report on both. SSH-agent state should now be ON if auto-toggle worked.
-	op_ssh_agent_ready \
-		&& log_verbose "1Password SSH agent: ON" \
-		|| log_warning "1Password SSH agent: OFF — toggle Settings > Developer > Use the SSH Agent manually"
+	if op_ssh_agent_ready; then
+		log_verbose "1Password SSH agent: ON"
+	else
+		log_warning "1Password SSH agent: OFF — toggle Settings > Developer > Use the SSH Agent manually"
+	fi
 
 	if op_cli_integration_ready; then
 		log_verbose "1Password CLI integration: ON (op whoami succeeded)"
@@ -466,7 +472,6 @@ if in_os mac; then
 	fi
 	log_verbose "Also recommend enabling: Settings > Developer > Check for developer credentials on disk"
 fi
-
 
 # https://developer.1password.com/docs/cli/shell-plugins/github/
 # -brew - only need brew if you are hitting the github api rate limit when
@@ -518,7 +523,7 @@ if { op whoami >/dev/null 2>&1 && [[ ! -s $HOME/.config/op/plugins.sh ]]; } || $
 	fi
 	for PLUG in "${PLUGIN[@]}"; do
 		log_verbose "Installing $PLUG"
-		op plugin init "$PLUG" || true  # requires interactive terminal; skips gracefully if not
+		op plugin init "$PLUG" || true # requires interactive terminal; skips gracefully if not
 	done
 fi
 
@@ -546,6 +551,9 @@ fi
 
 	log_verbose "Plan/OAuth flags: do not load API keys if the matching plan login is active"
 	config_add "$profile_file" <<-EOF
+		if ! op whoami >/dev/null 2>&1; then
+		  echo "ERROR: 1Password not signed in — secrets not loaded. Run: eval \"\$(op signin --account tne.ai)\"" >&2
+		else
 		# note that you need cat <<'EOF' because in a $() the EOF is captured by the
 		# subshell
 		echo "if any 1Password errors then no secrets are injected so make sure keys are correct"
@@ -569,6 +577,7 @@ fi
 	config_add "$profile_file" <<-INSERTEOF
 		EOF
 		)"
+		fi
 	INSERTEOF
 
 	# Write VAR="$OTHER_VAR" alias lines (outside op inject block)
@@ -656,6 +665,26 @@ if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_zsh)" "#" "" "Adde
 	fi
 
 fi
+
+# Ensure the tne.ai account is registered in ~/.config/op/config.
+# When desktop app integration is ON, op account add redirects to the app and
+# does not write to config — op whoami then fails because only the first-registered
+# account (tongfamily.com) is in config. Adding explicitly fixes this.
+log_verbose "Ensuring 1Password accounts are registered in op config"
+for _op_email in "${OP_API_ACCOUNT_EMAIL:user@example.com}" "user@example.com"; do
+	if ! op account list --format json 2>/dev/null | python3 -c "
+import json, sys
+accounts = json.load(sys.stdin)
+emails = [a.get('email','') for a in accounts]
+exit(0 if '${_op_email}' in emails else 1)
+" 2>/dev/null; then
+		log_verbose "Adding $_op_email to op config"
+		op account add --address my.1password.com --email "$_op_email" 2>/dev/null || true
+	else
+		log_verbose "$_op_email already registered"
+	fi
+done
+unset _op_email
 
 # Sign in to 1Password CLI. Two paths:
 #   - Desktop app integration ON: op whoami succeeds without any signin (proxies via app)
