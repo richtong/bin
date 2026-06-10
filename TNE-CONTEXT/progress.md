@@ -606,3 +606,14 @@
 
 - _(discovery | 2026-06-08)_ **litellm-start.sh: provider API keys not injected via op inject**
   Health check shows 0 healthy / 10 unhealthy endpoints — LITELLM_MASTER_KEY resolved but api-keys.yaml still contains raw op:// references for Anthropic, OpenAI, Gemini, SambaNova. Fix: run `op inject` on api-keys.yaml before litellm reads it, or pre-export provider keys as env vars in litellm-start.sh.
+
+<!-- delta merge @ 2026-06-10 03:56 UTC -->
+
+- _(change | 2026-06-05)_ **Chezmoi configured to maintain empty mise config.toml using empty\_ prefix**
+  Successfully applied empty_config.toml source to create zero-byte target file at ~/.config/mise/config.toml
+- _(change | 2026-06-05)_ **Mise config.toml converted to zero-byte file in chezmoi**
+  Truncated config.toml to zero bytes and staged in chezmoi source repository
+- _(change | 2026-06-05)_ **Mise config.toml converted to chezmoi empty file**
+  Renamed chezmoi source to use empty\_ prefix, creating zero-byte target file
+- _(change | 2026-06-05)_ **Chezmoi configured to track config.toml as null file**
+  config.toml removed and chezmoi configured to ensure it stays absent from target system

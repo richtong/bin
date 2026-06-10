@@ -21,8 +21,8 @@ VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
-MODE="${MODE:-sync}"          # sync | list | force
-MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon)}"   # regex — models matching this are never added
+MODE="${MODE:-sync}"                                              # sync | list | force
+MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon)}" # regex — models matching this are never added
 PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,glm,sambanova}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
@@ -77,7 +77,7 @@ source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh lib-ai
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 
 if [[ ! -f "$LITELLM_CFG" ]]; then
-	log_warning "LITELLM_CFG not found: $LITELLM_CFG — run install-litellm.sh first"
+	log_warning "LITELLM_CFG not found: $LITELLM_CFG — run litellm-install.sh first"
 	exit 1
 fi
 if ! command -v yq >/dev/null 2>&1; then
@@ -112,16 +112,16 @@ if [[ "$MODE" == "list" ]]; then
 	echo ""
 
 	echo "==> In $LITELLM_CFG"
-	yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null \
-		| grep -v '^lms/' | grep -v '^lls/' | grep -v '^routellm' | sed 's/^/  /'
+	yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null |
+		grep -v '^lms/' | grep -v '^lls/' | grep -v '^routellm' | sed 's/^/  /'
 	echo ""
 
 	echo "==> CLIProxyAPI :$CLIPROXYAPI_PORT (gemini/codex subscriptions)"
 	if nc -z localhost "$CLIPROXYAPI_PORT" 2>/dev/null && [[ -n "${CLIPROXYAPI_KEY:-}" ]]; then
 		curl -sf "http://localhost:$CLIPROXYAPI_PORT/v1/models" \
-			-H "Authorization: Bearer ${CLIPROXYAPI_KEY}" \
-			| python3 -c 'import sys,json; [print("  ",m["id"]) for m in sorted(json.load(sys.stdin)["data"],key=lambda x:x["id"])]' \
-			2>/dev/null || echo "  (query failed)"
+			-H "Authorization: Bearer ${CLIPROXYAPI_KEY}" |
+			python3 -c 'import sys,json; [print("  ",m["id"]) for m in sorted(json.load(sys.stdin)["data"],key=lambda x:x["id"])]' \
+				2>/dev/null || echo "  (query failed)"
 	else
 		echo "  (skipped — cliproxyapi not running or CLIPROXYAPI_KEY not set)"
 	fi

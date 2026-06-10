@@ -682,77 +682,89 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   Research identified critical flags for GPU offloading, threading, parallel requests, and continuous batching configuration.
 
 <!-- delta merge @ 2026-06-01 17:57 UTC -->
-- *(discovery | 2026-06-01)*  **Mac 100% CPU Root Cause: AVG Daemon Spin Loop After Restart**
+
+- _(discovery | 2026-06-01)_ **Mac 100% CPU Root Cause: AVG Daemon Spin Loop After Restart**
   com.avg.daemon restarted without ~/ws exclusion, causing 203% CPU spin; exclusion lost during daemon lifecycle.
-- *(discovery | 2026-06-01)*  **Gap Identified: No End-to-End Department Creation Orchestrator**
+- _(discovery | 2026-06-01)_ **Gap Identified: No End-to-End Department Creation Orchestrator**
   p-cai-fleet6 scaffolds stubs only; no skill covers full scaffold→fill→PR→sync workflow in one invocation.
-- *(discovery | 2026-06-01)*  **No end-to-end department creation orchestrator exists in TNE fleet**
+- _(discovery | 2026-06-01)_ **No end-to-end department creation orchestrator exists in TNE fleet**
   p-cai-fleet6-create-department only scaffolds empty stubs without domain logic, docs, or deltaprop
-- *(discovery | 2026-06-01)*  **AVG daemon CPU usage resolved after restart and settling period**
+- _(discovery | 2026-06-01)_ **AVG daemon CPU usage resolved after restart and settling period**
   AVG daemon CPU dropped from 203% to 0% approximately 50 seconds after restart
-- *(discovery | 2026-06-01)*  **AVG Antivirus exclusion script found and active**
+- _(discovery | 2026-06-01)_ **AVG Antivirus exclusion script found and active**
   avg-exclude.sh manages AVG path exclusions; workspace already excluded but AVG daemon consuming 203% CPU
-- *(discovery | 2026-06-01)*  **Mac 100% CPU caused by Spotlight, iTerm2, AVG, and multiple Claude sessions**
+- _(discovery | 2026-06-01)_ **Mac 100% CPU caused by Spotlight, iTerm2, AVG, and multiple Claude sessions**
   Diagnosed CPU overload with corespotlightd at 139%, iTerm2 at 107%, AVG at 53%, and 6 concurrent Claude sessions
-- *(discovery | 2026-06-01)*  **include.avg.mk is orphaned—no active references in codebase**
+- _(discovery | 2026-06-01)_ **include.avg.mk is orphaned—no active references in codebase**
   AVG antivirus exclusion Makefile include exists but is not included by any Makefile or script
-- *(discovery | 2026-06-01)*  **TNE-CONTEXT directory lookup does not use shell find commands**
+- _(discovery | 2026-06-01)_ **TNE-CONTEXT directory lookup does not use shell find commands**
   Investigation ruled out filesystem traversal commands as cause of 100% CPU utilization in hooks
-- *(discovery | 2026-06-01)*  **TNE plugin scripts use scoped find commands not broad home directory scans**
+- _(discovery | 2026-06-01)_ **TNE plugin scripts use scoped find commands not broad home directory scans**
   Found safe find usage with maxdepth limits in specific subdirectories; no source found for expensive unscoped scan
-- *(discovery | 2026-06-01)*  **Expensive find /Users/rich TNE-CONTEXT process completed and terminated**
+- _(discovery | 2026-06-01)_ **Expensive find /Users/rich TNE-CONTEXT process completed and terminated**
   PID 90852 consuming 25.6% CPU no longer running; only Apple Find My services remain
-- *(discovery | 2026-06-01)*  **TNE plugin hooks use Python path walking not shell find command**
+- _(discovery | 2026-06-01)_ **TNE plugin hooks use Python path walking not shell find command**
   Ruled out TNE plugin hooks as source of expensive find /Users/rich scan consuming 25.6% CPU
-- *(discovery | 2026-05-31)*  **ccr-code routing shim discovered for alternative model access**
+- _(discovery | 2026-05-31)_ **ccr-code routing shim discovered for alternative model access**
   ccr-code is a bash wrapper that proxies Claude Code through claude-code-router to alternative models
-- *(discovery | 2026-05-31)*  **minimax-m2.7 model not accessible**
+- _(discovery | 2026-05-31)_ **minimax-m2.7 model not accessible**
   Model selection error indicates minimax-m2.7 does not exist or is not accessible in current environment
-- *(discovery | 2026-05-31)*  **minimax-m2.7 model unavailable in Claude Code**
+- _(discovery | 2026-05-31)_ **minimax-m2.7 model unavailable in Claude Code**
   Model selection error indicates minimax-m2.7 does not exist or user lacks access
-- *(discovery | 2026-05-31)*  **minimax model not found in configuration files**
+- _(discovery | 2026-05-31)_ **minimax model not found in configuration files**
   Search for minimax references in JSON configuration files returned no results
-- *(discovery | 2026-05-28)*  **MLflow creating mlruns directory in wrong location**
+- _(discovery | 2026-05-28)_ **MLflow creating mlruns directory in wrong location**
   MLflow creates mlruns directory locally instead of directing to $WS_DIR workspace directory
-- *(discovery | 2026-05-25)*  **LiteLLM proxy rejects kimi-k2.6 special tokens with no fallback**
+- _(discovery | 2026-05-25)_ **LiteLLM proxy rejects kimi-k2.6 special tokens with no fallback**
   kimi-k2.6 model group triggers disallowed token error and has no configured fallback group
-- *(discovery | 2026-05-25)*  **cliproxyapi port configuration mismatch between include.ai.mk and litellm config**
+- _(discovery | 2026-05-25)_ **cliproxyapi port configuration mismatch between include.ai.mk and litellm config**
   include.ai.mk expects cliproxyapi on port 8317, but litellm config.yaml configures Gemini models to use port 8080
-- *(discovery | 2026-05-25)*  **LiteLLM UI serves Next.js application via /ui redirect**
+- _(discovery | 2026-05-25)_ **LiteLLM UI serves Next.js application via /ui redirect**
   LiteLLM proxy on port 4000 redirects /ui to /ui/ and serves a React Next.js dashboard application
-- *(discovery | 2026-05-25)*  **PR 2110 branch already merged into main via different path**
+- _(discovery | 2026-05-25)_ **PR 2110 branch already merged into main via different path**
   Rebase skipped commit 1e1178c70 because changes already exist in origin/main
-- *(discovery | 2026-05-25)*  **MLflow tracking logs to local mlruns instead of workspace directory**
+- _(discovery | 2026-05-25)_ **MLflow tracking logs to local mlruns instead of workspace directory**
   MLflow creates local mlruns directory despite $WS_DIR configuration expectation
-- *(discovery | 2026-05-25)*  **MLflow creating mlruns in wrong directory**
+- _(discovery | 2026-05-25)_ **MLflow creating mlruns in wrong directory**
   MLflow defaults to creating mlruns locally instead of respecting $WS_DIR configuration
-- *(discovery | 2026-05-25)*  **LiteLLM does not read mlflow_tracking_uri from config**
+- _(discovery | 2026-05-25)_ **LiteLLM does not read mlflow_tracking_uri from config**
   The litellm_settings.mlflow_tracking_uri YAML config key is not referenced in LiteLLM source code
-- *(discovery | 2026-05-25)*  **LiteLLM MLflow integration silently swallows exceptions**
+- _(discovery | 2026-05-25)_ **LiteLLM MLflow integration silently swallows exceptions**
   All MLflow logging errors are caught and logged only at debug level preventing failure visibility
-- *(discovery | 2026-05-25)*  **LiteLLM sidecar PostgreSQL connection failures**
+- _(discovery | 2026-05-25)_ **LiteLLM sidecar PostgreSQL connection failures**
   LiteLLM proxy repeatedly fails to connect to PostgreSQL with FATAL terminating connection errors
-- *(discovery | 2026-05-25)*  **MLflow storage location differs between server and direct-write modes**
+- _(discovery | 2026-05-25)_ **MLflow storage location differs between server and direct-write modes**
   Server mode writes to $WS_DIR/db, callback direct-write mode writes to $WS_DIR/mlruns
-- *(discovery | 2026-05-25)*  **MLflow server can be started via make targets but is optional**
+- _(discovery | 2026-05-25)_ **MLflow server can be started via make targets but is optional**
   make mlflow target starts server with proper backend-store-uri but LiteLLM callback works without it
-- *(discovery | 2026-05-25)*  **MLflow traces writing to CWD instead of centralized location**
+- _(discovery | 2026-05-25)_ **MLflow traces writing to CWD instead of centralized location**
   LiteLLM mlflow callback writes traces to ./mlruns when MLFLOW_TRACKING_URI unset
-- *(discovery | 2026-05-25)*  **Makefile ai target location traced to include.ai.mk**
+- _(discovery | 2026-05-25)_ **Makefile ai target location traced to include.ai.mk**
   Main Makefile delegates ai targets to included fragment file include.ai.mk
 
 <!-- delta merge @ 2026-06-01 18:48 UTC -->
-- *(discovery | 2026-06-01)*  **sys-optimize.sh PR #42 already merged to main**
+
+- _(discovery | 2026-06-01)_ **sys-optimize.sh PR #42 already merged to main**
   Investigation revealed PR #42 merged at 2026-06-01T06:36:46Z; local main already up to date with commit b7513b4
 
 <!-- delta merge @ 2026-06-01 23:51 UTC -->
-- *(discovery | 2026-06-01)*  **TNE Fleet Department Architecture and Bootstrap Process**
+
+- _(discovery | 2026-06-01)_ **TNE Fleet Department Architecture and Bootstrap Process**
   p-cai-fleet6-create-department scaffolds seven standard slots for new CXO roles following r-cai-fleet111 department structure
-- *(discovery | 2026-06-01)*  **CIO Skills for Host Management and Performance Issues**
+- _(discovery | 2026-06-01)_ **CIO Skills for Host Management and Performance Issues**
   TNE fleet includes cio32-administer-machine and cio28-analyze-system-performance for managing host resources and diagnosing performance problems
-- *(discovery | 2026-06-01)*  **Right-click Open method no longer works in macOS Tahoe**
+- _(discovery | 2026-06-01)_ **Right-click Open method no longer works in macOS Tahoe**
   Manual Gatekeeper override via right-click Open disabled in Tahoe requiring command-line fixes
-- *(discovery | 2026-06-01)*  **macOS Tahoe "app is damaged" error fix using xattr -cr**
+- _(discovery | 2026-06-01)_ **macOS Tahoe "app is damaged" error fix using xattr -cr**
   Command sudo xattr -cr resolves damaged app error distinct from quarantine blocking
-- *(discovery | 2026-06-01)*  **macOS Tahoe Gatekeeper quarantine bypass methods**
+- _(discovery | 2026-06-01)_ **macOS Tahoe Gatekeeper quarantine bypass methods**
   Identified working workarounds for Gatekeeper restrictions in macOS Tahoe 26
+
+<!-- delta merge @ 2026-06-10 03:56 UTC -->
+
+- _(discovery | 2026-06-05)_ **Mise configuration hierarchy confirmed with empty global config**
+  Global config.toml empty while project .tool-versions in ~/ws/git/src/ defines six runtime versions
+- _(discovery | 2026-06-05)_ **Mise warning sourced from global config file**
+  Found ~/.config/mise/config.toml specifying multiple tool versions including go, java, node 24, python 3.11-3.13, rust, and uv
+- _(discovery | 2026-06-05)_ **No mise config files found in current directory**
+  Search in /Users/rich/ws/git/src/bin returned no .tool-versions, .mise.toml, or mise.toml files

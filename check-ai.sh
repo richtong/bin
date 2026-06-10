@@ -148,7 +148,7 @@ run_unit() {
 			_fail "litellm config invalid YAML: $LITELLM_CFG"
 		fi
 	else
-		_fail "litellm config missing — run: install-litellm.sh"
+		_fail "litellm config missing — run: litellm-install.sh"
 	fi
 
 	echo "  provider keys:"

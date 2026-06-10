@@ -85,7 +85,7 @@ log_verbose "install-mlflow: injecting mlflow into litellm venv (for success_cal
 if ! command -v pipx >/dev/null 2>&1; then
 	log_warning "pipx not found -- skipping mlflow injection into litellm venv"
 elif ! pipx list 2>/dev/null | grep -q "^package litellm"; then
-	log_warning "litellm not in pipx -- skipping mlflow inject (run install-litellm.sh first)"
+	log_warning "litellm not in pipx -- skipping mlflow inject (run litellm-install.sh first)"
 elif pipx runpip litellm show mlflow >/dev/null 2>&1; then
 	log_verbose "mlflow already injected in litellm venv"
 else

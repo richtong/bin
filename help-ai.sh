@@ -10,17 +10,17 @@ LLS_PORT="${LLS_PORT:-8081}"
 tag_for_model() {
 	local name="$1"
 	case "$name" in
-	claude*)        echo "PLAN -- Anthropic Max" ;;
-	kimi*)          echo "PLAN -- Kimi Coding Plan" ;;
-	glm*)           echo "PLAN -- Z.AI coding plan" ;;
-	qwen*)          echo "PLAN -- Alibaba plan (ALIBABA_PLAN_KEY)" ;;
-	minimax*)       echo "PLAN -- MiniMax token plan" ;;
-	gemini*)        echo "PLAN -- Google CLI sub" ;;
-	deepseek-v3*)   echo "PLAN -- SambaNova (SAMBANOVA_API_KEY)" ;;
-	deepseek*)      echo "PAYG -- DeepSeek API" ;;
-	routellm*)      echo "PLAN+PLAN -- auto-router" ;;
-	ollama*)        echo "FREE -- local Ollama" ;;
-	*)              echo "PAYG" ;;
+	claude*) echo "PLAN -- Anthropic Max" ;;
+	kimi*) echo "PLAN -- Kimi Coding Plan" ;;
+	glm*) echo "PLAN -- Z.AI coding plan" ;;
+	qwen*) echo "PLAN -- Alibaba plan (ALIBABA_PLAN_KEY)" ;;
+	minimax*) echo "PLAN -- MiniMax token plan" ;;
+	gemini*) echo "PLAN -- Google CLI sub" ;;
+	deepseek-v3*) echo "PLAN -- SambaNova (SAMBANOVA_API_KEY)" ;;
+	deepseek*) echo "PAYG -- DeepSeek API" ;;
+	routellm*) echo "PLAN+PLAN -- auto-router" ;;
+	ollama*) echo "FREE -- local Ollama" ;;
+	*) echo "PAYG" ;;
 	esac
 }
 
@@ -30,11 +30,11 @@ echo ""
 echo "  ── Cloud (API keys — refresh: make ai-refresh-models) ───────────────────"
 echo "    make ai-run                               # claude Max plan (default)"
 
-if yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null | grep -v '^lms/\|^lls/' | sort -u > /tmp/ai-models-cloud.txt 2>/dev/null; then
+if yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null | grep -v '^lms/\|^lls/' | sort -u >/tmp/ai-models-cloud.txt 2>/dev/null; then
 	while IFS= read -r name; do
 		tag=$(tag_for_model "$name")
 		printf "    make ai-run MODEL=%-36s# %s\n" "$name" "$tag"
-	done < /tmp/ai-models-cloud.txt
+	done </tmp/ai-models-cloud.txt
 else
 	echo "    (litellm config not found — run make ai-install)"
 fi
@@ -42,23 +42,23 @@ fi
 echo ""
 echo "  ── Local GPU (llama-server) ─────────────────────────────────────────────"
 if nc -z localhost "$LLS_PORT" 2>/dev/null; then
-	curl -sf "http://localhost:${LLS_PORT}/v1/models" 2>/dev/null \
-		| yq -p json '.data[].id' 2>/dev/null \
-		| while IFS= read -r id; do printf '    make ai-run MODEL=lls/%-28s # FREE\n' "$id"; done \
-		|| echo "    (lls running but models unavailable)"
+	curl -sf "http://localhost:${LLS_PORT}/v1/models" 2>/dev/null |
+		yq -p json '.data[].id' 2>/dev/null |
+		while IFS= read -r id; do printf '    make ai-run MODEL=lls/%-28s # FREE\n' "$id"; done ||
+		echo "    (lls running but models unavailable)"
 else
-	yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null | grep '^lls' | sort \
-		| while IFS= read -r name; do printf '    make ai-run MODEL=%-36s # FREE (lls offline)\n' "$name"; done || true
+	yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null | grep '^lls' | sort |
+		while IFS= read -r name; do printf '    make ai-run MODEL=%-36s # FREE (lls offline)\n' "$name"; done || true
 	echo "    (lls not running — start with: make lls-start)"
 fi
 
 echo ""
 echo "  ── Ollama ───────────────────────────────────────────────────────────────"
 if nc -z localhost 11434 2>/dev/null; then
-	curl -sf http://localhost:11434/api/tags 2>/dev/null \
-		| yq -p json '.models[].name' 2>/dev/null \
-		| while IFS= read -r name; do printf '    make ai-run MODEL=ollama/%-28s # FREE\n' "$name"; done \
-		|| echo "    (ollama running — run: ollama list)"
+	curl -sf http://localhost:11434/api/tags 2>/dev/null |
+		yq -p json '.models[].name' 2>/dev/null |
+		while IFS= read -r name; do printf '    make ai-run MODEL=ollama/%-28s # FREE\n' "$name"; done ||
+		echo "    (ollama running — run: ollama list)"
 else
 	echo "    (ollama not running — start with: ollama serve)"
 fi

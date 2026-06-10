@@ -33,6 +33,7 @@ while getopts "hdv" opt; do
 done
 
 # shellcheck source=./include.sh
+# shellcheck disable=SC1091
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 set -u

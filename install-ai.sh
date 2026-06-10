@@ -154,7 +154,6 @@ log_verbose "packages installed"
 # log_verbose "Claude does not autoupdate"
 # claude config set -g autoUpdates false
 
-
 code_install "${VSCODE[@]}"
 
 echo "util_os=$(util_os)"
@@ -186,10 +185,10 @@ if in_os mac; then
 	# LiteLLM sidecar deps — postgres for spend tracking, redis for caching
 	# temporal CLI — required for tne-engine workflow orchestration (r-cto-dev129)
 	PACKAGE+=(
-		postgresql@17 # LiteLLM spend logs + budget guardrails
-		redis         # LiteLLM response cache (TTL 3600s)
+		postgresql@17           # LiteLLM spend logs + budget guardrails
+		redis                   # LiteLLM response cache (TTL 3600s)
 		tne-ai/tne-tap/temporal # Temporal with --db-filename fix (revert to plain temporal when Homebrew/homebrew-core#286780 merges)
-		bun           # Bun JS runtime — required by claude-mem plugin hook dispatcher (bun-runner.js)
+		bun                     # Bun JS runtime — required by claude-mem plugin hook dispatcher (bun-runner.js)
 	)
 
 	if [[ "$GEMINI_SUB" == "true" ]]; then
@@ -237,7 +236,6 @@ EOF
 		brew services start logrotate >/dev/null 2>&1 ||
 			log_warning "brew services start logrotate failed — run manually"
 	fi
-
 
 	MAS+=(
 		6738511300 # Microsoft Copilot
@@ -527,13 +525,13 @@ log_verbose "Claude code router config moved to install-claude.sh"
 # ── AI stack services (install order: dependencies first) ────────────────────
 log_verbose "AI service installs — postgres/redis/temporal/mlflow before litellm"
 "$SCRIPT_DIR/install-postgres.sh" ${FLAGS:+"$FLAGS"}
-"$SCRIPT_DIR/install-redis.sh"   ${FLAGS:+"$FLAGS"}
+"$SCRIPT_DIR/install-redis.sh" ${FLAGS:+"$FLAGS"}
 "$SCRIPT_DIR/install-temporal.sh" ${FLAGS:+"$FLAGS"}
-"$SCRIPT_DIR/install-mlflow.sh"  ${FLAGS:+"$FLAGS"}
+"$SCRIPT_DIR/install-mlflow.sh" ${FLAGS:+"$FLAGS"}
 
-log_verbose "LiteLLM config + Prisma + LaunchAgent moved to install-litellm.sh"
+log_verbose "LiteLLM config + Prisma + LaunchAgent moved to litellm-install.sh"
 # shellcheck disable=SC1091
-"$SCRIPT_DIR/install-litellm.sh" ${FLAGS:+"$FLAGS"}
+"$SCRIPT_DIR/litellm-install.sh" ${FLAGS:+"$FLAGS"}
 
 log_verbose "Install MCP protocols using and insert 1Password secrets"
 log_verbose "Playwrite needs extension to use tabs"

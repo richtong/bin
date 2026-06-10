@@ -197,7 +197,7 @@ start_litellm() {
 		log "Starting litellm via $LITELLM_START..."
 		setsid bash -c "$LITELLM_START </dev/null >>$TNE_LOG_DIR/litellm.log 2>&1" &>/dev/null &
 	else
-		echo "  ✗ litellm-start.sh not found at $LITELLM_START — run: install-litellm.sh" >&2
+		echo "  ✗ litellm-start.sh not found at $LITELLM_START — run: litellm-install.sh" >&2
 		return 1
 	fi
 	wait_port "$LITELLM_PORT" litellm 60
