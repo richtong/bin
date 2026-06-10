@@ -116,6 +116,8 @@ PACKAGE+=(
 	# warp                    # ai-based shell
 	yt-dlp    # Youtube Subtitles downloader
 	bats-core # Bash Automated Testing System — shell script unit tests (r-cco91-shell-testing)
+	syft      # SBOM generator (Anchore) — Software Bill of Materials in SPDX/CycloneDX for cto22 brownfield SBOM scan
+	trivy     # Vulnerability scanner (Aqua) — CVE/secrets/misconfig scan for cto24 brownfield security posture
 	# zed                     # yet another ai editor
 
 )
