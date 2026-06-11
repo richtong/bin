@@ -70,14 +70,16 @@ log_verbose "Install Nerd Font for Starship glyphs (MesloLGS NF already installe
 # Starship works with any Nerd Font — MesloLGS NF is already present from the p10k era.
 # Install JetBrains Mono Nerd Font as an alternative with broader glyph coverage.
 if $FORCE || ! fc-list 2>/dev/null | grep -qi "JetBrainsMono"; then
-	package_install font-jetbrains-mono-nerd-font || \
+	package_install font-jetbrains-mono-nerd-font ||
 		log_verbose "JetBrainsMono Nerd Font not available via brew cask — using MesloLGS NF"
 fi
 
 log_verbose "Write starship.toml if not present (or FORCE)"
 if $FORCE || [[ ! -e "$STARSHIP_CONFIG" ]]; then
 	mkdir -p "$(dirname "$STARSHIP_CONFIG")"
-	cat > "$STARSHIP_CONFIG" << 'TOML'
+	cat >"$STARSHIP_CONFIG" <<'TOML'
+add_newline = false
+
 # Starship config — optimized for TNE stack (mise, direnv, git, fzf)
 # Docs: https://starship.rs/config/
 #
@@ -105,7 +107,6 @@ $aws\
 $gcloud\
 $kubernetes\
 $direnv\
-$line_break\
 $jobs\
 $cmd_duration\
 $status\
@@ -210,15 +211,13 @@ disabled = false
 symbol = " "
 style = "bold blue"
 format = '[$symbol$account(@$domain)(\($region\))]($style) '
-# Disable if GCLOUD_SUPPRESS_STARSHIP is set (for slow network envs)
-disabled = false
+disabled = true
 
 [kubernetes]
 symbol = "󱃾 "
 style = "bold cyan"
 format = '[$symbol$context(\($namespace\))]($style) '
-# Only show when KUBECONFIG is set or ~/.kube/config exists
-disabled = false
+disabled = true
 detect_files = ["Dockerfile", "docker-compose.yml", "helmfile.yaml", "Chart.yaml"]
 detect_env_vars = ["KUBECONFIG"]
 
