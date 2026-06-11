@@ -274,8 +274,8 @@ if ! config_mark "$(config_profile_interactive_zsh)" "#" "" "starship prompt"; t
 fi
 
 log_verbose "Wire starship init into bash profile"
-if ! config_mark "$(config_profile_nonexportable)" "#" "" "starship prompt"; then
-	config_add "$(config_profile_nonexportable)" <<-'EOF'
+if ! config_mark "$(config_profile_nonexportable_bash)" "#" "" "starship prompt"; then
+	config_add "$(config_profile_nonexportable_bash)" <<-'EOF'
 		if command -v starship >/dev/null; then eval "$(starship init bash)"; fi
 	EOF
 fi

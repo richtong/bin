@@ -412,11 +412,13 @@ fi
 log_verbose "install current shell completion"
 open-webui --install-completion
 
-if ! config_mark "$(config_profile_interactive)"; then
-	config_add "$(config_profile_interactive)" <<-EOF
-		if command -v open-webui > /dev/null; then open-webui --install-completion >/dev/null; fi
-	EOF
-fi
+for _shell_rc in "$(config_profile_interactive_bash)" "$(config_profile_interactive_zsh)"; do
+	if ! config_mark "$_shell_rc"; then
+		config_add "$_shell_rc" <<-EOF
+			if command -v open-webui > /dev/null; then open-webui --install-completion >/dev/null; fi
+		EOF
+	fi
+done
 
 if ! config_mark "$(config_profile_nonexportable_zsh)"; then
 	config_add "$(config_profile_nonexportable_zsh)" <<-"EOF"

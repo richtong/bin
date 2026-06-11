@@ -1,0 +1,2 @@
+# SC1091: Not following sourced file — expected for include.sh pattern used repo-wide
+disable=SC1091

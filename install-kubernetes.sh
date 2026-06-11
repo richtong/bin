@@ -180,9 +180,14 @@ fi
 if $KIND; then
 	log_verbose "Install KinD"
 	brew_install kind
-	if ! config_mark "$(config_profile_nonexportable)"; then
-		config_add "$(config_profile_nonexportable)" <<-'EOF'
-			command -v kind || source kind completion bash
+	if ! config_mark "$(config_profile_nonexportable_bash)"; then
+		config_add "$(config_profile_nonexportable_bash)" <<-'EOF'
+			command -v kind && source <(kind completion bash) || true
+		EOF
+	fi
+	if ! config_mark "$(config_profile_nonexportable_zsh)"; then
+		config_add "$(config_profile_nonexportable_zsh)" <<-'EOF'
+			command -v kind && source <(kind completion zsh) || true
 		EOF
 	fi
 	if ! kind get clusters | grep -q kind; then

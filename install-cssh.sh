@@ -34,12 +34,14 @@ log_verbose check for installation
 if in_os mac; then
 	log_verbose "in mac install csshX"
 	package_install csshx
-	if ! config_mark "$(config_profile_nonexportable)"; then
-		log_verbose adding cssh alias
-		config_add "$(config_profile_nonexportable)" <<-EOF
-			if command -v csshx >/dev/null; then alias cssh=csshX; fi
-		EOF
-	fi
+	for _shell_rc in "$(config_profile_nonexportable_bash)" "$(config_profile_nonexportable_zsh)"; do
+		if ! config_mark "$_shell_rc"; then
+			log_verbose adding cssh alias
+			config_add "$_shell_rc" <<-EOF
+				if command -v csshx >/dev/null; then alias cssh=csshX; fi
+			EOF
+		fi
+	done
 else
 	log_verbose "package install clusterssh"
 	package_install clusterssh
