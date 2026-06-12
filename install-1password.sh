@@ -551,6 +551,9 @@ fi
 
 	log_verbose "Plan/OAuth flags: do not load API keys if the matching plan login is active"
 	config_add "$profile_file" <<-EOF
+		# Guard: all op calls run AT MOST ONCE per process tree — prevents repeated macOS dialogs.
+		if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
+		export _TNE_SECRETS_LOADED=1
 		if ! op whoami >/dev/null 2>&1; then
 		  echo "ERROR: 1Password not signed in — secrets not loaded. Run: eval \"\$(op signin --account tne.ai)\"" >&2
 		else

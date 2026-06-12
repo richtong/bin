@@ -16,7 +16,7 @@
 ##
 ## Examples:
 ##   ai-run.sh                              # claude via Max plan (default)
-##   ai-run.sh --model kimi-k2.6           # Kimi via $19/mo coding plan
+##   ai-run.sh --model kimi-k2.6           # Kimi via Alibaba MaaS Team Edition (PLAN)
 ##   ai-run.sh --model gemini-2.5-flash    # Gemini via CLIProxyAPI
 ##   ai-run.sh --batch "summarize foo.md" --model deepseek-v4-pro
 ##   HARNESS=codex ai-run.sh               # Codex CLI via ChatGPT plan
