@@ -551,16 +551,16 @@ fi
 
 	log_verbose "Plan/OAuth flags: do not load API keys if the matching plan login is active"
 	config_add "$profile_file" <<-EOF
-		# Guard: all op calls run AT MOST ONCE per process tree — prevents repeated macOS dialogs.
+		# r-cto-dev145 Law I: no op whoami probe — real op inject is the readiness signal.
+		# r-cto-dev145 daemon-dedup: kill stale duplicate op daemons before any op call.
+		if command -v op >/dev/null 2>&1 && [[ "\$(pgrep -c 'op daemon')" -gt 1 ]]; then
+		  echo "[1Password] multiple op daemons detected — killing duplicates" >&2
+		  pkill -9 -f 'op daemon' 2>/dev/null
+		fi
+		# Guard: all op inject calls run AT MOST ONCE per process tree.
 		if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 		export _TNE_SECRETS_LOADED=1
-		if ! op whoami >/dev/null 2>&1; then
-		  echo "ERROR: 1Password not signed in — secrets not loaded. Run: eval \"\$(op signin --account tne.ai)\"" >&2
-		else
-		# note that you need cat <<'EOF' because in a $() the EOF is captured by the
-		# subshell
-		echo "if any 1Password errors then no secrets are injected so make sure keys are correct"
-		# Switch to the TNE.ai 1Password account (where DevOps vault lives) before injecting.
+		# note that you need cat <<'EOF' because in a \$() the EOF is captured by the subshell
 		eval "\$(cat <<'EOF' | op inject
 		# Plan/OAuth flags — set to true when using the subscription login rather than an API key.
 		# When set, install-1password.sh skips loading the corresponding API key from 1Password,
@@ -579,7 +579,7 @@ fi
 
 	config_add "$profile_file" <<-INSERTEOF
 		EOF
-		)"
+		)" || echo "ERROR: op inject failed — run: eval \"\$(op signin --account tne.ai)\"" >&2
 		fi
 	INSERTEOF
 
@@ -621,7 +621,8 @@ log_verbose "Add bash completions and op inject to $(config_profile_shell)"
 if ! config_mark ${FORCE:+-f} "$(config_profile_shell)"; then
 	config_add "$(config_profile_shell)" <<-EOF
 		# shellcheck disable=SC1090
-		source <(op completion bash) 2>/dev/null || true
+		# r-cto-dev145 Law II: eval, not source <(...) — process substitution leaks the writer process.
+		command -v op >/dev/null 2>&1 && eval "\$(op completion bash 2>/dev/null)" || true
 		if [[ -e \$HOME/.config/op/plugins.sh ]]; then . "\$HOME/.config/op/plugins.sh"; fi
 	EOF
 	if $SHELL_PROFILE; then
