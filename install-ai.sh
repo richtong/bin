@@ -22,6 +22,11 @@ LITELLM_PORT="${LITELLM_PORT:-4000}"
 GEMINI_SUB="${GEMINI_SUB:-false}"
 TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
 
+# Supply-chain cooldowns (r-ciso94-supply-chain-cooldown).
+# 7-day default; cooldowns.sh from tne-ai/tne-tap (r-ciso95-third-party-tool-tap).
+TNE_COOLDOWN_DAYS="${TNE_COOLDOWN_DAYS:-7}"
+TNE_COOLDOWN_PMS="${TNE_COOLDOWN_PMS:-pip uv poetry npm pnpm yarn bun deno cargo bundler}"
+
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
@@ -270,6 +275,21 @@ EOF
 	fi
 	if brew list tne-engine-worker &>/dev/null 2>&1 && ! brew services list | grep -q "tne-engine-worker.*started"; then
 		brew services start tne-engine-worker 2>/dev/null || true
+	fi
+
+	# cooldowns: 7-day supply-chain defense per r-ciso94-supply-chain-cooldown.
+	# Tap is shared with tne-engine-worker (above); script is idempotent (clean_previous + append).
+	# Configure all PMs that are installed; skip the rest silently.
+	if ! brew list cooldowns &>/dev/null 2>&1; then
+		brew trust tne-ai/tne-tap 2>/dev/null || true
+		brew install tne-ai/tne-tap/cooldowns 2>/dev/null || log_warning "cooldowns install failed — supply-chain cooldown not configured"
+	fi
+	if command -v cooldowns.sh >/dev/null 2>&1; then
+		for _pm in $TNE_COOLDOWN_PMS; do
+			if command -v "$_pm" >/dev/null 2>&1; then
+				cooldowns.sh set "$_pm" "${TNE_COOLDOWN_DAYS}d" 2>/dev/null || log_warning "cooldowns set $_pm failed"
+			fi
+		done
 	fi
 
 	PYTHON_PACKAGE+=(
