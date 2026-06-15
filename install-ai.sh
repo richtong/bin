@@ -190,10 +190,10 @@ if in_os mac; then
 	# LiteLLM sidecar deps — postgres for spend tracking, redis for caching
 	# temporal CLI — required for tne-engine workflow orchestration (r-cto-dev129)
 	PACKAGE+=(
-		postgresql@17           # LiteLLM spend logs + budget guardrails
-		redis                   # LiteLLM response cache (TTL 3600s)
-		tne-ai/tne-tap/temporal # Temporal with --db-filename fix (revert to plain temporal when Homebrew/homebrew-core#286780 merges)
-		bun                     # Bun JS runtime — required by claude-mem plugin hook dispatcher (bun-runner.js)
+		postgresql@17               # LiteLLM spend logs + budget guardrails
+		redis                       # LiteLLM response cache (TTL 3600s)
+		tne-ai/tne-tap/temporal-dev # Renamed from `temporal` to avoid homebrew-core shadow (r-cto-ops92 Pattern A; tap PR #19)
+		bun                         # Bun JS runtime — required by claude-mem plugin hook dispatcher (bun-runner.js)
 	)
 
 	if [[ "$GEMINI_SUB" == "true" ]]; then

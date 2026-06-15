@@ -53,8 +53,6 @@ WS_DIR="${WS_DIR:-$HOME/ws}"
 TNE_LOG_DIR="${TNE_LOG_DIR:-$WS_DIR/logs}"
 TNE_DB_DIR="${TNE_DB_DIR:-$WS_DIR/db}"
 MLFLOW_DIR="${TNE_DB_DIR}/mlflow"
-TEMPORAL_DB="${TEMPORAL_DB:-$TNE_DB_DIR/temporal/temporal.db}"
-TEMPORAL_PLIST="${TEMPORAL_PLIST:-$HOME/Library/LaunchAgents/homebrew.mxcl.temporal.plist}"
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 LITELLM_DB="${LITELLM_DB:-litellm}"
 LITELLM_START="${LITELLM_START:-$SCRIPT_DIR/litellm-start.sh}"
@@ -113,7 +111,7 @@ do_stop() {
 	done
 	pkill -f "litellm-start.sh" 2>/dev/null || true
 	pkill -f "claude-code-proxy serve" 2>/dev/null || true
-	log_ok "Sidecars stopped (postgres/redis/temporal remain managed by brew services)"
+	log_ok "Sidecars stopped (postgres/redis/temporal-dev remain managed by brew services)"
 }
 
 # ── Status ────────────────────────────────────────────────────────────────────
@@ -221,40 +219,18 @@ start_litellm() {
 
 start_temporal() {
 	if port_ready "$TEMPORAL_PORT"; then
-		log_skip "temporal"
+		log_skip "temporal-dev"
 		return 0
 	fi
-	mkdir -p "$(dirname "$TEMPORAL_DB")"
-	log "Starting temporal (persistent DB: $TEMPORAL_DB)..."
-	# Write plist with current paths
-	mkdir -p "$(dirname "$TEMPORAL_PLIST")"
-	cat >"$TEMPORAL_PLIST" <<PLIST_EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>KeepAlive</key><true/>
-  <key>Label</key><string>homebrew.mxcl.temporal</string>
-  <key>RunAtLoad</key><true/>
-  <key>ProgramArguments</key>
-  <array>
-    <string>/opt/homebrew/opt/temporal/bin/temporal</string>
-    <string>server</string><string>start-dev</string>
-    <string>--db-filename</string><string>$TEMPORAL_DB</string>
-    <string>--ui-port</string><string>$TEMPORAL_UI_PORT</string>
-  </array>
-  <key>StandardErrorPath</key><string>$TNE_LOG_DIR/temporal.log</string>
-  <key>StandardOutPath</key><string>$TNE_LOG_DIR/temporal.log</string>
-  <key>WorkingDirectory</key><string>$(dirname "$TEMPORAL_DB")</string>
-</dict></plist>
-PLIST_EOF
-	brew services stop temporal >/dev/null 2>&1 || true
-	brew services start temporal --file="$TEMPORAL_PLIST" >/dev/null 2>&1 ||
+	# Pattern A (r-cto-ops92): formula owns the launchd plist.
+	# temporal-dev (not core temporal) — see tap PR #19 for the rename rationale.
+	log "Starting temporal-dev..."
+	brew services start temporal-dev >/dev/null 2>&1 ||
 		{
-			echo "  ✗ temporal: brew services failed" >&2
+			echo "  ✗ temporal-dev: brew services failed" >&2
 			return 1
 		}
-	wait_port "$TEMPORAL_PORT" temporal 30
+	wait_port "$TEMPORAL_PORT" temporal-dev 30
 }
 
 start_cliproxyapi() {
