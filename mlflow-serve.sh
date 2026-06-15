@@ -10,8 +10,8 @@ MLFLOW_DIR="${MLFLOW_DIR:-$WS_DIR/db/mlflow}"
 LOG="${TNE_LOG_DIR}/mlflow.log"
 mkdir -p "${MLFLOW_DIR}/artifacts" "${TNE_LOG_DIR}"
 exec mlflow server \
-    --host 127.0.0.1 \
-    --port "${MLFLOW_PORT}" \
-    --backend-store-uri "sqlite:///${MLFLOW_DIR}/mlflow.db" \
-    --default-artifact-root "${MLFLOW_DIR}/artifacts" \
-    >>"${LOG}" 2>&1
+	--host 127.0.0.1 \
+	--port "${MLFLOW_PORT}" \
+	--backend-store-uri "sqlite:///${MLFLOW_DIR}/mlflow.db" \
+	--default-artifact-root "${MLFLOW_DIR}/artifacts" \
+	>>"${LOG}" 2>&1
