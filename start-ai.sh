@@ -11,6 +11,22 @@
 ##
 ## Called by: check-ai.sh --start, make ai (delegates here)
 ##
+## Service start patterns (r-cto-ops92-brew-service):
+##   A. Secret-free services (postgres, redis, temporal) → brew services start.
+##      launchd-managed, auto-restart, no env-injection needed.
+##   B. Secret-requiring services (litellm) → foreground via litellm-start.sh.
+##      .envrc resolves op:// into shell env once; we exec the service from a
+##      shell that already has the secrets. NO launchd plist with resolved
+##      secrets on disk. The brew formula ships WITHOUT a service block; users
+##      who don't care about plaintext at rest can still author their own plist.
+##
+## Why not launchd for litellm:
+##   - op inject at install-time → plist leaves resolved secrets in
+##     ~/Library/LaunchAgents/*.plist (plaintext at rest, perms 600 only).
+##   - op inject at service start violates r-coo92 Principle VIII AND fails
+##     from launchd ctx (no user Touch ID, no op daemon in service env).
+##   Foreground exec keeps secrets in process env only — never on disk.
+##
 ## @author Rich Tong
 ## @returns 0 if all required services are up
 #
