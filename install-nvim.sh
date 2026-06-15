@@ -126,12 +126,14 @@ luarocks install tiktoken_core 2>/dev/null || log_warning "luarocks tiktoken_cor
 
 log_verbose "ALIAS set: $ALIAS"
 if $ALIAS; then
-	if ! config_mark; then
-		log_verbose "adding VISUAL=nvim to .profile"
-		config_add <<-EOF
+	# Pure env exports (VISUAL, EDITOR) — migrated to config_profile_no_script per r-cto-dev145.
+	if ! config_mark "$(config_profile_no_script)"; then
+		log_verbose "adding VISUAL=nvim to ~/.profile"
+		config_add "$(config_profile_no_script)" <<-EOF
 			export VISUAL="$(brew --prefix)/bin/nvim"
 			export EDITOR="\$VISUAL"
 		EOF
+		config_profile_no_script_wire_login
 	fi
 
 	# log_verbose "create vi as alias for nvim and set git to use it"

@@ -207,11 +207,13 @@ log_verbose "gh authenticated; git uses 1Password SSH agent for github.com"
 # GH_ORG: default GitHub org for forks, new repos, and submodules.
 # Set in ~/ws/git/src/.envrc; read by SessionStart hook and skills.
 GH_ORG="${GH_ORG:-tne-ai}"
-if ! config_mark "$(config_profile)" "# " "" "GH_ORG"; then
-	config_add "$(config_profile)" <<-EOF
+# Pure env export (GH_ORG) — migrated to config_profile_no_script per r-cto-dev145.
+if ! config_mark "$(config_profile_no_script)" "# " "" "GH_ORG"; then
+	config_add "$(config_profile_no_script)" <<-EOF
 		# GitHub org — default for forks and new repos (override in .envrc)
 		export GH_ORG="${GH_ORG}"
 	EOF
+	config_profile_no_script_wire_login
 fi
 log_verbose "GH_ORG=$GH_ORG"
 
@@ -228,7 +230,7 @@ if ! gh auth status 2>/dev/null | grep -q "$GH_APPROVER"; then
 	echo "    GH_USER is set in ~/ws/git/src/.envrc -- override there to change."
 	echo "    Log in as $GH_APPROVER when the browser opens. Skip with Ctrl-C if not available."
 	echo ""
-	gh auth login --hostname github.com --git-protocol ssh --scopes workflow || \
+	gh auth login --hostname github.com --git-protocol ssh --scopes workflow ||
 		log_warning "$GH_APPROVER login skipped -- run: gh auth login --hostname github.com to add later"
 fi
 

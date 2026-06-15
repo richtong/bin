@@ -1185,11 +1185,13 @@ fi
 
 if [[ -v OLLAMA_MODELS ]]; then
 	log_verbose "Changing default storage of models to $OLLAMA_MODELS"
-	if ! config_mark; then
-		config_add <<-EOF
+	# Pure env exports (OLLAMA_MODELS, OLLAMA_API_BASE) — migrated to config_profile_no_script per r-cto-dev145.
+	if ! config_mark "$(config_profile_no_script)"; then
+		config_add "$(config_profile_no_script)" <<-EOF
 			if [ -z "\$OLLAMA_MODELS" ]; then export OLLAMA_MODELS=\"$OLLAMA_MODELS\"; fi
 			if [ -z "\${OLLAMA_API_BASE" ]; then export OLLAMA_API_BASE=\"$OLLAMA_API_BASE\"; fi
 		EOF
+		config_profile_no_script_wire_login
 	fi
 fi
 

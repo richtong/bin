@@ -72,10 +72,12 @@ for shell in bash zsh; do
 		EOF
 	fi
 done
-if ! config_mark; then
-	config_add <<-EOF
+# Pure env export — migrated to config_profile_no_script per r-cto-dev145.
+if ! config_mark "$(config_profile_no_script)"; then
+	config_add "$(config_profile_no_script)" <<-EOF
 		export MISE_EXPERIMENTAL=1
 	EOF
+	config_profile_no_script_wire_login
 fi
 
 log_verbose "Setup direnv allow directory (required for direnv allow to work)"
