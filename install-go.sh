@@ -65,11 +65,14 @@ log_verbose "Install Go $GO_VERSION via mise"
 mise use -g go@"$GO_VERSION"
 
 mkdir -p "$GOPATH"
-if ! config_mark; then
-	log_verbose "adding GOPATH config"
+# Pure env exports: GOPATH + PATH. Migrated to config_profile_no_script
+# per r-cto-dev145-shell-config-no-script-profile.
+if ! config_mark "$(config_profile_no_script)"; then
+	log_verbose "adding GOPATH config to ~/.profile"
 	# https://golang.org/doc/code.html#GOPATH
-	config_add <<-EOF
+	config_add "$(config_profile_no_script)" <<-EOF
 		export GOPATH="$GOPATH"
 		export PATH="\$PATH:\$(go env GOPATH)/bin"
 	EOF
+	config_profile_no_script_wire_login
 fi
