@@ -141,9 +141,9 @@ for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 		# still runs (the `||` only short-circuits the immediately preceding
 		# clause, not the whole expression), so the file gets `bash\nzsh`.
 		case "$PROFILE" in
-		*bash*) SHEBANG_INTERP=bash ;;
-		.z*)    SHEBANG_INTERP=zsh ;;
-		*)      SHEBANG_INTERP=sh ;;
+		*bash*) SHEBANG_INTERP="bash" ;;
+		.z*) SHEBANG_INTERP="zsh" ;;
+		*) SHEBANG_INTERP="sh" ;;
 		esac
 		cat >"$PROFILE" <<-EOF
 			#!/usr/bin/env $SHEBANG_INTERP
@@ -205,6 +205,28 @@ for PROFILE in .profile .bash_profile .bashrc .zprofile .zshrc; do
 				# in .profile prevents the infinite loop (.profile re-sources .bashrc).
 				if [ -z "$_PROFILE_SOURCED" ] && [ -f "$HOME/.profile" ]; then . "$HOME/.profile"; fi
 				# make sure to guard interactives with if [[ $- == *i* ]]; then XXX; fi
+			EOF
+			;;
+		.zprofile)
+			# zsh does NOT auto-source ~/.profile (unlike bash login via .bash_profile).
+			# Per r-cto-dev145, explicitly source ~/.profile here so shell-agnostic env
+			# exports reach zsh users via the canonical login chain:
+			# .zshenv -> .zprofile -> .zshrc -> .zlogin
+			# No output (p10k instant prompt complains about output before its hook).
+			cat >>"$PROFILE" <<-'EOF'
+				# Source ~/.profile for shell-agnostic env exports (r-cto-dev145).
+				[[ -f "$HOME/.profile" ]] && . "$HOME/.profile"
+			EOF
+			;;
+		.zshrc)
+			# .zshrc is read by zsh on every interactive shell (login + non-login).
+			# Login: .zprofile already sourced .profile above; nothing to do here.
+			# Non-login: source .profile here so subshells get PATH/env.
+			# No output before any p10k instant-prompt block.
+			cat >>"$PROFILE" <<-'EOF'
+				# Source ~/.profile for non-login interactive zsh (r-cto-dev145).
+				# Login zsh already sourced it via .zprofile.
+				[[ -z "$_PROFILE_SOURCED" ]] && [[ -f "$HOME/.profile" ]] && . "$HOME/.profile"
 			EOF
 			;;
 		esac
