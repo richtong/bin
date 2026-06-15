@@ -111,9 +111,12 @@ http_ok() {
 }
 
 _litellm_key() {
+	# Per r-coo92 Principle VIII: scripts must assume secrets are pre-resolved
+	# in env by .envrc/launchd. Never call `op read` directly — that triggers a
+	# Touch ID storm. Unresolved op:// literals indicate a missing .envrc source.
 	local k="${LITELLM_MASTER_KEY:-}"
-	if [[ "$k" == op://* ]]; then
-		op read "$k" 2>/dev/null || echo ""
+	if [[ -z "$k" || "$k" == op://* ]]; then
+		echo ""
 	else
 		echo "$k"
 	fi
