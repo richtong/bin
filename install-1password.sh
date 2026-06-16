@@ -607,43 +607,44 @@ if $DIRENV_PROFILE; then
 fi
 
 # Both ~/.bash_profile AND ~/.zshrc receive the same secrets block intentionally.
-# Rationale: users may invoke either bash or zsh as their login shell depending on
-# the terminal, IDE, or script shebang, so secrets must be available in both shells.
-# ~/.bash_profile is the bash login-shell profile (one per terminal window).
-# ~/.zshrc is sourced for interactive zsh sessions; the [[ -o interactive ]] guard
-# prevents injection in non-interactive subshells (Claude Code hooks, bun, etc.).
-# Both files use _TNE_SECRETS_LOADED to prevent double-injection.
+# r-cto-dev146: install for both shells.
+# Bash login profile (~/.bash_profile): op inject (secrets, login-only).
+# Bash interactive profile (~/.bashrc): op completion (interactive-only per r-cto-dev145).
+# Zsh login profile (~/.zprofile): op inject (secrets, login-only).
+# Zsh interactive profile (~/.zshrc): plugins+=(1password) (oh-my-zsh, interactive-only).
 #
-# config_profile_shell returns ~/.bash_profile (bash) or ~/.zprofile (zsh).
-# These login-shell profiles run once per terminal window — correct place for
-# op inject. ~/.bashrc / ~/.zshrc run on every subshell and are wrong for secrets.
-log_verbose "Add bash completions and op inject to $(config_profile_shell)"
-if ! config_mark ${FORCE:+-f} "$(config_profile_shell)"; then
-	config_add "$(config_profile_shell)" <<-EOF
+# Both shell login profiles use _TNE_SECRETS_LOADED to prevent double-injection.
+
+# Bash completion → ~/.bashrc (interactive shell — completions are never login-only)
+log_verbose "Add bash op completion to $(config_profile_nonexportable_bash)"
+if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_bash)" "#" "" "Added by $SCRIPTNAME bash-completion"; then
+	config_add "$(config_profile_nonexportable_bash)" <<-EOF
 		# shellcheck disable=SC1090
 		# r-cto-dev145 Law II: eval, not source <(...) — process substitution leaks the writer process.
 		command -v op >/dev/null 2>&1 && eval "\$(op completion bash 2>/dev/null)" || true
 		if [[ -e \$HOME/.config/op/plugins.sh ]]; then . "\$HOME/.config/op/plugins.sh"; fi
 	EOF
+fi
+
+# Bash op inject → ~/.bash_profile (login shell — op inject is login-only, r-cto-dev145)
+log_verbose "Add bash op inject to $(config_profile_bash)"
+if ! config_mark ${FORCE:+-f} "$(config_profile_bash)"; then
 	if $SHELL_PROFILE; then
-		config_add "$(config_profile_shell)" <<-EOF
+		config_add "$(config_profile_bash)" <<-EOF
 			# op inject runs once per login shell (macOS terminal window = login shell)
 			if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 			export _TNE_SECRETS_LOADED=1
 		EOF
-		log_verbose "adding 1password_export"
-		1password_export "$(config_profile_shell)"
-		config_add "$(config_profile_shell)" <<-EOF
+		log_verbose "adding 1password_export to bash login profile"
+		1password_export "$(config_profile_bash)"
+		config_add "$(config_profile_bash)" <<-EOF
 			fi
 		EOF
 	fi
-
 fi
 
+# Zsh interactive → ~/.zshrc: oh-my-zsh plugins+= and plugins.sh source (interactive-only)
 # assuming oh-my-zsh is installed
-# Use a distinct marker so this zsh-specific block doesn't collide with the
-# bash-section config_mark above — both target .zshrc on zsh systems, and
-# the same "Added by $SCRIPTNAME" marker causes this block to be skipped.
 if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh"; then
 	config_add "$(config_profile_nonexportable_zsh)" <<-EOF
 		if [[ -e \$HOME/.config/op/plugins.sh ]]; then . "\$HOME/.config/op/plugins.sh"; fi
@@ -651,23 +652,25 @@ if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_zsh)" "#" "" "Adde
 	config_add "$(config_profile_nonexportable_zsh)" <<-EOF
 		plugins+=(1password)
 	EOF
+fi
 
+# Zsh op inject → ~/.zprofile (zsh login profile — secrets are login-only, r-cto-dev145)
+# ~/.zprofile sources ~/.profile (wired by pre-install.sh), then this block adds op inject.
+# Distinct marker avoids collision with the .zshrc block above.
+log_verbose "Add zsh op inject to $(config_profile_zsh)"
+if ! config_mark ${FORCE:+-f} "$(config_profile_zsh)" "#" "" "Added by $SCRIPTNAME zsh-inject"; then
 	if $SHELL_PROFILE; then
-		config_add "$(config_profile_nonexportable_zsh)" <<-EOF
-			# only run in a true interactive shell — bun and Claude Code hook subprocesses
-			# spawn via \$SHELL -lc (login but not interactive), so [[ -o interactive ]] is
-			# false for them. [[ -t 1 ]] was insufficient: some non-interactive login shells
-			# have a tty. Also guard with _TNE_SECRETS_LOADED to prevent re-injection.
-			if [[ -o interactive ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
+		config_add "$(config_profile_zsh)" <<-EOF
+			# op inject runs once per zsh login shell (r-cto-dev145 — login-only, not per subshell)
+			if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 			export _TNE_SECRETS_LOADED=1
 		EOF
-		log_verbose "adding 1password_export"
-		1password_export "$(config_profile_nonexportable_zsh)"
-		config_add "$(config_profile_nonexportable_zsh)" <<-EOF
+		log_verbose "adding 1password_export to zsh login profile"
+		1password_export "$(config_profile_zsh)"
+		config_add "$(config_profile_zsh)" <<-EOF
 			fi
 		EOF
 	fi
-
 fi
 
 # Ensure the tne.ai account is registered in ~/.config/op/config.
