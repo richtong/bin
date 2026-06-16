@@ -276,9 +276,19 @@ start_kimi_proxy() {
 	wait_port "$KIMI_CLAUDE_PROXY_PORT" "kimi proxy" 15
 }
 
+check_brew_staleness() {
+	# Non-blocking warning — does not auto-upgrade (r-cto-ops92: install vs lifecycle separation)
+	local _outdated
+	_outdated=$(brew outdated --formula 2>/dev/null | grep -E "^(litellm|temporal-dev|postgresql|redis)" || true)
+	if [[ -n "$_outdated" ]]; then
+		echo "  ⚠ AI-stack formulae outdated — run: brew upgrade $(echo "$_outdated" | tr '\n' ' ')" >&2
+	fi
+}
+
 do_start() {
 	mkdir -p "$TNE_LOG_DIR" "$TNE_DB_DIR"
 	echo "Starting AI stack..."
+	check_brew_staleness
 	# Start mlflow early (slow); overlaps with postgres/redis
 	start_mlflow
 	start_postgres
