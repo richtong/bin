@@ -29,7 +29,7 @@
 set -u && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
 # this replace set -e by running exit on any error use for bashdb
 trap 'exit $?' ERR
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 GROUP="${GROUP:-""}"
 UIDFILE="${UIDFILE:-"infra/etc/$HOSTNAME.uidfile.txt"}"
 GIDFILE="${GIDFILE:-"infra/etc/$HOSTNAME.gidfile.txt"}"

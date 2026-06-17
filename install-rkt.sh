@@ -6,7 +6,7 @@
 ##@returns 0 on success
 #
 set -e && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 RKT_KEY="${RKT_KEY:-"18AD5014C99EF7E3BA5F6CE950BDD3E0FC8A365E"}"
 RKT_REL="${RKT_REL:-"1.25.0"}"
 RKT_FILE="${RKT_FILE:-"rkt_$RKT_REL-1_amd64.deb"}"

@@ -10,7 +10,7 @@
 # this replace set -e by running exit on any error use for bashdb
 set -u && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
 trap 'exit $?' ERR
-SCRIPT_DIR="${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}"
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 # the local works for sure rmeotel but no local will fail
 SERVER="${SERVER:-ai0}"
 # Note we do not want a leading slash in the mount names

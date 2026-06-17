@@ -8,7 +8,7 @@
 ##@returns 0 on success
 #
 set -e && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 DOCKER_VERSION=${DOCKER_VERSION:-1.12.0}
 DOCKER_TOOLBOX_URL=${DOCKER_TOOLBOX_URL:-"https://github.com/docker/toolbox/releases/download/v$DOCKER_VERSION/DockerToolbox-$DOCKER_VERSION.pkg"}

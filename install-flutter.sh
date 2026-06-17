@@ -12,7 +12,7 @@
 ## https://gist.github.com/agrcrobles/165ac477a9ee51198f4a870c723cd441
 #
 set -ue && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 # get command line options
 OPTIND=1

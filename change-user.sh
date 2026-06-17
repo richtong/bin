@@ -6,7 +6,7 @@
 ##@returns 0 on success
 #
 set -ue && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 USER_FILE=${USER_FILE:-"$WS_DIR/git/src/infra/etc/users.txt"}
 OPTIND=1
 DEBUGGING="${DEBUGGING:-false}"

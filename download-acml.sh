@@ -3,7 +3,7 @@
 #
 #
 set -ueo pipefail && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 mkdir -p "$HOME/ws/cache"
 ORG_NAME="${ORG_NAME:-tongfamily}"

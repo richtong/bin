@@ -5,7 +5,7 @@
 ## This wraps the keys in the new bcrypt format using openssh version 6.5
 set -u && SCRIPTNAME="$(basename "$0")"
 trap 'exit $?' ERR
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 OPTIND=1
 ORG="${ORG:-netdron.es}"

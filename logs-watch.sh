@@ -9,6 +9,7 @@
 ## @author Rich Tong
 #
 set -ueo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 WS_DIR="${WS_DIR:-$HOME/ws}"
 TNE_LOG_DIR="${TNE_LOG_DIR:-$WS_DIR/logs}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"

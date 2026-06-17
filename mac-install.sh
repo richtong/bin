@@ -8,7 +8,7 @@
 #
 set -u && SCRIPTNAME=$(basename "$0")
 trap 'exit $?' ERR # Need to use pwd and not readlink on Mac
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 FORCE="${FORCE:-false}"
 # https://www.ubuntu.com/download/desktop as of August 2020
 VMWARE="${VMWARE:-false}"

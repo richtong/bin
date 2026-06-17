@@ -9,6 +9,7 @@
 ## @author Rich Tong
 #
 set -ueo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 KIMI_CLAUDE_PROXY_PORT="${KIMI_CLAUDE_PROXY_PORT:-3457}"
 
 check_var() {

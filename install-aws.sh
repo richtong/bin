@@ -5,7 +5,7 @@
 ## Use standard build environment layout
 ## Expects there to be aws keys in a key file
 set -ue && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 # get command line options
 OPTIND=1

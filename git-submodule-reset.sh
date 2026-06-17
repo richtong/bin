@@ -13,7 +13,7 @@
 # 3. then do a git submodule sysn --recursive in git > 2.1 or In the repo ielf run `git config remote.origin.url [new_url]
 #
 set -ueo pipefail && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 OPTIND=1
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"

@@ -6,7 +6,7 @@
 ##@returns 0 on success
 #
 set -ue && SCRIPTNAME="$(basename "$0")"
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 OPTIND=1
 DOWNLOAD_UBUNTU_URL=${DOWNLOAD_UBUNTU_URL:-"https://www.privateinternetaccess.com/installer/install_ubuntu.sh"}

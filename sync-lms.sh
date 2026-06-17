@@ -11,6 +11,7 @@
 ## @author Rich Tong
 #
 set -ueo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 
 echo "==> Removing old lms/* entries from $LITELLM_CFG"

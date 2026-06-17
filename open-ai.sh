@@ -10,6 +10,7 @@
 ## @author Rich Tong
 #
 set -ueo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
 TEMPORAL_UI_PORT="${TEMPORAL_UI_PORT:-8233}"

@@ -9,7 +9,7 @@
 ##@returns 0 on success
 #
 set -e && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 OPTIND=1
 # delay evauation of $HOME until bash time
 SSH_DIR="${SSH_DIR:-"$HOME/.ssh"}"

@@ -4,6 +4,7 @@
 # Env: LITELLM_CFG, LLS_PORT (passed from Makefile or defaults below)
 
 set -euo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 LLS_PORT="${LLS_PORT:-8081}"
 

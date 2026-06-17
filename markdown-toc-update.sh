@@ -8,6 +8,7 @@
 ##@returns 0 on success
 
 set -ueo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 LINE_THRESHOLD="${MARKDOWN_TOC_LINES:-2000}"
 MAXDEPTH="${MARKDOWN_TOC_DEPTH:-4}"

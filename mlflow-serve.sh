@@ -3,6 +3,7 @@
 # brew services manages the process lifecycle; this script must not background itself.
 # r-coo92: no 1Password secrets needed — MLflow uses only local paths.
 set -euo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
 WS_DIR="${WS_DIR:-$HOME/ws}"
 TNE_LOG_DIR="${TNE_LOG_DIR:-$WS_DIR/logs}"

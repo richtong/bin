@@ -8,7 +8,7 @@
 ##
 #
 set -ue && SCRIPTNAME="$(basename "$0")"
-SCRIPT_DIR=${SCRIPT_DIR:-"$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 MAC_GIT_ORG="${MAC_GIT_ORG:-"tomislav"}"
 MAC_REPO="${MAC_REPO:-"osx-terminal.app-colors-solarized"}"

@@ -9,6 +9,7 @@
 ## @author Rich Tong
 #
 set -ueo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 MEMORY="$(("$(sysctl -n hw.memsize)" / 2 ** 30))"
 if ((MEMORY <= 16)); then

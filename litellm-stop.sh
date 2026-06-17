@@ -10,6 +10,7 @@
 ## @author Rich Tong
 #
 set -ueo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 
 lsof -ti :"$LITELLM_PORT" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true

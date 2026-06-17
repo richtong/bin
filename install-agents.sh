@@ -5,7 +5,7 @@
 # Copies over the ssh and prebuild script needed for each agent
 #
 set -e && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(readlink -f "$(dirname "${BASH_SOURCE[0]}")")"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 OPTIND=1
 AGENTS=${AGENTS:-"build test deploy"}

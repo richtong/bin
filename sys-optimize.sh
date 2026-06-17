@@ -12,7 +12,7 @@ set -euo pipefail
 ##   sys-optimize.sh sudoers    # install NOPASSWD rules (run once)
 ##
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 SYS_MK="${SCRIPT_DIR}/../lib/include.sys.mk"
 AVG_PATH="${AVG_PATH:-${WS_DIR:-$HOME/ws/git/src}}"
 

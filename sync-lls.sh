@@ -11,6 +11,7 @@
 ## @author Rich Tong
 #
 set -ueo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 LLS_PRESETS="${LLS_PRESETS:-$HOME/.config/litellm/llama-presets.ini}"
 LLS_PORT="${LLS_PORT:-8081}"

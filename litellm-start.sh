@@ -4,6 +4,7 @@
 # Secrets must be pre-resolved by .envrc (direnv) before this script runs.
 # Re-run litellm-install.sh to regenerate if api-keys.yaml changes.
 set -euo pipefail
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 LITELLM_DB="${LITELLM_DB:-litellm}"

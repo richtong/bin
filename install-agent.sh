@@ -14,7 +14,7 @@
 ## This avoids needing to give sudo access to an agent.
 #
 set -e && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
-SCRIPT_DIR=${SCRIPT_DIR:-"$(readlink -f "$(dirname "${BASH_SOURCE[0]}")")"}
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 OPTIND=1
 while getopts "hdvw:u:e:w:k:r:m:l:" opt; do
 	case "$opt" in
