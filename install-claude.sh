@@ -549,6 +549,96 @@ fi
 #
 log_verbose "Subagent Bash permission helper available at tne-plugins/scripts/subagent-bash-perm.py"
 
+# ── Step 12: settings.local.json — additionalDirectories + bun path ──────────
+# Absorbed from p-cai5 postamble (inline-tne-plugins-additional-dir, inline-bun-permission)
+TNE_PLUGINS_DIR="${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins"
+SETTINGS_LOCAL="${TNE_PLUGINS_DIR}/.claude/settings.local.json"
+
+if [[ -f "$SETTINGS_LOCAL" ]] && command -v jq &>/dev/null; then
+	# additionalDirectories: add tne-plugins if admin role and repo exists
+	if [[ -d "$TNE_PLUGINS_DIR" ]]; then
+		log_verbose "Ensuring tne-plugins in additionalDirectories (settings.local.json)"
+		if jq --arg p "$TNE_PLUGINS_DIR" \
+			'if (.permissions.additionalDirectories | index($p)) then . else
+			  .permissions.additionalDirectories += [$p] end' \
+			"$SETTINGS_LOCAL" >/tmp/settings_local_tmp.json; then
+			mv /tmp/settings_local_tmp.json "$SETTINGS_LOCAL"
+		else
+			log_warning "settings.local.json additionalDirectories update failed"
+		fi
+	fi
+	# bun path
+	BUN_PATH="${BUN_INSTALL:-$HOME/.bun}/bin/bun"
+	if [[ -x "$BUN_PATH" ]]; then
+		if jq --arg p "$BUN_PATH" \
+			'if (.permissions.allowedCommands | index($p)) then . else
+			  .permissions.allowedCommands += [$p] end' \
+			"$SETTINGS_LOCAL" >/tmp/settings_local_tmp.json; then
+			mv /tmp/settings_local_tmp.json "$SETTINGS_LOCAL"
+		else
+			log_warning "settings.local.json bun update failed"
+		fi
+	fi
+else
+	log_verbose "settings.local.json not found or jq missing — skipping additionalDirectories/bun setup"
+fi
+
+# ── Step 13: Deploy static files from deploy_on_install plugin skills ─────────
+# Absorbed from p-cai5 preamble (inline-deploy-static-d-registry-fil)
+# Scans installed plugins for deploy_on_install: true and copies static files
+# into $HOME/.claude/<skill-name>/ (global) and $PROJECT_DIR/.claude/<skill-name>/ (per-project)
+if command -v claude &>/dev/null; then
+	log_verbose "Deploying static files from deploy_on_install plugin skills"
+	CLAUDE_CACHE="${HOME}/.claude/plugins/cache"
+	find "$CLAUDE_CACHE" -name "SKILL.md" 2>/dev/null | while read -r skill_md; do
+		if grep -q "deploy_on_install: true" "$skill_md" 2>/dev/null; then
+			SKILL_DIR="$(dirname "$skill_md")"
+			SKILL_NAME="$(basename "$SKILL_DIR")"
+			DEST="$HOME/.claude/$SKILL_NAME"
+			mkdir -p "$DEST"
+			find "$SKILL_DIR" -maxdepth 1 -not -name "SKILL.md" -not -name "scripts" -not -type d \
+				-exec cp -n {} "$DEST/" \; 2>/dev/null || true
+			log_verbose "Deployed static files: $SKILL_NAME → $DEST"
+		fi
+	done
+else
+	log_verbose "claude CLI not found — skipping deploy_on_install static file deploy"
+fi
+
+# ── Step 14: Claude CLI health check (Phase 1 unit checks) ───────────────────
+# Absorbed from p-cai5 (cai43-detect-environment, cai56-review-tool-testing)
+# These are CLI-level checks — no Claude session required.
+if command -v claude &>/dev/null; then
+	log_verbose "Claude CLI health check"
+	# Auth
+	if claude auth status 2>/dev/null | grep -q '"loggedIn": true'; then
+		log_verbose "claude auth: ✅ logged in"
+	else
+		log_warning "claude auth: ❌ not logged in — run: claude login"
+	fi
+	# Required plugins
+	for _plugin in "tne" "claude-mem" "pyright-lsp"; do
+		if claude plugin list 2>/dev/null | grep -q "$_plugin"; then
+			log_verbose "claude plugin $_plugin: ✅"
+		else
+			log_warning "claude plugin $_plugin: ❌ missing — installing"
+			claude plugin install "${_plugin}@tne-ai-tne-plugins" 2>/dev/null ||
+				claude plugin install "$_plugin" 2>/dev/null ||
+				log_warning "claude plugin install $_plugin failed — run manually"
+		fi
+	done
+	unset _plugin
+	# MCP health
+	MCP_FAIL=$(claude mcp list 2>/dev/null | grep -c "✗" || echo 0)
+	if [[ "$MCP_FAIL" -eq 0 ]]; then
+		log_verbose "claude mcp: ✅ all servers connected"
+	else
+		log_warning "claude mcp: ⚠️  $MCP_FAIL server(s) unhealthy — run: claude mcp list"
+	fi
+else
+	log_warning "claude not in PATH — install Claude Code first: https://claude.ai/download"
+fi
+
 # ───────────────────────────────────────────────────────────────────
 # Done
 # ───────────────────────────────────────────────────────────────────

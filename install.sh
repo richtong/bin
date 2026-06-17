@@ -349,7 +349,7 @@ fi
 
 # required before install-zsh
 "$SCRIPT_DIR/install-tmux.sh"
-"$SCRIPT_DIR/install-prompt.sh"  # was install-powerline.sh → install-prompt.sh (r-cto-dev-install-naming)
+"$SCRIPT_DIR/install-prompt.sh" # was install-powerline.sh → install-prompt.sh (r-cto-dev-install-naming)
 "$SCRIPT_DIR/install-solarized.sh"
 "$SCRIPT_DIR/install-nvim.sh"
 # install this after you stow
@@ -489,6 +489,11 @@ log_verbose "installing development and devops systems"
 if in_os mac; then cask_install brave-browser signal wechat whatsapp; fi
 "$SCRIPT_DIR/install-vscode.sh"
 "$SCRIPT_DIR/install-ai.sh"
+
+# ── Health check: verify the full AI stack after install ──────────────────────
+log_verbose "Running AI stack health check (check-ai.sh --unit --system)"
+"$SCRIPT_DIR/check-ai.sh" --unit --system || log_warning "check-ai.sh reported issues — review output above"
+
 "$SCRIPT_DIR/install-messaging.sh"
 "$SCRIPT_DIR/install-pomodoro.sh"
 

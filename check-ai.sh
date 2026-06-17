@@ -164,6 +164,31 @@ run_unit() {
 	else
 		_warn "check-ai-keys.sh not found — skipping"
 	fi
+
+	echo "  claude code:"
+	if command -v claude &>/dev/null; then
+		if claude auth status 2>/dev/null | grep -q '"loggedIn": true'; then
+			_ok "claude auth: logged in"
+		else
+			_fail "claude auth: not logged in — run: claude login"
+		fi
+		for _p in tne claude-mem pyright-lsp; do
+			if claude plugin list 2>/dev/null | grep -q "$_p"; then
+				_ok "claude plugin: $_p"
+			else
+				_fail "claude plugin: $_p missing — run: claude plugin install $_p"
+			fi
+		done
+		unset _p
+		_mcp_fail=$(claude mcp list 2>/dev/null | grep -c "✗" || echo 0)
+		if [[ "$_mcp_fail" -eq 0 ]]; then
+			_ok "claude mcp: all servers connected"
+		else
+			_warn "claude mcp: $_mcp_fail server(s) unhealthy — run: claude mcp list"
+		fi
+	else
+		_warn "claude not in PATH — install: https://claude.ai/download"
+	fi
 }
 
 # ── Phase 2: System ───────────────────────────────────────────────────────────
