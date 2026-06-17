@@ -42,17 +42,20 @@ for _var in "${_REQUIRED_SECRETS[@]}"; do
 done
 unset _var _val _REQUIRED_SECRETS
 
-# Prisma self-heal — regenerate client if venv was cleared (e.g. brew reinstall)
-# prisma generate is a code-gen step, not secret resolution — safe here (r-coo92 VIII)
+# Prisma self-heal — regenerate if native query engine binary missing from cache.
+# prisma --version succeeds even without the query engine; check the cache binary.
+# prisma generate is code-gen only — no secret resolution (r-coo92 VIII)
 _LITELLM_CELLAR="$(brew --cellar litellm 2>/dev/null)/$(brew list --versions litellm 2>/dev/null | awk '{print $2}')"
 _VENV="$_LITELLM_CELLAR/libexec/venv"
 _PRISMA="$_VENV/bin/prisma"
 _SCHEMA="$_VENV/lib/python3.12/site-packages/litellm/proxy/schema.prisma"
 if [[ -x "$_PRISMA" && -f "$_SCHEMA" ]]; then
-	if ! PATH="$_VENV/bin:$PATH" "$_PRISMA" --version >/dev/null 2>&1; then
-		echo "prisma client missing — regenerating (venv was cleared)" >&2
+	_QE=$(find "$HOME/.cache/prisma-python" -name "query-engine-darwin-arm64" 2>/dev/null | head -1)
+	if [[ -z "$_QE" || ! -x "$_QE" ]]; then
+		echo "prisma query engine missing — regenerating" >&2
 		PATH="$_VENV/bin:$PATH" "$_PRISMA" generate --schema="$_SCHEMA" >/dev/null 2>&1 || true
 	fi
+	unset _QE
 fi
 unset _LITELLM_CELLAR _VENV _PRISMA _SCHEMA
 
