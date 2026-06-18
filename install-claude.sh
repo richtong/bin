@@ -436,16 +436,69 @@ if [[ -f "$SETTINGS_FILE" ]]; then
 	EXISTING=$(cat "$SETTINGS_FILE")
 fi
 
+SKILL_OVERRIDES_JQ='{
+	"tne:p-bod1-route": "on",
+	"tne:p-cai-credo1-route": "on",
+	"tne:p-cai-dept1-route": "on",
+	"tne:p-cai-ethos1-route": "on",
+	"tne:p-cai-fleet1-route": "on",
+	"tne:p-cai-hook1-route": "on",
+	"tne:p-cai-mem1-route": "on",
+	"tne:p-cai-skill1-route": "on",
+	"tne:p-cai-test1-route": "on",
+	"tne:p-cai1-route": "on",
+	"tne:p-cao1-route": "on",
+	"tne:p-cbo-deal1-route": "on",
+	"tne:p-cbo-direct1-route": "on",
+	"tne:p-cbo-field1-route": "on",
+	"tne:p-cbo1-route": "on",
+	"tne:p-cco1-route": "on",
+	"tne:p-cdao1-route": "on",
+	"tne:p-cedo1-route": "on",
+	"tne:p-ceo1-route": "on",
+	"tne:p-cfo-fpa1-route": "on",
+	"tne:p-cfo-ir1-route": "on",
+	"tne:p-cfo-treasury1-route": "on",
+	"tne:p-cfo1-route": "on",
+	"tne:p-chro1-route": "on",
+	"tne:p-cio1-route": "on",
+	"tne:p-ciso1-route": "on",
+	"tne:p-cko1-route": "on",
+	"tne:p-clo-ip1-route": "on",
+	"tne:p-clo1-route": "on",
+	"tne:p-cmo-copy1-route": "on",
+	"tne:p-cmo-ops1-route": "on",
+	"tne:p-cmo1-route": "on",
+	"tne:p-cos1-route": "on",
+	"tne:p-cpo1-route": "on",
+	"tne:p-crco1-route": "on",
+	"tne:p-crmo1-route": "on",
+	"tne:p-cro-csuccess1-route": "on",
+	"tne:p-cro-sales1-route": "on",
+	"tne:p-cro1-route": "on",
+	"tne:p-csao1-route": "on",
+	"tne:p-csco1-route": "on",
+	"tne:p-cso1-route": "on",
+	"tne:p-cto-dev1-route": "on",
+	"tne:p-cto-open1-route": "on",
+	"tne:p-cto1-route": "on",
+	"tne:p-vc1-route": "on",
+	"tne:p-vela1-route": "on"
+}'
+
 echo "$EXISTING" | jq \
 	--argjson new_plugins "$PLUGINS_JQ" \
 	--argjson new_env "$ENV_JQ" \
+	--argjson skill_overrides "$SKILL_OVERRIDES_JQ" \
 	'.enabledPlugins = ((.enabledPlugins // {}) + $new_plugins | to_entries | sort_by(.key) | from_entries)
 	 | .env = (($new_env + (.env // {})) | to_entries | sort_by(.key) | from_entries)
 	 | .statusLine //= {"type": "command", "command": "bash ~/.claude/statusline-command.sh"}
 	 | .effortLevel = "max"
 	 | .tui //= "fullscreen"
 	 | .skipWorkflowUsageWarning //= true
-	 | .theme //= "auto"' \
+	 | .theme //= "auto"
+	 | .skillListingBudgetFraction = 0.10
+	 | .skillOverrides = (($skill_overrides + (.skillOverrides // {})) | to_entries | sort_by(.key) | from_entries)' \
 	>"$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
 
 log_verbose "settings.json updated"
