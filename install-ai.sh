@@ -601,6 +601,24 @@ log_verbose "LiteLLM config + Prisma + LaunchAgent moved to litellm-install.sh"
 # shellcheck disable=SC1091
 "$SCRIPT_DIR/litellm-install.sh" ${FLAGS:+"$FLAGS"}
 
+# ── LM Studio API token (Private vault — per-user generated credential) ──────
+# LM Studio's localhost server accepts any API key when auth is disabled (default).
+# We generate a stable UUID and store it in 1Password so litellm-start.sh can
+# validate it is set without hard-coding a value in source control.
+log_verbose "Provisioning LM Studio API token in 1Password Private vault"
+if op item get "LM Studio" --vault Private --fields label=api_key >/dev/null 2>&1; then
+	log_verbose "LM Studio API token already exists in Private vault — skipping"
+else
+	_LM_TOKEN="lms-$(uuidgen | tr '[:upper:]' '[:lower:]')"
+	op item create \
+		--category "API Credential" \
+		--title "LM Studio" \
+		--vault Private \
+		"api_key[password]=${_LM_TOKEN}"
+	unset _LM_TOKEN
+	log_verbose "LM Studio API token created in Private vault"
+fi
+
 log_verbose "Install MCP protocols using and insert 1Password secrets"
 log_verbose "Playwrite needs extension to use tabs"
 
