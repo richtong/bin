@@ -606,15 +606,15 @@ log_verbose "LiteLLM config + Prisma + LaunchAgent moved to litellm-install.sh"
 # We generate a stable UUID and store it in 1Password so litellm-start.sh can
 # validate it is set without hard-coding a value in source control.
 log_verbose "Provisioning LM Studio API token in 1Password Private vault"
-if op item get "LM Studio" --vault Private --fields label=api_key >/dev/null 2>&1; then
+if op item get "LM Studio API Token Dev" --vault Private --fields label="api token" >/dev/null 2>&1; then
 	log_verbose "LM Studio API token already exists in Private vault — skipping"
 else
 	_LM_TOKEN="lms-$(uuidgen | tr '[:upper:]' '[:lower:]')"
 	op item create \
 		--category "API Credential" \
-		--title "LM Studio" \
+		--title "LM Studio API Token Dev" \
 		--vault Private \
-		"api_key[password]=${_LM_TOKEN}"
+		"api token[password]=${_LM_TOKEN}"
 	unset _LM_TOKEN
 	log_verbose "LM Studio API token created in Private vault"
 fi
