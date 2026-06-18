@@ -568,6 +568,13 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 	ENVRC
 fi
 
+if ! config_mark "$WS_DIR/git/src/.envrc" "#" "" "tne-plugin-ood-session-token"; then
+	config_add "$WS_DIR/git/src/.envrc" <<-'ENVRC'
+		# TNE plugin required env vars
+		[[ -v OOD_REQUIRE_SESSION_TOKEN ]] || export OOD_REQUIRE_SESSION_TOKEN=true
+	ENVRC
+fi
+
 if ! config_mark "$(config_profile)"; then
 	config_add "$(config_profile)" <<-'EOF'
 		# claude-mem context injection settings — keep at 0/false to suppress auto-injection
