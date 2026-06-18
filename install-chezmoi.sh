@@ -38,7 +38,7 @@ while getopts "hdvfo:ir:g:b:" opt; do
 			          -r Repository to use for chezmoi (default: $REPO_PREFIX)
 					  -g Where the dotfiles should go (default: $REPO_DEST)
 			          -b Branch to checkout (default: repo default branch)
-		          -i Initialize a new repo and add dotfiles to it (default: $INIT_NEW_REPO)
+			          -i Initialize a new repo and add dotfiles to it (default: $INIT_NEW_REPO)
 
 			          Note this only works for the same architecture, unlike rich's dotfiles
 			          so you will need a dotfile repo for at least MacOS and Linux and
@@ -251,6 +251,19 @@ if ! $_chezmoi_already_initialized && [[ -t 0 && -t 1 ]]; then
 	fi
 fi
 
+# Auto-detect new vs existing repo. If not already initialized and -i was not
+# passed, ask the user whether they already have a dotfiles repo. Default Yes
+# (existing) to preserve prior non-interactive behavior in CI.
+if ! $_chezmoi_already_initialized && ! $INIT_NEW_REPO && [[ -t 0 && -t 1 ]]; then
+	printf "Do you already have a dotfiles repo at git@github.com:%s%s? [Y/n]: " \
+		"$REPO_PREFIX" "$REPO_OS_SUFFIX"
+	read -r _have_repo
+	if [[ $_have_repo =~ ^[Nn] ]]; then
+		INIT_NEW_REPO=true
+		log_verbose "user indicated no existing repo — enabling new-repo init"
+	fi
+fi
+
 log_verbose "Init:$INIT_NEW_REPO already_initialized=$_chezmoi_already_initialized"
 if $_chezmoi_already_initialized; then
 	log_verbose "chezmoi already initialized — skipping init. Use 'chezmoi update' to pull."
@@ -272,14 +285,32 @@ elif $INIT_NEW_REPO; then
 			fi
 		fi
 	done
-	log_verbose "examine the chezmoi and you should now commit this as $REPO_PREFIX"
-	log_verbose "you should manually do"
-	log_verbose "gh repo create $REPO_PREFIX$REPO_OS_SUFFIX --private --source"
-	log_verbose "chezmoi cd && git add . && git commit -m 'initial commit'"
-	log_verbose "git remote add origin git@github.com:$REPO_PREFIX"
-	log_verbose "git branch -M main && git push -u origin main"
+	_src="$(chezmoi source-path)"
+	log_verbose "creating initial commit in $_src"
+	(
+		cd "$_src"
+		git init -q -b main 2>/dev/null || true
+		git add .
+		if git diff --cached --quiet; then
+			log_verbose "nothing to commit"
+		else
+			git commit -q -m "initial commit"
+		fi
+		if ! git remote get-url origin >/dev/null 2>&1; then
+			if command -v gh >/dev/null &&
+				! gh repo view "$REPO_PREFIX$REPO_OS_SUFFIX" >/dev/null 2>&1; then
+				log_verbose "creating private GitHub repo $REPO_PREFIX$REPO_OS_SUFFIX"
+				gh repo create "$REPO_PREFIX$REPO_OS_SUFFIX" --private \
+					--source=. --remote=origin --push
+			else
+				git remote add origin "git@github.com:$REPO_PREFIX$REPO_OS_SUFFIX"
+				git push -u origin main
+			fi
+		else
+			git push -u origin main || true
+		fi
+	)
 	log_verbose "if an entry is wrong then chezmoi -e _file_"
-	log_exit "run again when this is satisfactory"
 else
 	log_verbose "chezmoi init from $REPO_PREFIX$REPO_OS_SUFFIX branch=${BRANCH:-<default>}"
 	_chezmoi_init_args=("git@github.com:$REPO_PREFIX$REPO_OS_SUFFIX")
@@ -287,6 +318,19 @@ else
 		_chezmoi_init_args+=(--branch "$BRANCH")
 	fi
 	chezmoi init "${_chezmoi_init_args[@]}"
+	log_verbose "adding any local dotfiles not yet tracked"
+	for FILE in "${INSTALL_CHEZMOI_FILE[@]}"; do
+		FULL_FILE="$REPO_DEST/$FILE"
+		[[ -e $FULL_FILE ]] || continue
+		if [[ -L $FULL_FILE ]]; then
+			mv "$FULL_FILE" "$FULL_FILE.ln"
+			cp "$FULL_FILE.ln" "$FULL_FILE"
+			chezmoi add "$FULL_FILE" || true
+			mv "$FULL_FILE.ln" "$FULL_FILE"
+		else
+			chezmoi add "$FULL_FILE" || true
+		fi
+	done
 	log_warning "Now manually inspect with: chezmoi cd && chezmoi diff && chezmoi apply"
 fi
 

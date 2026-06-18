@@ -270,6 +270,19 @@ package_install git
 #   agent being live so the device-code flow's verification key works.
 # - Note: pre-install.sh already installed the 1Password *app* via brew, so
 #   the GUI is available; this script installs the CLI, plugins, .ssh/config.
+# Lay down dotfiles via chezmoi (or legacy stow) BEFORE any tooling that
+# consumes them — .ssh/config (1Password agent), .gitconfig (git-tools), etc.
+if $DOTFILES_STOW; then
+	log_verbose "put into .bak all files that need to be stowed"
+	"$SCRIPT_DIR/dotfiles-backup.sh"
+	log_verbose "install dotfiles note that this needs the personal repo installed to work"
+	"$SCRIPT_DIR/dotfiles-stow.sh"
+	log_verbose "in the stow process if .ssh is touched the permissions will be too wide"
+else
+	log_verbose "init from chezmoi (auto-detects new vs existing repo)"
+	"$SCRIPT_DIR/install-chezmoi.sh"
+fi
+
 log_verbose "install 1Password CLI and SSH agent config"
 "$SCRIPT_DIR/install-1password.sh"
 
@@ -332,20 +345,6 @@ log_verbose install repos only if not in docker
 #	"$SCRIPT_DIR/install-repos.sh" "${FORCE_FLAG-}"; then
 #	log_warning "install-repos.sh returned $?"
 #fi
-
-# run dotfiles-stow as soon as possible use the personal repo above
-# Otherwise the installation scripts below will cause conflicts
-# Starting to replace rich's fine dotfiles with chezmoi.io
-if $DOTFILES_STOW; then
-	log_verbose "put into .bak all files that need to be stowed"
-	"$SCRIPT_DIR/dotfiles-backup.sh"
-	log_verbose "install dotfiles note that this needs the personal repo installed to work"
-	"$SCRIPT_DIR/dotfiles-stow.sh"
-	log_verbose "in the stow process if .ssh is touched the permissions will be too wide"
-else
-	log_verbose "init from chezmoi"
-	"$SCRIPT_DIR/install-chezmoi.sh" -i
-fi
 
 # required before install-zsh
 "$SCRIPT_DIR/install-tmux.sh"
