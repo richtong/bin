@@ -161,6 +161,40 @@ else
 fi
 
 # ───────────────────────────────────────────────────────────────────
+# Step 4b: Set CLAUDE_CODE_OAUTH_TOKEN as GitHub Actions secret
+# ───────────────────────────────────────────────────────────────────
+# Reads the OAuth token stored by claude setup-token and sets it as
+# CLAUDE_CODE_OAUTH_TOKEN in each configured GitHub repo so that
+# claude-triage.yml and claude.yml actions can authenticate.
+# Override repos with: GITHUB_CLAUDE_REPOS='org/repo1 org/repo2'
+GITHUB_CLAUDE_REPOS="${GITHUB_CLAUDE_REPOS:-tne-ai/src tne-ai/lib tne-ai/tne-plugins}"
+
+if command -v gh &>/dev/null; then
+	OAUTH_TOKEN=$(claude auth token 2>/dev/null || true)
+	if [[ -z "$OAUTH_TOKEN" ]]; then
+		# fallback: read from credential store directly
+		OAUTH_TOKEN=$(jq -r '.oauthToken // .oauth_token // empty' \
+			"$CLAUDE_DIR/.credentials.json" 2>/dev/null || true)
+	fi
+	if [[ -n "$OAUTH_TOKEN" ]]; then
+		log_verbose "Setting CLAUDE_CODE_OAUTH_TOKEN in GitHub repos: $GITHUB_CLAUDE_REPOS"
+		for _repo in $GITHUB_CLAUDE_REPOS; do
+			if gh secret set CLAUDE_CODE_OAUTH_TOKEN \
+				--repo "$_repo" --body "$OAUTH_TOKEN" 2>/dev/null; then
+				log_verbose "CLAUDE_CODE_OAUTH_TOKEN set for $_repo"
+			else
+				log_warning "Could not set CLAUDE_CODE_OAUTH_TOKEN for $_repo — check: gh auth status"
+			fi
+		done
+		unset _repo
+	else
+		log_warning "OAuth token not found — run 'claude setup-token' then re-run this script, or set CLAUDE_CODE_OAUTH_TOKEN manually in GitHub repo secrets"
+	fi
+else
+	log_warning "gh CLI not found — skipping GitHub secret sync (install gh and re-run)"
+fi
+
+# ───────────────────────────────────────────────────────────────────
 # Step 5: Claude Code Router config
 # ───────────────────────────────────────────────────────────────────
 log_verbose "Install Claude Code Router config (assumes API keys set in environment)"
