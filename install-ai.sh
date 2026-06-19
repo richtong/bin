@@ -575,6 +575,14 @@ if ! config_mark "$WS_DIR/git/src/.envrc" "#" "" "tne-plugin-ood-session-token";
 	ENVRC
 fi
 
+if ! config_mark "$WS_DIR/git/src/.envrc" "#" "" "tne-engine-backend"; then
+	config_add "$WS_DIR/git/src/.envrc" <<-'ENVRC'
+		# TNE engine backend: tne-engine=always Temporal; auto=step-count heuristic.
+		# Force tne-engine so p-* skills route through Temporal when worker is running.
+		[[ -v TNE_ENGINE ]] || export TNE_ENGINE=tne-engine
+	ENVRC
+fi
+
 if ! config_mark "$(config_profile)"; then
 	config_add "$(config_profile)" <<-'EOF'
 		# claude-mem context injection settings — keep at 0/false to suppress auto-injection
