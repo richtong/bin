@@ -980,10 +980,14 @@ cat <<-'EOF'
 
 	✅ TNE AI stack installed.
 
-	Next: open Claude Code in this repo and run:
-	  /tne:p-cai5-install-process
+	Next steps:
+	1. Run once per machine (requires Touch ID):
+	     bin/install-ai-data.sh   # git-crypt init for ~/ws/data encrypted dirs
 
-	This installs Claude plugins (claude-mem, pyright-lsp, tne),
-	bootstraps auth, wires memory, and configures LiteLLM/CCR/MLflow.
+	2. Open Claude Code in this repo and run:
+	     /tne:p-cai5-install-process
+
+	   This installs Claude plugins (claude-mem, pyright-lsp, tne),
+	   bootstraps auth, wires memory, and configures LiteLLM/CCR/MLflow.
 
 EOF
