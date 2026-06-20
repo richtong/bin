@@ -648,14 +648,17 @@ if ! config_mark ${FORCE:+-f} "$(config_profile_bash)"; then
 	fi
 fi
 
-# Zsh interactive → ~/.zshrc: oh-my-zsh plugins+= and plugins.sh source (interactive-only)
-# assuming oh-my-zsh is installed
+# Zsh interactive → ~/.zshrc: op plugins.sh source + guarded zinit snippet.
+# OMZP::1password unconditionally runs `op completion zsh &|` (background, disowned)
+# on every load. Non-interactive login shells (Claude Code Bash tool, direnv, launchd)
+# must never trigger this — the 1Password daemon may be locked or slow, causing hundreds
+# of sleeping SN-state background jobs to accumulate. [[ -o interactive ]] is the guard.
+# Do NOT use plugins+=(1password): oh-my-zsh is already sourced before this block runs
+# in .zshrc, so the array append is a no-op — the zinit snippet is the real loader.
 if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh"; then
-	config_add "$(config_profile_nonexportable_zsh)" <<-EOF
-		if [[ -e \$HOME/.config/op/plugins.sh ]]; then . "\$HOME/.config/op/plugins.sh"; fi
-	EOF
-	config_add "$(config_profile_nonexportable_zsh)" <<-EOF
-		plugins+=(1password)
+	config_add "$(config_profile_nonexportable_zsh)" <<-'EOF'
+		if [[ -e $HOME/.config/op/plugins.sh ]]; then . "$HOME/.config/op/plugins.sh"; fi
+		[[ -o interactive ]] && zinit snippet OMZP::1password
 	EOF
 fi
 

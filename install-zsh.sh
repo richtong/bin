@@ -183,9 +183,9 @@ PLUGIN+=(
 	jsontools # pp_json pretty print urlencode_json
 	kubectl   # kubectl - completions and k kubectl, kaf kubectl apply -f
 	# localstack  # deprecated no long maintained
-	macos     # tab opens directory in new tab, ofd open in finder
-	man       # insert man before previous command
-	marked2   # markdown preview
+	macos   # tab opens directory in new tab, ofd open in finder
+	man     # insert man before previous command
+	marked2 # markdown preview
 	# microk8s  # removed — plugin deleted from OMZ
 	# multipass # removed — plugin deleted from OMZ
 	# npm  # removed — plugin deleted from OMZ
@@ -224,7 +224,7 @@ PLUGIN+=(
 log_verbose "convert PLUGIN names to OMZP:: raw file snippets for zinit"
 for i in "${!PLUGIN[@]}"; do
 	name="${PLUGIN[$i]}"
-	PLUGIN[$i]="OMZP::${name}/${name}.plugin.zsh"
+	PLUGIN[i]="OMZP::${name}/${name}.plugin.zsh"
 done
 log_verbose "Adding zinit ${PLUGIN[*]}"
 
@@ -274,17 +274,8 @@ if ! config_mark "$(config_profile_interactive_zsh)"; then
 	EOF
 fi
 
-# 1password omz plugin loaded separately with interactive guard.
-# The plugin runs `op completion zsh` which triggers 1Password biometric auth even in
-# non-interactive login subshells (e.g. claude-mem hooks use $SHELL -lc 'echo $PATH'
-# which sources .zshrc). Cannot be guarded inside zinit's wait-for block — must be a
-# standalone statement. Uses its own config_mark so it is idempotent on re-runs.
-# See ~/ws/git/src/sys/tne-plugins/BUGS.md for full root-cause analysis.
-if ! config_mark "$(config_profile_interactive_zsh)" "#" "" "1password interactive guard"; then
-	config_add "$(config_profile_interactive_zsh)" <<-'EOF'
-		[[ -o interactive ]] && zinit snippet OMZP::1password
-	EOF
-fi
+# 1password interactive guard is written by install-1password.sh, not here.
+# See install-1password.sh "Added by $SCRIPTNAME zsh" block for rationale.
 
 # instead of replace, just append
 # use -x so we don't replace if it is already there

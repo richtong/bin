@@ -56,6 +56,37 @@ PYTHON_PACKAGE=(my-py-tool) ./install-markdown.sh
 The script's own packages are appended to whatever you provide, so both your
 extras and the script defaults get installed in a single run.
 
+## Known installation quirks
+
+### 1Password shell completions — `[[ -o interactive ]]` guard is required
+
+`OMZP::1password` (the oh-my-zsh 1Password plugin) unconditionally runs
+`op completion zsh >| _op &|` (background, disowned) on every load — even when
+the completion file already exists. If the 1Password daemon is locked or slow,
+that background job hangs indefinitely in `SN` (sleeping, low-priority) state
+and is never reaped. Over a long dev session where many non-interactive login
+shells are spawned (Claude Code Bash tool, direnv hooks, launchd services), hundreds
+of stuck `op completion zsh` processes accumulate.
+
+`install-1password.sh` writes this guard to `~/.zshrc`:
+
+```zsh
+[[ -o interactive ]] && zinit snippet OMZP::1password
+```
+
+This ensures the plugin only loads in true interactive shells (iTerm tabs, VS Code
+terminals) where the user has already unlocked 1Password. Non-interactive login
+shells (`zsh -lc`, `bash -lc`) skip it entirely.
+
+**`install-zsh.sh` does not write this block** — it is owned exclusively by
+`install-1password.sh` so the rationale and the code live together.
+
+If stuck processes accumulate, kill them with:
+
+```bash
+pkill -f 'op completion zsh'
+```
+
 ## Secrets Management
 
 It is strongly recommended to avoid storing secrets "at rest." This repository
