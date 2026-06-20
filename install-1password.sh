@@ -560,8 +560,12 @@ fi
 		# Guard: skip in non-interactive contexts (CI, bash -c, op run --); load at most once per tree.
 		if [[ -t 0 ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 		export _TNE_SECRETS_LOADED=1
+		# Fast probe: bail if 1Password daemon is unresponsive rather than hanging indefinitely.
+		if ! timeout 3 sh -c 'echo "export _OP_PROBE=1" | op inject' >/dev/null 2>&1; then
+		  echo "ERROR: 1Password not signed in or daemon timeout — secrets not loaded. Run: eval \"\\$(op signin --account tne.ai)\"" >&2
+		else
 		# note that you need cat <<'EOF' because in a \$() the EOF is captured by the subshell
-		eval "\$(cat <<'EOF' | op inject
+		eval "\$(cat <<'EOF' | timeout 60 op inject
 		# Plan/OAuth flags — set to true when using the subscription login rather than an API key.
 		# When set, install-1password.sh skips loading the corresponding API key from 1Password,
 		# and the respective CLI uses its stored OAuth credentials instead.
@@ -580,6 +584,7 @@ fi
 	config_add "$profile_file" <<-INSERTEOF
 		EOF
 		)" || echo "ERROR: op inject failed — run: eval \"\$(op signin --account tne.ai)\"" >&2
+		fi  # end: timeout probe succeeded
 		fi
 	INSERTEOF
 
