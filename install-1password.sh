@@ -557,8 +557,8 @@ fi
 		  echo "[1Password] multiple op daemons detected — killing duplicates" >&2
 		  pkill -9 -f 'op daemon' 2>/dev/null
 		fi
-		# Guard: all op inject calls run AT MOST ONCE per process tree.
-		if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
+		# Guard: skip in non-interactive contexts (CI, bash -c, op run --); load at most once per tree.
+		if [[ -t 0 ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 		export _TNE_SECRETS_LOADED=1
 		# note that you need cat <<'EOF' because in a \$() the EOF is captured by the subshell
 		eval "\$(cat <<'EOF' | op inject
@@ -593,10 +593,10 @@ if $DIRENV_PROFILE; then
 	log_verbose "Installing in direnv is slow"
 	touch "$DIRENV_PATH"
 	if ! config_mark ${FORCE:+-f} "$DIRENV_PATH"; then
-		# Wrap in _TNE_SECRETS_LOADED guard — direnv is re-sourced on every cd;
-		# the guard prevents repeated op inject calls in the same process tree.
+		# Wrap in TTY + dedup guard — direnv is re-sourced on every cd;
+		# skip instantly in non-interactive contexts; load at most once per process tree.
 		config_add "$DIRENV_PATH" <<-'GUARDEOF'
-			if [[ -z "${_TNE_SECRETS_LOADED:-}" ]]; then
+			if [[ -t 0 ]] && [[ -z "${_TNE_SECRETS_LOADED:-}" ]]; then
 			export _TNE_SECRETS_LOADED=1
 		GUARDEOF
 		1password_export "$DIRENV_PATH"
@@ -631,8 +631,8 @@ log_verbose "Add bash op inject to $(config_profile_bash)"
 if ! config_mark ${FORCE:+-f} "$(config_profile_bash)"; then
 	if $SHELL_PROFILE; then
 		config_add "$(config_profile_bash)" <<-EOF
-			# op inject runs once per login shell (macOS terminal window = login shell)
-			if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
+			# op inject: skip in non-interactive contexts; run at most once per login shell.
+			if [[ -t 0 ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 			export _TNE_SECRETS_LOADED=1
 		EOF
 		log_verbose "adding 1password_export to bash login profile"
@@ -661,8 +661,8 @@ log_verbose "Add zsh op inject to $(config_profile_zsh)"
 if ! config_mark ${FORCE:+-f} "$(config_profile_zsh)" "#" "" "Added by $SCRIPTNAME zsh-inject"; then
 	if $SHELL_PROFILE; then
 		config_add "$(config_profile_zsh)" <<-EOF
-			# op inject runs once per zsh login shell (r-cto-dev145 — login-only, not per subshell)
-			if [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
+			# op inject: skip in non-interactive contexts; run at most once per zsh login shell.
+			if [[ -t 0 ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 			export _TNE_SECRETS_LOADED=1
 		EOF
 		log_verbose "adding 1password_export to zsh login profile"

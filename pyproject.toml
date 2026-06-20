@@ -6,14 +6,13 @@ readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []
 
-[tool.uv]
-dev-dependencies = [
+[dependency-groups]
+dev = [
   "fontawesome-markdown>=0.2.6",
   "mkdocs-material>=9.5.38",
   "mkdocs>=1.6.1",
   "mkdocstrings[python]>=0.26.1",
   "neovim>=0.3.1",
-
 ]
 
 # https://docs.astral.sh/ruff/configuration/
