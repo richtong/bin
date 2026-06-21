@@ -18,7 +18,7 @@
 ##   General   (future -k general): op://<vault>/TNE Data Git Crypt Key/key
 ##
 ## Encrypted directories (from ~/ws/data/.gitattributes):
-##   fin/**  chro-hr/**  legal/**  hr/**  chro-offer-letters/**  chro-comp/**
+##   fin/**  legal/**  hr/**  hr/people/**  hr/comp/**  hr/offer-letters/**  hr/offer-terms/**  hr/employees/**
 ##
 ## @author Rich Tong
 ## @returns 0 on success
