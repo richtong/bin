@@ -536,7 +536,7 @@ fi
 # signin is now sticky by default and my.1password.com has multiple
 # accounts and no way to pick so disable this
 # log_verbose "Installing auto login"
-# for PROFILE in "" "$(config_profile_zsh)"; do
+# for PROFILE in "" "$(config_profile_exportable_zsh)"; do
 # 	if ! config_mark "$PROFILE"; then
 # 		config_add "$PROFILE" <<-EOF
 # 			# shellcheck disable=SC2086
@@ -559,12 +559,9 @@ fi
 		  echo "[1Password] multiple op daemons detected — killing duplicates" >&2
 		  pkill -9 -f 'op daemon' 2>/dev/null
 		fi
-		# Guard: skip in non-interactive contexts (CI, bash -c, op run --); load at most once per tree.
-		if [[ -t 0 ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
-		export _TNE_SECRETS_LOADED=1
 		# Fast probe: bail if 1Password daemon is unresponsive rather than hanging indefinitely.
 		if ! timeout 3 sh -c 'echo "export _OP_PROBE=1" | op inject' >/dev/null 2>&1; then
-		  echo "ERROR: 1Password not signed in or daemon timeout — secrets not loaded. Run: eval \"\\$(op signin --account tne.ai)\"" >&2
+		  echo "ERROR: 1Password not signed in — run: eval \"\$(op signin --account \${OP_SHORTHAND:-\$OP_ACCOUNT})\"" >&2
 		else
 		# note that you need cat <<'EOF' because in a \$() the EOF is captured by the subshell
 		eval "\$(cat <<'EOF' | timeout 60 op inject
@@ -575,7 +572,6 @@ fi
 		export GEMINI_OAUTH=true      # gemini auth login — Google account / Gemini plan
 		export CODEX_CHATGPT=true     # codex login — ChatGPT plan covers Codex CLI
 		if ! command -v claude >/dev/null || ! \$ANTHROPIC_MAX; then
-			# [[ -v ANTHROPIC_API_KEY ]] || export "ANTHROPIC_API_KEY"="$(op item get "Anthropic API Key Dev" --fields "api key" --vault "DevOps" --reveal)"
 			[[ -v ANTHROPIC_API_KEY ]] || export ANTHROPIC_API_KEY="op://<vault>/Anthropic API Key Dev/api key"
 		fi
 	EOF
@@ -585,7 +581,7 @@ fi
 
 	config_add "$profile_file" <<-INSERTEOF
 		EOF
-		)" || echo "ERROR: op inject failed — run: eval \"\$(op signin --account tne.ai)\"" >&2
+		)" || echo "ERROR: op inject failed — run: eval \"\$(op signin --account \${OP_SHORTHAND:-\$OP_ACCOUNT})\"" >&2
 		fi  # end: timeout probe succeeded
 		fi
 	INSERTEOF
@@ -634,17 +630,18 @@ if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_bash)" "#" "" "Add
 fi
 
 # Bash op inject → ~/.bash_profile (login shell — op inject is login-only, r-cto-dev145)
-log_verbose "Add bash op inject to $(config_profile_bash)"
-if ! config_mark ${FORCE:+-f} "$(config_profile_bash)"; then
+# config_profile_exportable_bash = ~/.bash_profile (bash [[ ]] allowed; distinct from ~/.profile POSIX)
+log_verbose "Add bash op inject to $(config_profile_exportable_bash)"
+if ! config_mark ${FORCE:+-f} "$(config_profile_exportable_bash)"; then
 	if $SHELL_PROFILE; then
-		config_add "$(config_profile_bash)" <<-EOF
+		config_add "$(config_profile_exportable_bash)" <<-EOF
 			# op inject: skip in non-interactive contexts; run at most once per login shell.
 			if [[ -t 0 ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 			export _TNE_SECRETS_LOADED=1
 		EOF
 		log_verbose "adding 1password_export to bash login profile"
-		1password_export "$(config_profile_bash)"
-		config_add "$(config_profile_bash)" <<-EOF
+		1password_export "$(config_profile_exportable_bash)"
+		config_add "$(config_profile_exportable_bash)" <<-EOF
 			fi
 		EOF
 	fi
@@ -667,17 +664,17 @@ fi
 # Zsh op inject → ~/.zprofile (zsh login profile — secrets are login-only, r-cto-dev145)
 # ~/.zprofile sources ~/.profile (wired by pre-install.sh), then this block adds op inject.
 # Distinct marker avoids collision with the .zshrc block above.
-log_verbose "Add zsh op inject to $(config_profile_zsh)"
-if ! config_mark ${FORCE:+-f} "$(config_profile_zsh)" "#" "" "Added by $SCRIPTNAME zsh-inject"; then
+log_verbose "Add zsh op inject to $(config_profile_exportable_zsh)"
+if ! config_mark ${FORCE:+-f} "$(config_profile_exportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh-inject"; then
 	if $SHELL_PROFILE; then
-		config_add "$(config_profile_zsh)" <<-EOF
+		config_add "$(config_profile_exportable_zsh)" <<-EOF
 			# op inject: skip in non-interactive contexts; run at most once per zsh login shell.
 			if [[ -t 0 ]] && [[ -z "\${_TNE_SECRETS_LOADED:-}" ]]; then
 			export _TNE_SECRETS_LOADED=1
 		EOF
 		log_verbose "adding 1password_export to zsh login profile"
-		1password_export "$(config_profile_zsh)"
-		config_add "$(config_profile_zsh)" <<-EOF
+		1password_export "$(config_profile_exportable_zsh)"
+		config_add "$(config_profile_exportable_zsh)" <<-EOF
 			fi
 		EOF
 	fi
