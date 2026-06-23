@@ -23,6 +23,8 @@ OP_API_INIT="${OP_API_INIT:-false}"
 # so every subsequent op call targets the right account without --account flags everywhere.
 # Resolved email → user_uuid at runtime; no hardcoded IDs.
 OP_API_ACCOUNT_EMAIL="${OP_API_ACCOUNT_EMAIL:user@example.com}"
+# Derive shorthand from email domain prefix (user@example.com → tne). Override via OP_SHORTHAND env var.
+export OP_SHORTHAND="${OP_SHORTHAND:-$(echo "$OP_API_ACCOUNT_EMAIL" | awk -F'[@.]' '{print $2}')}"
 export OP_ACCOUNT="${OP_ACCOUNT:-$(op account list --format json 2>/dev/null | python3 -c "
 import json, sys
 for a in json.load(sys.stdin):
@@ -687,16 +689,18 @@ fi
 # account (tongfamily.com) is in config. Adding explicitly fixes this.
 log_verbose "Ensuring 1Password accounts are registered in op config"
 for _op_email in "${OP_API_ACCOUNT_EMAIL:user@example.com}" "user@example.com"; do
+	_op_shorthand="$(echo "$_op_email" | awk -F'[@.]' '{print $2}')"
 	if ! op account list --format json 2>/dev/null | python3 -c "
 import json, sys
 accounts = json.load(sys.stdin)
 emails = [a.get('email','') for a in accounts]
 exit(0 if '${_op_email}' in emails else 1)
 " 2>/dev/null; then
-		log_verbose "Adding $_op_email to op config"
-		op account add --address my.1password.com --email "$_op_email" 2>/dev/null || true
+		log_verbose "Adding $_op_email (shorthand: $_op_shorthand) to op config"
+		op account add --address my.1password.com --email "$_op_email" --shorthand "$_op_shorthand" 2>/dev/null || true
 	else
-		log_verbose "$_op_email already registered"
+		log_verbose "$_op_email already registered — re-adding to ensure shorthand is set"
+		op account add --address my.1password.com --email "$_op_email" --shorthand "$_op_shorthand" 2>/dev/null || true
 	fi
 done
 unset _op_email
@@ -708,7 +712,7 @@ unset _op_email
 log_verbose "Signing in to 1Password CLI"
 if op whoami >/dev/null 2>&1; then
 	log_verbose "1Password CLI already signed in (desktop app integration active)"
-elif eval "$(op signin --account "${OP_API_ACCOUNT_EMAIL:user@example.com}" 2>&1)"; then
+elif eval "$(op signin --account "${OP_SHORTHAND:-$OP_ACCOUNT}" 2>&1)"; then
 	log_verbose "1Password CLI signin successful"
 else
 	log_warning "op signin failed (may need interactive 1Password approval)"
