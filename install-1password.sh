@@ -130,11 +130,9 @@ while getopts "hdvfr:e:oc:nsk:x" opt; do
 
 			To use with plugins, if you load the plugin then it will automatically send the crendentials over
 
-			To use with direnv or scripts:
-
-			1. First create a Unique name in your vault like $(OpenAI API Key) this must be unique
-			2. In .envrc if you are using direnv call op
-			export OPENAI_KEY="$(op item get 'OpenAI API Key' --field 'api key' --reveal)"
+			Secrets are loaded via op inject from op:// references — see the
+			generated profile block. Do not use 'op item get --reveal' to embed
+			plaintext keys in shell files or .envrc.
 		EOF
 		exit 0
 		;;
