@@ -551,16 +551,15 @@ fi
 
 	log_verbose "Plan/OAuth flags: do not load API keys if the matching plan login is active"
 	config_add "$profile_file" <<-EOF
-		# r-cto-dev145 Law I: no op whoami probe — real op inject is the readiness signal.
+		# r-cto-dev145 Law I: NO probe. A probe 'op inject' triggers its own biometric
+		# prompt, so a probe + the real inject = two Touch ID unlocks. The real op
+		# inject below IS the readiness signal; 'timeout 60' bounds any daemon hang and
+		# the trailing '|| echo' handles the not-signed-in case. One inject, one unlock.
 		# r-cto-dev145 daemon-dedup: kill stale duplicate op daemons before any op call.
 		if command -v op >/dev/null 2>&1 && [[ "\$(pgrep -c 'op daemon')" -gt 1 ]]; then
 		  echo "[1Password] multiple op daemons detected — killing duplicates" >&2
 		  pkill -9 -f 'op daemon' 2>/dev/null
 		fi
-		# Fast probe: bail if 1Password daemon is unresponsive rather than hanging indefinitely.
-		if ! timeout 3 sh -c 'echo "export _OP_PROBE=1" | op inject' >/dev/null 2>&1; then
-		  echo "ERROR: 1Password not signed in — run: eval \"\$(op signin --account \${OP_SHORTHAND:-\$OP_ACCOUNT})\"" >&2
-		else
 		# note that you need cat <<'EOF' because in a \$() the EOF is captured by the subshell
 		eval "\$(cat <<'EOF' | timeout 60 op inject
 		# Plan/OAuth flags — set to true when using the subscription login rather than an API key.
@@ -580,7 +579,6 @@ fi
 	config_add "$profile_file" <<-INSERTEOF
 		EOF
 		)" || echo "ERROR: op inject failed — run: eval \"\$(op signin --account \${OP_SHORTHAND:-\$OP_ACCOUNT})\"" >&2
-		fi  # end: timeout probe succeeded
 		fi
 	INSERTEOF
 
