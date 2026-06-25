@@ -579,7 +579,6 @@ fi
 	config_add "$profile_file" <<-INSERTEOF
 		EOF
 		)" || echo "ERROR: op inject failed — run: eval \"\$(op signin --account \${OP_SHORTHAND:-\$OP_ACCOUNT})\"" >&2
-		fi
 	INSERTEOF
 
 	# Write VAR="$OTHER_VAR" alias lines (outside op inject block)
