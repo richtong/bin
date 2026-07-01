@@ -532,7 +532,8 @@ echo "$EXISTING" | jq \
 	 | .skipWorkflowUsageWarning //= true
 	 | .theme //= "auto"
 	 | .skillListingBudgetFraction = 0.10
-	 | .skillOverrides = (($skill_overrides + (.skillOverrides // {})) | to_entries | sort_by(.key) | from_entries)' \
+	 | .skillOverrides = (($skill_overrides + (.skillOverrides // {})) | to_entries | sort_by(.key) | from_entries)
+	 | .permissions.allow = ((.permissions.allow // []) + ["Bash(uv:*)"] | unique | sort)' \
 	>"$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
 
 log_verbose "settings.json updated"
