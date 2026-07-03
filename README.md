@@ -58,6 +58,35 @@ extras and the script defaults get installed in a single run.
 
 ## Known installation quirks
 
+### uv Installation — standalone installer, not Homebrew
+
+`uv` is installed via the [official standalone installer](https://docs.astral.sh/uv/getting-started/installation/), **not** `brew install uv`. This is intentional.
+
+**Why not Homebrew?** `brew install uv` places the binary at a versioned Cellar path (e.g. `/opt/homebrew/Cellar/uv/0.11.23/bin/uv`). macOS TCC (Transparency, Consent, and Control) keys privacy grants to the **exact resolved binary path**. Every `brew upgrade uv` creates a new Cellar directory — TCC sees a new, unpermissioned binary and re-prompts with _"uv would like to access data from other apps"_ at every login. The LaunchAgents that call `uv` at startup (tne-engine-worker, litellm, mlflow) would trigger this on every upgrade.
+
+**The standalone installer** places `uv` at `~/.local/bin/uv` and updates it in-place with `uv self update`. The path never changes, so TCC grants persist across all upgrades indefinitely.
+
+**To update uv:**
+
+```bash
+uv self update
+```
+
+**Do not run `brew upgrade uv`** — Homebrew and the standalone installer conflict. If you accidentally installed uv via Homebrew, remove it first:
+
+```bash
+brew uninstall uv
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+**TCC grant helper:** `uv-tcc-grant.sh` upserts the macOS privacy permissions for uv into the user TCC database. Run it once after installation or if prompts reappear:
+
+```bash
+bash bin/uv-tcc-grant.sh
+```
+
+Requires Terminal to have Full Disk Access in **System Settings → Privacy & Security → Full Disk Access**.
+
 ### 1Password shell completions — `[[ -o interactive ]]` guard is required
 
 `OMZP::1password` (the oh-my-zsh 1Password plugin) unconditionally runs

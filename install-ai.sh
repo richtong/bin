@@ -983,6 +983,47 @@ log_verbose "See https://github.com/open-webui/pipelines"
 
 log_verbose "you can start servers separate with make ai"
 
+# ── uv TCC grants (macOS privacy — re-run after every brew upgrade uv) ────────
+# TCC entries are keyed by the exact versioned Cellar path. brew upgrade uv
+# creates a new path with zero grants, causing "uv would like to access data
+# from other apps" prompts at login from LaunchAgents (tne-engine, litellm, mlflow).
+# uv-tcc-grant.sh upserts all needed services for the current real path.
+# A WatchPath launchd agent re-runs this automatically after each upgrade.
+log_verbose "Granting macOS TCC permissions for uv (suppresses login prompts)"
+bash "$SCRIPT_DIR/uv-tcc-grant.sh" || log_warning "uv-tcc-grant: failed (grant Terminal Full Disk Access in System Settings → Privacy & Security)"
+
+# Install a WatchPath launchd agent so TCC grants re-apply after every brew upgrade uv.
+# The agent watches /opt/homebrew/Cellar/uv — any new version dir triggers the grant.
+_UV_PLIST="$HOME/Library/LaunchAgents/ai.tne.uv-tcc-grant.plist"
+if [[ ! -f "$_UV_PLIST" ]]; then
+	log_verbose "Installing launchd WatchPath agent for uv TCC auto-regrant"
+	cat >"$_UV_PLIST" <<-PLIST
+		<?xml version="1.0" encoding="UTF-8"?>
+		<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+		<plist version="1.0">
+		<dict>
+		  <key>Label</key>          <string>ai.tne.uv-tcc-grant</string>
+		  <key>ProgramArguments</key>
+		  <array>
+		    <string>/bin/bash</string>
+		    <string>${SCRIPT_DIR}/uv-tcc-grant.sh</string>
+		  </array>
+		  <key>WatchPaths</key>
+		  <array>
+		    <string>/opt/homebrew/Cellar/uv</string>
+		  </array>
+		  <key>StandardOutPath</key>  <string>${HOME}/Library/Logs/uv-tcc-grant.log</string>
+		  <key>StandardErrorPath</key><string>${HOME}/Library/Logs/uv-tcc-grant.log</string>
+		  <key>RunAtLoad</key>        <false/>
+		</dict>
+		</plist>
+	PLIST
+	launchctl load "$_UV_PLIST" 2>/dev/null || log_warning "launchctl load uv-tcc-grant failed — reboot may be required"
+	log_verbose "uv TCC WatchPath agent installed: $_UV_PLIST"
+else
+	log_verbose "uv TCC WatchPath agent already installed"
+fi
+
 # ── Done ──────────────────────────────────────────────────────────────────────
 cat <<-'EOF'
 
