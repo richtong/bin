@@ -190,6 +190,14 @@ log_verbose "installing ${PACKAGE[*]}"
 # shellcheck disable=SC2086
 package_install "${PACKAGE[@]}"
 
+# Post-install: grant macOS TCC permissions for uv (r-cto-dev157-brew-tcc).
+# brew upgrade uv changes the versioned Cellar path, resetting TCC grants.
+# uv-tcc-grant.sh grants both the stable keg symlink and the resolved path.
+# The launchd WatchPath agent (ai.tne.uv-tcc-grant) re-runs on every upgrade.
+if $UV && command -v uv &>/dev/null; then
+	bash "$SCRIPT_DIR/uv-tcc-grant.sh" || log_warning "uv-tcc-grant: run manually or grant Terminal Full Disk Access"
+fi
+
 for version in "$OLD_PYTHON" "$NEW_PYTHON"; do
 	log_verbose "Install other python $version"
 	package_install "python$version"
