@@ -43,6 +43,16 @@ ORG ?= tne
 # normally your organization stuff appears last
 -include $(INCLUDE_DIRS)/include.$(ORG).mk
 
+## test: run all bats unit tests (CI-safe — no live services, per r-cto-dev91)
+.PHONY: test
+test:
+	bats tests/ --filter-tags unit
+
+## test-all: run every bats test including system-tagged (needs live services)
+.PHONY: test-all
+test-all:
+	bats tests/
+
 ## ai-test-scripts: bats unit tests for check-ai.sh and start-ai.sh (no live services needed)
 .PHONY: ai-test-scripts
 ai-test-scripts:
