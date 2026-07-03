@@ -10,6 +10,9 @@ on:
       - main
       - master
       - rich-*
+    # Release tags run the bats unit suite so a version bump is validated (r-cto-dev91).
+    tags:
+      - "v*"
   pull_request:
   workflow_dispatch:
 
