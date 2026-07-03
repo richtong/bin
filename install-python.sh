@@ -180,20 +180,7 @@ if $ANACONDA; then
 fi
 if $UV; then
 	log_verbose "use uv"
-	# Install uv via the official standalone installer, NOT brew install uv.
-	# brew upgrade uv changes the versioned Cellar path on every upgrade, which
-	# resets macOS TCC privacy grants and causes "uv would like to access data
-	# from other apps" prompts at login from LaunchAgents (tne-engine, litellm,
-	# mlflow). The standalone installer places uv at ~/.local/bin/uv and updates
-	# it in-place with `uv self update`, so the path never changes and TCC grants
-	# persist across upgrades. See bin/README.md § uv Installation.
-	if command -v uv &>/dev/null; then
-		log_verbose "uv already installed — updating in place"
-		uv self update || log_warning "uv self update failed — run manually"
-	else
-		log_verbose "Installing uv via standalone installer to ~/.local/bin/uv"
-		curl -LsSf https://astral.sh/uv/install.sh | sh
-	fi
+	PACKAGE+=(uv)
 	PIPX_PACKAGE+=(poetry_to_uv)
 fi
 
