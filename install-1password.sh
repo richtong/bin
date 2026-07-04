@@ -590,7 +590,7 @@ if $DIRENV_PROFILE; then
 	log_verbose "Install these in the universal export for the user"
 	log_verbose "Installing in direnv is slow"
 	touch "$DIRENV_PATH"
-	if ! config_mark ${FORCE:+-f} "$DIRENV_PATH"; then
+	if ! config_mark "$DIRENV_PATH"; then
 		# Wrap in TTY + dedup guard — direnv is re-sourced on every cd;
 		# skip instantly in non-interactive contexts; load at most once per process tree.
 		config_add "$DIRENV_PATH" <<-'GUARDEOF'
@@ -615,7 +615,7 @@ fi
 
 # Bash completion → ~/.bashrc (interactive shell — completions are never login-only)
 log_verbose "Add bash op completion to $(config_profile_nonexportable_bash)"
-if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_bash)" "#" "" "Added by $SCRIPTNAME bash-completion"; then
+if ! config_mark "$(config_profile_nonexportable_bash)" "#" "" "Added by $SCRIPTNAME bash-completion"; then
 	config_add "$(config_profile_nonexportable_bash)" <<-EOF
 		# shellcheck disable=SC1090
 		# r-cto-dev145 Law II: eval, not source <(...) — process substitution leaks the writer process.
@@ -627,7 +627,7 @@ fi
 # Bash op inject → ~/.bash_profile (login shell — op inject is login-only, r-cto-dev145)
 # config_profile_exportable_bash = ~/.bash_profile (bash [[ ]] allowed; distinct from ~/.profile POSIX)
 log_verbose "Add bash op inject to $(config_profile_exportable_bash)"
-if ! config_mark ${FORCE:+-f} "$(config_profile_exportable_bash)"; then
+if ! config_mark "$(config_profile_exportable_bash)"; then
 	if $SHELL_PROFILE; then
 		config_add "$(config_profile_exportable_bash)" <<-EOF
 			# op inject: skip in non-interactive contexts; run at most once per login shell.
@@ -649,7 +649,7 @@ fi
 # of sleeping SN-state background jobs to accumulate. [[ -o interactive ]] is the guard.
 # Do NOT use plugins+=(1password): oh-my-zsh is already sourced before this block runs
 # in .zshrc, so the array append is a no-op — the zinit snippet is the real loader.
-if ! config_mark ${FORCE:+-f} "$(config_profile_nonexportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh"; then
+if ! config_mark "$(config_profile_nonexportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh"; then
 	config_add "$(config_profile_nonexportable_zsh)" <<-'EOF'
 		if [[ -e $HOME/.config/op/plugins.sh ]]; then . "$HOME/.config/op/plugins.sh"; fi
 		[[ -o interactive ]] && zinit snippet OMZP::1password
@@ -660,7 +660,7 @@ fi
 # ~/.zprofile sources ~/.profile (wired by pre-install.sh), then this block adds op inject.
 # Distinct marker avoids collision with the .zshrc block above.
 log_verbose "Add zsh op inject to $(config_profile_exportable_zsh)"
-if ! config_mark ${FORCE:+-f} "$(config_profile_exportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh-inject"; then
+if ! config_mark "$(config_profile_exportable_zsh)" "#" "" "Added by $SCRIPTNAME zsh-inject"; then
 	if $SHELL_PROFILE; then
 		config_add "$(config_profile_exportable_zsh)" <<-EOF
 			# op inject: skip in non-interactive contexts; run at most once per zsh login shell.
