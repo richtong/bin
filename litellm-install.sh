@@ -115,7 +115,7 @@ declare -A _LITELLM_PROVIDERS=(
 	# Anthropic-compat alt: dashscope-intl.aliyuncs.com/apps/anthropic/v1
 	[qwen]="{\"model_name\":\"${_QWEN,,}\",\"litellm_params\":{\"model\":\"openai/${_QWEN}\",\"api_base\":\"https://dashscope-intl.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/DASHSCOPE_API_KEY\"}}"
 	["qwen-flash"]="{\"model_name\":\"qwen-flash\",\"litellm_params\":{\"model\":\"openai/qwen-flash\",\"api_base\":\"https://dashscope-intl.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/DASHSCOPE_API_KEY\"}}"
-	[kimi]="{\"model_name\":\"${_KIMI,,}\",\"litellm_params\":{\"model\":\"openai/${_KIMI}\",\"api_base\":\"https://api.moonshot.cn/v1\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
+	[kimi]="{\"model_name\":\"${_KIMI,,}\",\"litellm_params\":{\"model\":\"anthropic/${_KIMI}\",\"api_base\":\"https://api.moonshot.ai/anthropic\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
 	[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"zai/${_GLM}\",\"api_key\":\"os.environ/ZAI_API_KEY\"}}"
 	["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"zai/glm-4.5-flash\",\"api_key\":\"os.environ/ZAI_API_KEY\"}}"
 	# Anthropic-compat: api.minimax.io/anthropic/v1/messages (M2.x models only)

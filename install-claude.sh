@@ -251,7 +251,7 @@ config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
 # Kimi (Moonshot AI) — kimi-k2.5 latest flagship (256K ctx); turbo-preview for low-cost
 # shellcheck disable=SC2016
 config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"kimi","api_base_url":"https://api.moonshot.cn/v1/chat/completions","api_key":"$MOONSHOT_API_KEY","models":["kimi-k2.5","kimi-k2-turbo-preview"],"transformer":{"use":["cleancache"]}}'
+	'{"name":"kimi","api_base_url":"https://api.moonshot.ai/v1/chat/completions","api_key":"$MOONSHOT_API_KEY","models":["kimi-k2.5","kimi-k2-turbo-preview"],"transformer":{"use":["cleancache"]}}'
 
 # MiniMax — M2.7 latest (released 2026-03-18, 204K ctx); highspeed for background tasks
 # shellcheck disable=SC2016
