@@ -439,6 +439,72 @@ if command -v git &>/dev/null; then
 fi
 
 # ───────────────────────────────────────────────────────────────────
+# Step 9b: Register MCP servers via claude mcp add (user scope)
+# ───────────────────────────────────────────────────────────────────
+# Claude Code MCPs use `claude mcp add` — NOT claude-desktop.json.
+# install-ai.sh writes claude-desktop.json for the Desktop app only.
+#
+# Convention: plugins declare their MCP dependencies in plugin.json
+# under "mcpServers": { "<name>": { "transport": "http", "url": "..." } }
+# This step reads all installed plugin.json files and auto-registers them.
+
+add_mcp_http() {
+	local name="$1" url="$2"
+	if CLAUDECODE='' claude mcp list 2>/dev/null | grep -q "^${name}:"; then
+		log_verbose "MCP $name already registered — skipping"
+	elif CLAUDECODE='' claude mcp add --transport http --scope user "$name" "$url" 2>/dev/null; then
+		log_verbose "MCP $name registered (url=$url)"
+	else
+		log_warning "Failed to register MCP $name — run manually: claude mcp add --transport http $name $url"
+	fi
+}
+
+add_mcp_stdio() {
+	local name="$1"
+	shift
+	if CLAUDECODE='' claude mcp list 2>/dev/null | grep -q "^${name}:"; then
+		log_verbose "MCP $name already registered — skipping"
+	elif CLAUDECODE='' claude mcp add --scope user "$name" -- "$@" 2>/dev/null; then
+		log_verbose "MCP $name registered (cmd=$*)"
+	else
+		log_warning "Failed to register MCP $name — run manually: claude mcp add $name -- $*"
+	fi
+}
+
+# ── Default stdio MCP servers ────────────────────────────────────────────────
+# Playwright: browser automation for Claude Code agents.
+# install-ai.sh marks it disabled=true (cautious default for Desktop app);
+# Claude Code CLI registers it enabled — if Playwright isn't installed the
+# server simply fails to connect, which is harmless.
+add_mcp_stdio playwright npx @playwright/mcp@latest
+
+# Auto-register MCP servers declared in installed plugin.json files.
+# Supports transport=http only (the only remote transport plugins need).
+if command -v python3 &>/dev/null && command -v jq &>/dev/null; then
+	log_verbose "Scanning installed plugins for mcpServers declarations"
+	while IFS= read -r plugin_json; do
+		plugin_name="$(jq -r '.name // "unknown"' "$plugin_json" 2>/dev/null)"
+		# Extract each mcpServers entry: "<name> <transport> <url>"
+		while IFS=$'\t' read -r mcp_name transport url; do
+			[[ -z "$mcp_name" || -z "$url" ]] && continue
+			if [[ "$transport" == "http" ]]; then
+				log_verbose "Plugin $plugin_name declares MCP $mcp_name ($url)"
+				add_mcp_http "$mcp_name" "$url"
+			else
+				log_verbose "Plugin $plugin_name: MCP $mcp_name transport=$transport — skipping (http only)"
+			fi
+		done < <(jq -r '
+			.mcpServers // {} |
+			to_entries[] |
+			[.key, (.value.transport // "http"), (.value.url // "")] |
+			@tsv
+		' "$plugin_json" 2>/dev/null)
+	done < <(find "$HOME/.claude/plugins/cache" -name "plugin.json" -not -path "*/.git/*" 2>/dev/null)
+else
+	log_verbose "python3 or jq not found — skipping plugin MCP auto-registration"
+fi
+
+# ───────────────────────────────────────────────────────────────────
 # Step 10: Write settings.json (merge — preserves existing keys)
 # ───────────────────────────────────────────────────────────────────
 log_verbose "Merging plugins and env vars into settings.json"
