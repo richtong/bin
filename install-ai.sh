@@ -310,12 +310,41 @@ EOF
 
 	# tne-engine-worker: persistent Temporal worker via brew services (r-cto-dev129)
 	# Tap + formula ship the service descriptor; brew services start handles LaunchAgent/systemd.
+	# TNE_ENGINE_DIR override: points worker at the live monorepo checkout (always current) instead
+	# of the libexec snapshot (stale after any engine change). Injected via launchd override plist.
 	if ! brew list tne-engine-worker &>/dev/null 2>&1; then
 		brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
 		brew install --HEAD tne-ai/tne-tap/tne-engine-worker 2>/dev/null || log_warning "tne-engine-worker install failed — worker will start transiently at session start"
 	fi
-	if brew list tne-engine-worker &>/dev/null 2>&1 && ! brew services list | grep -q "tne-engine-worker.*started"; then
-		brew services start tne-engine-worker 2>/dev/null || true
+	if brew list tne-engine-worker &>/dev/null 2>&1; then
+		# Write launchd override plist — idempotent, overwritten on each install run.
+		# Sets TNE_ENGINE_DIR so the brew service uses the live checkout, not libexec.
+		# macOS launchd merges override plists on top of the formula's generated plist.
+		_OVR_DIR="$HOME/Library/LaunchAgents"
+		_OVR_FILE="$_OVR_DIR/homebrew.mxcl.tne-engine-worker.plist.override"
+		_ENGINE_DIR="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}/plugins/tne/engine"
+		mkdir -p "$_OVR_DIR"
+		cat >"$_OVR_FILE" <<-PLIST
+			<?xml version="1.0" encoding="UTF-8"?>
+			<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+			<plist version="1.0">
+			<dict>
+			    <key>Label</key>
+			    <string>homebrew.mxcl.tne-engine-worker</string>
+			    <key>EnvironmentVariables</key>
+			    <dict>
+			        <key>TNE_ENGINE_DIR</key>
+			        <string>$_ENGINE_DIR</string>
+			    </dict>
+			</dict>
+			</plist>
+		PLIST
+		unset _OVR_DIR _OVR_FILE _ENGINE_DIR
+		if ! brew services list | grep -q "tne-engine-worker.*started"; then
+			brew services start tne-engine-worker 2>/dev/null || true
+		else
+			brew services restart tne-engine-worker 2>/dev/null || true
+		fi
 	fi
 
 	# cooldowns: 7-day supply-chain defense per r-ciso94-supply-chain-cooldown.
@@ -336,16 +365,6 @@ EOF
 	PYTHON_PACKAGE+=(
 
 	)
-
-	# tne-engine-worker: persistent Temporal worker via brew services (r-cto-dev129)
-	# Tap + formula ship the service descriptor; brew services start handles LaunchAgent/systemd.
-	if ! brew list tne-engine-worker &>/dev/null 2>&1; then
-		brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
-		brew install --HEAD tne-ai/tne-tap/tne-engine-worker 2>/dev/null || log_warning "tne-engine-worker install failed — worker will start transiently at session start"
-	fi
-	if brew list tne-engine-worker &>/dev/null 2>&1 && ! brew services list | grep -q "tne-engine-worker.*started"; then
-		brew services start tne-engine-worker 2>/dev/null || true
-	fi
 
 	PYTHON_PACKAGE+=(
 		# cio ExternalSystem adapter SDKs (cio21-27 skills — r-cio91 domain)
