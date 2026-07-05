@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # vim: set noet ts=4 sw=4:
 #
-## Install and configure LiteLLM proxy as a launchd-managed service.
+## Install and configure LiteLLM proxy (brew formula + config; Pattern C).
 ##
 ## Owns everything that must happen ONCE at install time:
 ##   1. Seeds ~/.config/litellm/config.yaml from repo template
 ##   2. Merges provider model_list entries (PROVIDERS list)
 ##   3. Adds lls/* llama-server entries (from LM Studio GGUF models)
 ##   4. Ensures PostgreSQL DB exists (spend tracking + Prisma)
-##   5. Runs Prisma generate + db push (once, stamped)
-##   6. Writes ~/Library/LaunchAgents/ai.tne.litellm.plist
-##   7. Loads plist via launchctl
+##   5. Installs litellm via tne-ai/tne-tap brew formula + Prisma db push (stamped)
+##   6. Writes litellm-start.sh from api-keys.yaml
+##
+## litellm is NOT a brew service (r-cto-ops92 Pattern C): it needs interactive
+## 1Password secrets that a launchd agent cannot resolve at login. It is launched
+## foreground by start-ai.sh → litellm-start.sh from a shell whose .envrc has
+## resolved op:// via op inject (r-cto-dev154).
 ##
 ## After running, `make litellm` in include.ai.mk is a thin start-only wrapper.
 ##
@@ -36,7 +40,7 @@ while getopts "hdvf" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Install and configure LiteLLM proxy (config, Prisma, LaunchAgent)
+			Install and configure LiteLLM proxy (brew formula, config, Prisma)
 			usage: $SCRIPTNAME [ flags ]
 			flags:
 			       -h help
@@ -235,28 +239,35 @@ else
 	log_warning "psql not found — skipping DB creation (install postgresql via brew)"
 fi
 
-# ── 5. Prisma generate + db push (stamped) ───────────────────────────────────
-# WHY venv Python: litellm uses Prisma Client Python inside its pipx venv.
-# Running system prisma writes to the wrong env — always use the venv's prisma.
-# Step 5a: inject prisma into the litellm venv so python -m prisma is available.
-if command -v litellm >/dev/null 2>&1; then
-	if ! pipx list | grep -q "^package litellm" 2>/dev/null; then
-		log_warning "litellm not in pipx — skipping prisma inject"
-	elif ! pipx runpip litellm show prisma >/dev/null 2>&1; then
-		log_verbose "injecting prisma into litellm venv"
-		pipx inject litellm prisma
-	else
-		log_verbose "prisma already injected in litellm venv"
+# ── 5. Install litellm via brew + Prisma db push (stamped) ───────────────────
+# r-cto-dev104 Law VII: litellm is installed from the tne-ai/tne-tap Homebrew
+# formula, never pipx (a pipx litellm on a newer Python shadowed the brew binary
+# and broke the proxy). The formula installs litellm[proxy] + prisma + mlflow
+# into its own libexec venv and runs `prisma generate` in post_install, so we
+# only need `prisma db push` here to create the spend-tracking DB schema.
+if ! command -v brew >/dev/null 2>&1; then
+	log_warning "brew not found — cannot install litellm (install Homebrew first)"
+else
+	brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
+	brew trust tne-ai/tne-tap 2>/dev/null || true
+	if ! brew list --formula 2>/dev/null | grep -qx litellm; then
+		log_verbose "installing litellm via brew (tne-ai/tne-tap)"
+		brew install tne-ai/tne-tap/litellm || log_warning "litellm brew install failed"
 	fi
 fi
-if command -v litellm >/dev/null 2>&1; then
-	_venv=$(pipx environment --value PIPX_LOCAL_VENVS 2>/dev/null)/litellm
+
+# WHY the brew venv: litellm uses Prisma Client Python inside its brew libexec
+# venv. Always use that venv's prisma — never a system/pipx one.
+_litellm_cellar="$(brew --cellar litellm 2>/dev/null)/$(brew list --versions litellm 2>/dev/null | awk '{print $2}')"
+_venv="$_litellm_cellar/libexec/venv"
+if [[ -x "$_venv/bin/prisma" ]]; then
 	_schema=$(echo "$_venv"/lib/python*/site-packages/litellm/proxy/schema.prisma)
 	if [[ -f "$_schema" ]]; then
 		_schema_hash=$(md5 -q "$_schema" 2>/dev/null || md5sum "$_schema" 2>/dev/null | awk '{print $1}')
 		if [[ "$(cat "$PRISMA_STAMP" 2>/dev/null)" != "$_schema_hash" ]]; then
-			log_verbose "prisma generate (schema changed or first run)"
-			PATH="$_venv/bin:$PATH" "$_venv/bin/python" -m prisma generate --schema "$_schema"
+			log_verbose "prisma db push (schema changed or first run)"
+			# generate is done by the formula post_install; ensure it, then push the DB.
+			PATH="$_venv/bin:$PATH" "$_venv/bin/python" -m prisma generate --schema "$_schema" || true
 			DATABASE_URL="${DATABASE_URL:-postgresql://$USER@localhost/$LITELLM_DB}" \
 				PATH="$_venv/bin:$PATH" "$_venv/bin/prisma" db push --schema "$_schema" --accept-data-loss
 			mkdir -p "$(dirname "$PRISMA_STAMP")" && echo "$_schema_hash" >"$PRISMA_STAMP"
@@ -265,10 +276,10 @@ if command -v litellm >/dev/null 2>&1; then
 			log_verbose "Prisma schema unchanged — skipping"
 		fi
 	else
-		log_warning "Prisma schema not found — litellm may not be installed yet"
+		log_warning "Prisma schema not found in brew venv — litellm may not be installed"
 	fi
 else
-	log_warning "litellm not installed — skipping Prisma setup (run: make litellm-install)"
+	log_warning "litellm brew venv prisma not found — skipping Prisma DB setup"
 fi
 
 # ── 5b. Write litellm-start.sh from api-keys.yaml (single source of truth) ──────
@@ -299,13 +310,13 @@ else
 	log_warning "api-keys.yaml or yq not found — litellm-start.sh not updated"
 fi
 
-# ── 6. Service lifecycle — managed by brew services (r-cto-ops92 Pattern B) ───
-# The LaunchAgent plist is generated by the litellm formula service do block.
-# op-launcher resolves secrets via 1Password at launchd boot.
-# Use: brew services start tne-ai/tne-tap/litellm
+# ── 6. Service lifecycle — foreground via start-ai.sh (r-cto-ops92 Pattern C) ─
+# litellm is NOT a brew service: it needs interactive 1Password secrets a
+# launchd agent cannot resolve at login. It runs foreground from start-ai.sh →
+# litellm-start.sh, whose .envrc resolves op:// via op inject (r-cto-dev154).
 LOG_DIR="${TNE_LOG_DIR:-${WS_DIR:-$HOME/ws}/logs}"
 mkdir -p "$LOG_DIR"
-log_verbose "Service managed by brew services — run: brew services start tne-ai/tne-tap/litellm"
+log_verbose "litellm runs foreground — start with: bash start-ai.sh (or make ai)"
 
 # ── 8. Post-install verification ──────────────────────────────────────────────
 log_verbose "litellm-install.sh: running post-install checks"

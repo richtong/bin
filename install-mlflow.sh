@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
 # vim: set noet ts=4 sw=4:
 #
-## Install and configure MLflow tracking server as a launchd-managed service.
+## Install and configure MLflow tracking server as a brew-managed service.
 ##
 ## Owns everything that must happen ONCE at install time:
-##   1. Installs mlflow via uv tool install (idempotent)
-##   2. Injects mlflow into the litellm pipx venv (for success_callback)
-##   3. Creates $TNE_DB_DIR parent directory
-##   4. Writes ~/Library/LaunchAgents/ai.tne.mlflow.plist
-##   5. Loads plist via launchctl
-##   6. Post-install verify: curl http://localhost:5001/health
+##   1. Installs mlflow via the tne-ai/tne-tap Homebrew formula (r-cto-dev104
+##      Law VII: brew owns anything with a formula; r-cto-ops92 Pattern B).
+##      mlflow is imported into litellm at runtime from litellm's own brew venv
+##      (the tap litellm formula installs mlflow), so no pipx inject is needed.
+##   2. Creates $TNE_DB_DIR parent directory
+##   3. Starts the service via `brew services` (the formula owns the plist)
+##   4. Post-install verify: curl http://localhost:5001/health
 ##
 ## After running, `make mlflow` is a thin start-only wrapper.
 ##
@@ -65,94 +66,49 @@ shift $((OPTIND - 1))
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh
 
-# -- 1. Install mlflow via uv tool ---------------------------------------------
-log_verbose "install-mlflow: installing mlflow via uv tool"
-if ! command -v uv >/dev/null 2>&1; then
-	log_warning "uv not found -- skipping mlflow install (install uv first)"
+# -- 1. Install mlflow via the tne-ai/tne-tap Homebrew formula -----------------
+# r-cto-dev104 Law VII: brew owns anything with a formula — never uv tool /
+# pipx (they shadow the brew binary under mise). r-cto-ops92 Pattern B: mlflow
+# is a secret-free brew service.
+log_verbose "install-mlflow: installing mlflow via tne-ai/tne-tap"
+if ! command -v brew >/dev/null 2>&1; then
+	log_warning "brew not found -- skipping mlflow install (install Homebrew first)"
 	exit 1
 fi
-
-if command -v mlflow >/dev/null 2>&1 && ! $FORCE; then
-	log_verbose "mlflow already installed at $(command -v mlflow) -- skipping uv tool install"
+brew tap tne-ai/tne-tap git@github.com:tne-ai/homebrew-tne-tap 2>/dev/null || true
+brew trust tne-ai/tne-tap 2>/dev/null || true
+if brew list --formula 2>/dev/null | grep -qx mlflow && ! $FORCE; then
+	log_verbose "mlflow already installed via brew -- skipping"
 else
-	log_verbose "running: uv tool install mlflow"
-	uv tool install mlflow
-	log_verbose "mlflow installed"
+	if $FORCE; then
+		brew reinstall tne-ai/tne-tap/mlflow || log_warning "mlflow brew reinstall failed"
+	else
+		brew install tne-ai/tne-tap/mlflow || log_warning "mlflow brew install failed"
+	fi
+	log_verbose "mlflow installed via brew"
 fi
 
-# -- 2. Inject mlflow into litellm pipx venv -----------------------------------
-log_verbose "install-mlflow: injecting mlflow into litellm venv (for success_callback)"
-if ! command -v pipx >/dev/null 2>&1; then
-	log_warning "pipx not found -- skipping mlflow injection into litellm venv"
-elif ! pipx list 2>/dev/null | grep -q "^package litellm"; then
-	log_warning "litellm not in pipx -- skipping mlflow inject (run litellm-install.sh first)"
-elif pipx runpip litellm show mlflow >/dev/null 2>&1; then
-	log_verbose "mlflow already injected in litellm venv"
-else
-	log_verbose "injecting mlflow into litellm venv"
-	pipx inject litellm mlflow
-	log_verbose "mlflow injected into litellm venv"
-fi
+# NOTE: no pipx inject. litellm imports mlflow from ITS OWN brew venv — the tap
+# litellm formula installs mlflow into libexec/venv for the success_callback.
 
-# -- 3. Create DB and artifact directories -------------------------------------
+# -- 2. Create DB and artifact directories -------------------------------------
 log_verbose "install-mlflow: creating DB directory $TNE_DB_DIR"
 mkdir -p "$TNE_DB_DIR"
 mkdir -p "$TNE_DB_DIR/mlflow-artifacts"
+mkdir -p "$LOG_DIR"
 log_verbose "DB directory ready: $TNE_DB_DIR"
 
-# -- 4. Write LaunchAgent plist ------------------------------------------------
-PLIST_DIR="$HOME/Library/LaunchAgents"
-PLIST="$PLIST_DIR/ai.tne.mlflow.plist"
-MLFLOW_BIN="${MLFLOW_BIN:-$(command -v mlflow 2>/dev/null || echo "$HOME/.local/bin/mlflow")}"
-mkdir -p "$PLIST_DIR" "$LOG_DIR"
-
-if [[ ! -f "$PLIST" ]] || $FORCE; then
-	cat >"$PLIST" <<PLIST_EOF
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-  <key>KeepAlive</key><true/>
-  <key>Label</key><string>ai.tne.mlflow</string>
-  <key>RunAtLoad</key><true/>
-  <key>EnvironmentVariables</key>
-  <dict>
-    <key>PATH</key><string>/opt/homebrew/bin:$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin</string>
-    <key>HOME</key><string>$HOME</string>
-  </dict>
-  <key>ProgramArguments</key>
-  <array>
-    <string>$MLFLOW_BIN</string>
-    <string>server</string>
-    <string>--host</string><string>127.0.0.1</string>
-    <string>--port</string><string>${MLFLOW_PORT}</string>
-    <string>--backend-store-uri</string><string>sqlite:///$HOME/ws/db/mlflow.db</string>
-    <string>--default-artifact-root</string><string>$HOME/ws/db/mlflow-artifacts</string>
-  </array>
-  <key>StandardErrorPath</key><string>$LOG_DIR/mlflow.log</string>
-  <key>StandardOutPath</key><string>$LOG_DIR/mlflow.log</string>
-</dict>
-</plist>
-PLIST_EOF
-	log_verbose "Wrote LaunchAgent plist: $PLIST"
+# -- 3. Start the service via brew services (the formula owns the plist) -------
+# r-cto-ops92 Pattern B: the formula's `service do` block owns the launchd plist;
+# we never hand-write ~/Library/LaunchAgents/*.plist.
+if $FORCE; then
+	brew services restart tne-ai/tne-tap/mlflow 2>&1 | tail -1 || log_warning "mlflow brew services restart failed"
 else
-	log_verbose "LaunchAgent plist already exists (use -f to force rewrite)"
+	brew services start tne-ai/tne-tap/mlflow 2>&1 | tail -1 || log_warning "mlflow brew services start failed"
 fi
+log_verbose "mlflow service started via brew services"
 
-# -- 5. Load via launchctl -----------------------------------------------------
-if launchctl list ai.tne.mlflow >/dev/null 2>&1; then
-	log_verbose "ai.tne.mlflow already loaded"
-	if $FORCE; then
-		launchctl unload -F "$PLIST" 2>/dev/null || true
-		launchctl load -F "$PLIST"
-		log_verbose "Reloaded ai.tne.mlflow (force)"
-	fi
-else
-	launchctl load -F "$PLIST"
-	log_verbose "Loaded ai.tne.mlflow -- mlflow starts now and on every login"
-fi
-
-# -- 6. Post-install verification ----------------------------------------------
+# -- 4. Post-install verification ----------------------------------------------
 log_verbose "install-mlflow.sh: running post-install checks"
 _ok=true
 sleep 2
@@ -170,4 +126,4 @@ else
 	log_warning "install-mlflow.sh: mlflow not yet ready -- check logs at $LOG_DIR/mlflow.log"
 fi
 
-log_verbose "install-mlflow.sh complete -- DB: $TNE_DB_DIR/mlflow.db, service: ai.tne.mlflow"
+log_verbose "install-mlflow.sh complete -- DB: $TNE_DB_DIR/mlflow.db, service: brew services (tne-ai/tne-tap/mlflow)"

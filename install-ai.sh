@@ -293,16 +293,18 @@ EOF
 		"crawl4ai[all]"        # crwl https://tongfamily.com --deep-crawl bfs --max-pages 10
 		"huggingface_hub[cli]" # download huggingface models
 		kimi-cli               # Moonshot AI Kimi Code CLI agent (command: kimi)
-		"litellm[proxy]"       # litellm proxy: cost routing, caching, fallback chains
-		"routellm[serve]"      # RouteLLM: learned router (query difficulty → model selection)
-		mlflow                 # MLflow tracking server — AI CLI token usage dashboard (:5001)
-		mcpo                   # openAPI/swagger interface to mcp servers using claude-desktop.json
-		"mcp[cli]"             # cli for mcp for managing claude-desktop.json (not for roo code)
-		mlx                    # Apple silicon optimized LMM
-		mlx_lm                 # mlx_lm.server to serve mlx
-		open-interpreter       # let's LLMs run code locally
-		"docling-serve[ui]"    # docling
-		kaggle                 # download kaggle data make sure
+		# litellm[proxy] — installed via brew (tne-ai/tne-tap) in litellm-install.sh.
+		# r-cto-dev104 Law VII: brew owns anything with a formula; a pipx litellm on
+		# a newer Python shadowed the brew install and broke the proxy. Not pipx.
+		"routellm[serve]" # RouteLLM: learned router (query difficulty → model selection)
+		# mlflow — installed via brew (tne-ai/tne-tap) in install-mlflow.sh (Law VII).
+		mcpo                # openAPI/swagger interface to mcp servers using claude-desktop.json
+		"mcp[cli]"          # cli for mcp for managing claude-desktop.json (not for roo code)
+		mlx                 # Apple silicon optimized LMM
+		mlx_lm              # mlx_lm.server to serve mlx
+		open-interpreter    # let's LLMs run code locally
+		"docling-serve[ui]" # docling
+		kaggle              # download kaggle data make sure
 		# temporalio: in engine/pyproject.toml, installed via uv sync (not pipx)
 	)
 
@@ -436,14 +438,10 @@ for package in "${PYTHON_PACKAGE[@]+"${PYTHON_PACKAGE[@]}"}"; do
 	pipx_install ${PYTHON_PACKAGE_FLAG[$package]:-} "$package"
 done
 
-# mlflow is installed standalone (above) AND injected into the litellm venv so
-# litellm's success_callback: mlflow can import it at runtime without a ModuleNotFoundError.
-if pipx list | grep -q "^package litellm"; then
-	log_verbose "pipx inject litellm mlflow — makes mlflow importable inside litellm venv"
-	pipx inject litellm mlflow
-	log_verbose "pipx inject litellm prisma — needed for spend tracking DB"
-	pipx inject litellm prisma
-fi
+# litellm + mlflow are brew-installed (tne-ai/tne-tap) by litellm-install.sh /
+# install-mlflow.sh. The tap litellm formula installs mlflow + prisma INTO its
+# own venv, so litellm's success_callback: mlflow and the prisma spend-tracking
+# DB work with no pipx inject. r-cto-dev104 Law VII.
 
 # guard: DMG_PACKAGE only populated inside "if in_os mac", unset on non-Mac
 for download in "${DMG_PACKAGE[@]+"${DMG_PACKAGE[@]}"}"; do
