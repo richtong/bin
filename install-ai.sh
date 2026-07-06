@@ -162,6 +162,11 @@ PACKAGE+=(
 	bats-core # Bash Automated Testing System — shell script unit tests (r-cco91-shell-testing)
 	syft      # SBOM generator (Anchore) — Software Bill of Materials in SPDX/CycloneDX for cto22 brownfield SBOM scan
 	trivy     # Vulnerability scanner (Aqua) — CVE/secrets/misconfig scan for cto24 brownfield security posture
+	# Moved from pipx PYTHON_PACKAGE — brew owns anything with a formula and no
+	# pipx-inject plugin model (r-cto-dev104 Law VII).
+	huggingface-cli # hf.co model/dataset downloads
+	mlx             # Apple-silicon-optimized ML runtime
+	mlx-lm          # mlx_lm.server to serve mlx models
 	# zed                     # yet another ai editor
 
 )
@@ -290,18 +295,19 @@ EOF
 	PYTHON_PACKAGE+=(
 		# open-webui  ## deprecating use of open-webui/ollama, use lm-studio instead
 		# civitai-models-manager # download image generation models use comfy instead
-		"crawl4ai[all]"        # crwl https://tongfamily.com --deep-crawl bfs --max-pages 10
-		"huggingface_hub[cli]" # download huggingface models
-		kimi-cli               # Moonshot AI Kimi Code CLI agent (command: kimi)
+		"crawl4ai[all]" # crwl https://tongfamily.com --deep-crawl bfs --max-pages 10
+		# huggingface_hub, mlx, mlx_lm — moved to the brew PACKAGE array below
+		# (huggingface-cli, mlx, mlx-lm). r-cto-dev104 Law VII: brew owns anything
+		# with a formula; these have no pipx-inject plugin model, so no reason to
+		# keep them on pipx (shadow risk under mise).
+		kimi-cli # Moonshot AI Kimi Code CLI agent (command: kimi)
 		# litellm[proxy] — installed via brew (tne-ai/tne-tap) in litellm-install.sh.
 		# r-cto-dev104 Law VII: brew owns anything with a formula; a pipx litellm on
 		# a newer Python shadowed the brew install and broke the proxy. Not pipx.
 		"routellm[serve]" # RouteLLM: learned router (query difficulty → model selection)
 		# mlflow — installed via brew (tne-ai/tne-tap) in install-mlflow.sh (Law VII).
 		mcpo                # openAPI/swagger interface to mcp servers using claude-desktop.json
-		"mcp[cli]"          # cli for mcp for managing claude-desktop.json (not for roo code)
-		mlx                 # Apple silicon optimized LMM
-		mlx_lm              # mlx_lm.server to serve mlx
+		"mcp[cli]"          # cli for mcp for managing claude-desktop.json (no brew formula — pipx)
 		open-interpreter    # let's LLMs run code locally
 		"docling-serve[ui]" # docling
 		kaggle              # download kaggle data make sure
