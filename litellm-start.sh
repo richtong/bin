@@ -29,8 +29,9 @@ _REQUIRED_SECRETS=(
 	LITELLM_MASTER_KEY
 	SAMBANOVA_API_KEY
 	CLIPROXYAPI_KEY
-	LM_STUDIO_API_TOKEN
 )
+# LM_STUDIO_API_TOKEN: LM Studio accepts any non-empty string — default to placeholder
+export LM_STUDIO_API_TOKEN="${LM_STUDIO_API_TOKEN:-lm-studio}"
 for _var in "${_REQUIRED_SECRETS[@]}"; do
 	_val="${!_var:-}"
 	[[ -z "$_val" ]] && {
