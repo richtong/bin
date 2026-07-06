@@ -37,8 +37,8 @@ PIPENV="${PIPENV:-false}"
 POETRY="${POETRY:-true}"
 UV="${UV:-true}"
 
-NEW_PYTHON="${NEW_PYTHON:-@3.12}"
-OLD_PYTHON="${OLD_PYTHON:-@3.11}"
+NEW_PYTHON="${NEW_PYTHON:-@3.13}"
+OLD_PYTHON="${OLD_PYTHON:-@3.12}"
 PYTHON_VERSION="${PYTHON_VERSION:-$NEW_PYTHON}"
 # PYENV removed - use mise for per-project python version management
 OPTIND=1
