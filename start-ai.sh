@@ -33,8 +33,10 @@
 set -uo pipefail && SCRIPTNAME="${BASH_SOURCE[0]}"
 SCRIPTNAME="$(basename "$SCRIPTNAME")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
-DEBUGGING="${DEBUGGING:-false}"
-VERBOSE="${VERBOSE:-false}"
+# Exported so child scripts (litellm-install.sh, etc.) inherit the same
+# verbosity/debug state — the lib-debug.sh convention is env-var based.
+export DEBUGGING="${DEBUGGING:-false}"
+export VERBOSE="${VERBOSE:-false}"
 QUIET="${QUIET:-false}"
 export FLAGS="${FLAGS:-""}"
 
@@ -56,6 +58,7 @@ MLFLOW_DIR="${TNE_DB_DIR}/mlflow"
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 LITELLM_DB="${LITELLM_DB:-litellm}"
 LITELLM_START="${LITELLM_START:-$SCRIPT_DIR/litellm-start.sh}"
+LITELLM_INSTALL="${LITELLM_INSTALL:-$SCRIPT_DIR/litellm-install.sh}"
 
 MODE="start"
 OPTIND=1
@@ -202,6 +205,22 @@ start_litellm() {
 		log_skip "litellm"
 		return 0
 	fi
+
+	# Regenerate config before starting — the litellm config is a derived
+	# artifact (r-cdao7), not persistent state. Provider endpoint/model
+	# migrations (e.g. Moonshot .cn→.ai) drift the live config until it is
+	# regenerated; doing it here means every start-ai.sh picks up the current
+	# provider table. litellm-install.sh is idempotent (skips brew when
+	# installed, prisma when stamped) and catches probe failures (r-cto-dev162),
+	# so this is cheap and safe. Non-fatal: a stale config still starts.
+	if [[ -x "$LITELLM_INSTALL" ]]; then
+		log_verbose "start-ai: regenerating litellm config via litellm-install.sh"
+		# litellm-install.sh logs via the shared log_* framework; let its output
+		# flow through rather than capturing a bespoke file. Non-fatal on failure.
+		"$LITELLM_INSTALL" ${VERBOSE:+-v} ||
+			log_warning "litellm config regen reported issues — starting with existing config"
+	fi
+
 	# Kill stale processes
 	lsof -ti :"$LITELLM_PORT" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
 	pkill -f "bin/litellm" 2>/dev/null || true
