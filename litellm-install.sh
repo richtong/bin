@@ -102,8 +102,8 @@ config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_experiment_name' '"ai-u
 
 # ── 2. Provider model_list entries ────────────────────────────────────────────
 ai_resolve_model_names
-_QWEN="${AI_MODEL_DASHSCOPE_LATEST:-qwen-plus}"
-_QWEN_FLASH="${AI_MODEL_DASHSCOPE_FLASH:-qwen-flash}"
+_QWEN="${AI_MODEL_DASHSCOPE_LATEST:-qwen3.6-plus}"
+_QWEN_FLASH="${AI_MODEL_DASHSCOPE_FLASH:-qwen3.6-flash}"
 _KIMI="${AI_MODEL_KIMI_LATEST:-kimi-k2.6}"
 _GLM="${AI_MODEL_Z_AI_LATEST:-glm-4.7}"
 _GLM_FLASH="${AI_MODEL_Z_AI_FLASH:-glm-4.5-flash}"
