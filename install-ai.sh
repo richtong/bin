@@ -632,6 +632,53 @@ log_verbose "LiteLLM config + Prisma + LaunchAgent moved to litellm-install.sh"
 # shellcheck disable=SC1091
 "$SCRIPT_DIR/litellm-install.sh" ${FLAGS:+"$FLAGS"}
 
+# ── svc-graph: build Node/TypeScript graph service from sys submodule ────────
+# svc-graph lives at sys/svc-graph; start-ai.sh launches it on port 8002.
+# This step ensures the submodule is checked out and dist/ is built so
+# start-ai.sh can find it on first run without manual npm steps.
+install_svc_graph() {
+	local _sys_dir="${WS_DIR:-$HOME/ws}/git/src/sys"
+	local _svc_dir="$_sys_dir/svc-graph"
+
+	# Init submodule if directory is empty (no package.json yet)
+	if [[ ! -f "$_svc_dir/package.json" ]]; then
+		log_verbose "svc-graph submodule not initialized — running git submodule update --init"
+		git -C "$_sys_dir" submodule update --init svc-graph 2>/dev/null ||
+			{
+				log_warning "svc-graph submodule init failed — skipping build"
+				return 0
+			}
+	fi
+
+	command -v npm >/dev/null 2>&1 ||
+		{
+			log_warning "npm not found — skipping svc-graph build"
+			return 0
+		}
+
+	# Install deps if node_modules absent
+	if [[ ! -d "$_svc_dir/node_modules" ]]; then
+		log_verbose "svc-graph: running npm install"
+		npm --prefix "$_svc_dir" install 2>/dev/null ||
+			{
+				log_warning "svc-graph npm install failed — skipping build"
+				return 0
+			}
+		# Approve install scripts for @ladybugdb/core (LadybugDB native bindings)
+		npm --prefix "$_svc_dir" approve-scripts @ladybugdb/core 2>/dev/null || true
+	fi
+
+	# Build TypeScript → dist/ if not already built
+	if [[ ! -d "$_svc_dir/dist" ]]; then
+		log_verbose "svc-graph: running npm run build"
+		npm --prefix "$_svc_dir" run build 2>/dev/null ||
+			log_warning "svc-graph build failed — start-ai.sh will build on first launch"
+	else
+		log_verbose "svc-graph dist/ already built — skipping"
+	fi
+}
+install_svc_graph
+
 # ── LM Studio API token (Private vault — per-user generated credential) ──────
 # LM Studio's localhost server accepts any API key when auth is disabled (default).
 # We generate a stable UUID and store it in 1Password so litellm-start.sh can
