@@ -1,0 +1,379 @@
+#!/usr/bin/env bash
+# vim: set noet ts=4 sw=4:
+#
+## Sync LiteLLM model_list with live provider catalogs.
+##
+## Called by start-ai.sh on every start (7-day cache makes it a no-op when fresh).
+## Also callable directly: litellm-sync.sh [-f] [-l] [-s providers]
+##
+## Modes (default: sync):
+##   sync   — query provider APIs, upsert new models into LITELLM_CFG (7-day cached)
+##   list   — print models available from each provider and what is in LITELLM_CFG
+##   force  — sync bypassing the 7-day cache (always queries live APIs)
+##
+## @author Rich Tong
+## @returns 0 on success
+#
+set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
+DEBUGGING="${DEBUGGING:-false}"
+VERBOSE="${VERBOSE:-false}"
+FORCE="${FORCE:-false}"
+export FLAGS="${FLAGS:-""}"
+
+MODE="${MODE:-sync}"                                              # sync | list | force
+MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon)}" # regex — models matching this are never added
+PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,glm,sambanova}"
+LITELLM_PORT="${LITELLM_PORT:-4000}"
+CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
+TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
+
+OPTIND=1
+while getopts "hdvflFs:" opt; do
+	case "$opt" in
+	h)
+		cat <<-EOF
+			Sync LiteLLM model_list with live provider catalogs.
+			usage: $SCRIPTNAME [ flags ]
+			flags:
+			       -h help
+			       -d $($DEBUGGING && echo "no ")debugging
+			       -v $($VERBOSE && echo "not ")verbose
+			       -f $($FORCE && echo "do not ")force refresh (bypass 7-day cache)
+			       -l list available models only (no config changes)
+			       -s <providers>  comma-separated provider list (default: $PROVIDERS)
+		EOF
+		exit 0
+		;;
+	d)
+		DEBUGGING="$($DEBUGGING && echo false || echo true)"
+		export DEBUGGING
+		;&
+	v)
+		VERBOSE="$($VERBOSE && echo false || echo true)"
+		export VERBOSE
+		if $VERBOSE; then export FLAGS+=" -v "; fi
+		;;
+	f)
+		FORCE=true
+		MODE=force
+		;;
+	l)
+		MODE=list
+		;;
+	s)
+		PROVIDERS="$OPTARG"
+		;;
+	*)
+		echo "no flag -$opt"
+		;;
+	esac
+done
+shift $((OPTIND - 1))
+# shellcheck disable=SC1091
+if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
+source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh lib-ai.sh
+
+LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
+
+if [[ ! -f "$LITELLM_CFG" ]]; then
+	log_warning "LITELLM_CFG not found: $LITELLM_CFG — run litellm-install.sh first"
+	exit 1
+fi
+if ! command -v yq >/dev/null 2>&1; then
+	log_warning "yq not found — skipping model sync"
+	exit 1
+fi
+
+# ── MODE=list / MODE=force ────────────────────────────────────────────────────
+if [[ "$MODE" == "force" ]]; then
+	AI_MODEL_CACHE_TTL_DAYS=0
+	export AI_MODEL_CACHE_TTL_DAYS
+	log_verbose "install-litellm-sync: forcing live provider queries (cache bypass)"
+fi
+
+# ── 1. Three-level model resolution ──────────────────────────────────────────
+# Level 1 — pattern match against live /models endpoint.
+# _discover_model URL KEY_VAR PATTERN — queries URL, greps by PATTERN, returns newest.
+# Prints the model ID; returns 1 on any failure so callers can fall back silently.
+_discover_model() {
+	local url="$1" key_var="$2" pattern="$3"
+	local key="${!key_var:-}"
+	[[ -z "$key" ]] && return 1
+	local id
+	id=$(curl -sf --max-time 5 "$url" -H "Authorization: Bearer $key" |
+		python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null |
+		grep -E "$pattern" | sort | tail -1) || return 1
+	[[ -n "$id" ]] && echo "$id" || return 1
+}
+
+# Level 2 — LLM judge: read llm.yaml to find cheapest available model, invoke it
+# to classify the tier. Validates result against live model list.
+_llm_judge_tier() {
+	local key_name="$1" model_list="$2" tier="$3"
+	local llm_yaml="${LIB_DIR:-$HOME/ws/git/src/lib}/llm.yaml"
+	[[ ! -f "$llm_yaml" ]] && {
+		log_verbose "litellm-sync: llm.yaml not found, skipping judge"
+		return 1
+	}
+
+	# Find first cost-leader model in llm.yaml whose key is set
+	local judge_model="" judge_kind="" judge_base="" judge_key_env=""
+	while IFS= read -r mname; do
+		local jkind jkenv
+		jkind=$(yq ".models.\"${mname}\".route.kind" "$llm_yaml" 2>/dev/null)
+		jkenv=$(yq ".models.\"${mname}\".route.auth_token_env" "$llm_yaml" 2>/dev/null)
+		[[ "$jkenv" == "null" || -z "${!jkenv:-}" ]] && continue
+		judge_model=$(yq ".models.\"${mname}\".route.model_id" "$llm_yaml" 2>/dev/null)
+		judge_base=$(yq ".models.\"${mname}\".route.base_url" "$llm_yaml" 2>/dev/null)
+		judge_kind="$jkind"
+		judge_key_env="$jkenv"
+		break
+	done < <(yq '.models | to_entries | .[] | select(.value.tier == "cost-leader") | .key' "$llm_yaml" 2>/dev/null)
+
+	[[ -z "$judge_model" || "$judge_model" == "null" ]] && {
+		log_verbose "litellm-sync: no cost-leader judge available"
+		return 1
+	}
+	log_verbose "litellm-sync: using judge $judge_model ($judge_kind) for $key_name.$tier"
+
+	local prompt="Provider key: $key_name. Available model IDs (one per line): $model_list. Which model ID is the '$tier' tier? Reply with only the exact model ID, nothing else."
+	local result=""
+
+	if [[ "$judge_kind" == "native" ]]; then
+		result=$(claude -p --model "$judge_model" "$prompt" 2>/dev/null | tr -d '[:space:]') || true
+	elif [[ "$judge_kind" == "vendor_anthropic" ]]; then
+		local key="${!judge_key_env}"
+		local base="${judge_base%/messages}"
+		result=$(curl -sf --max-time 15 "$base/messages" \
+			-H "Content-Type: application/json" \
+			-H "x-api-key: $key" \
+			-H "anthropic-version: 2023-06-01" \
+			-d "{\"model\":\"$judge_model\",\"max_tokens\":32,\"messages\":[{\"role\":\"user\",\"content\":\"$prompt\"}]}" |
+			python3 -c "import sys,json; print(json.load(sys.stdin)['content'][0]['text'].strip())" 2>/dev/null) || true
+	fi
+
+	# Validate: result must be one of the listed model IDs
+	if [[ -n "$result" ]] && echo "$model_list" | grep -qxF "$result"; then
+		echo "$result"
+		return 0
+	fi
+	return 1
+}
+
+# On judge success, update the default in api-keys.yaml so next run has a better seed.
+_learn_default() {
+	local api_keys="$1" key_name="$2" tier="$3" model_id="$4"
+	yq -i ".${key_name}.tiers.${tier}.default = \"${model_id}\"" "$api_keys" 2>/dev/null || true
+	log_verbose "litellm-sync: learned default $key_name.$tier=$model_id"
+}
+
+# Data-driven resolution loop: for each provider key in api-keys.yaml that has
+# tiers defined, try pattern → judge → default for each tier.
+_resolve_provider_tiers() {
+	local api_keys="${LIB_DIR:-$HOME/ws/git/src/lib}/api-keys.yaml"
+	[[ ! -f "$api_keys" ]] && {
+		log_verbose "litellm-sync: api-keys.yaml not found, using env defaults"
+		return
+	}
+
+	local key_name
+	while IFS= read -r key_name; do
+		local key_val="${!key_name:-}"
+		[[ -z "$key_val" ]] && continue
+
+		local models_url
+		models_url=$(yq ".${key_name}.models_url // \"\"" "$api_keys" 2>/dev/null)
+		[[ -z "$models_url" || "$models_url" == "null" ]] && continue
+
+		# Fetch model list once per provider key
+		local model_ids=""
+		model_ids=$(curl -sf --max-time 5 "$models_url" -H "Authorization: Bearer $key_val" |
+			python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null) || true
+
+		# For each tier, try pattern → judge → default
+		local tier
+		while IFS= read -r tier; do
+			local pattern def alias
+			pattern=$(yq ".${key_name}.tiers.${tier}.pattern // \"\"" "$api_keys" 2>/dev/null)
+			def=$(yq ".${key_name}.tiers.${tier}.default // \"\"" "$api_keys" 2>/dev/null)
+			alias=$(yq ".${key_name}.tiers.${tier}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
+			[[ -z "$alias" || "$alias" == "null" ]] && continue
+
+			local chosen="$def"
+			local source="default"
+
+			if [[ -n "$model_ids" && -n "$pattern" && "$pattern" != "null" ]]; then
+				local matched
+				matched=$(echo "$model_ids" | grep -E "$pattern" | sort | tail -1) || true
+				if [[ -n "$matched" ]]; then
+					chosen="$matched"
+					source="pattern"
+				else
+					log_verbose "litellm-sync: pattern miss for $key_name.$tier — trying judge"
+					local judged
+					judged=$(_llm_judge_tier "$key_name" "$model_ids" "$tier") || true
+					if [[ -n "$judged" ]]; then
+						chosen="$judged"
+						source="judge"
+						_learn_default "$api_keys" "$key_name" "$tier" "$judged"
+					fi
+				fi
+			fi
+
+			log_verbose "litellm-sync: $alias=$chosen ($source)"
+			# Export using litellm_alias as the var name for the provider map
+			local var_name
+			var_name="_TIER_$(echo "$alias" | tr '[:lower:]-' '[:upper:]_')"
+			printf -v "$var_name" '%s' "$chosen"
+		done < <(yq ".${key_name}.tiers | keys | .[]" "$api_keys" 2>/dev/null | grep -v "null")
+	done < <(yq 'keys | .[]' "$api_keys" 2>/dev/null | grep -v "^#")
+}
+
+log_verbose "litellm-sync: resolving provider model names"
+ai_resolve_model_names
+
+# Level 3 — versioned defaults (used when discovery fails or key is absent)
+_QWEN="${AI_MODEL_DASHSCOPE_LATEST:-qwen3.6-plus}"
+_QWEN_FLASH="${AI_MODEL_DASHSCOPE_FLASH:-qwen3.6-flash}"
+_QWEN_MAX="${AI_MODEL_DASHSCOPE_MAX:-qwen3.7-max}"
+_KIMI="${AI_MODEL_KIMI_LATEST:-kimi-k2.6}"
+_GLM="${AI_MODEL_Z_AI_LATEST:-glm-4.7}"
+_GLM_FLASH="${AI_MODEL_Z_AI_FLASH:-glm-4.5-flash}"
+_MINIMAX="${AI_MODEL_MINIMAX_LATEST:-MiniMax-M2.7}"
+_GEMINI="${AI_MODEL_GEMINI_LATEST:-gemini-2.5-flash}"
+
+# Run data-driven tier resolution (populates _TIER_* vars from api-keys.yaml)
+_resolve_provider_tiers
+
+# Apply _TIER_* vars if set; fall back to pattern match then versioned defaults.
+_QWEN_URL="https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/models"
+_KIMI_URL="https://api.moonshot.ai/v1/models"
+_GLM_URL="https://api.z.ai/api/v1/models"
+_MINIMAX_URL="https://api.minimax.io/v1/models"
+
+if [[ -z "${_TIER_QWEN_PLUS:-}" ]]; then
+	_m=$(_discover_model "$_QWEN_URL" ALIBABA_PLAN_KEY "^qwen[0-9].*-plus$") && _QWEN="$_m" && log_verbose "litellm-sync: qwen-plus=$_QWEN (pattern)"
+else
+	_QWEN="${_TIER_QWEN_PLUS}"
+	log_verbose "litellm-sync: qwen-plus=$_QWEN (tier)"
+fi
+if [[ -z "${_TIER_QWEN_FLASH:-}" ]]; then
+	_m=$(_discover_model "$_QWEN_URL" ALIBABA_PLAN_KEY "^qwen[0-9].*-flash$") && _QWEN_FLASH="$_m" && log_verbose "litellm-sync: qwen-flash=$_QWEN_FLASH (pattern)"
+else
+	_QWEN_FLASH="${_TIER_QWEN_FLASH}"
+	log_verbose "litellm-sync: qwen-flash=$_QWEN_FLASH (tier)"
+fi
+if [[ -z "${_TIER_QWEN_MAX:-}" ]]; then
+	_m=$(_discover_model "$_QWEN_URL" ALIBABA_PLAN_KEY "^qwen[0-9].*-max$") && _QWEN_MAX="$_m" && log_verbose "litellm-sync: qwen-max=$_QWEN_MAX (pattern)"
+else
+	_QWEN_MAX="${_TIER_QWEN_MAX}"
+	log_verbose "litellm-sync: qwen-max=$_QWEN_MAX (tier)"
+fi
+if [[ -z "${_TIER_KIMI:-}" ]]; then
+	_m=$(_discover_model "$_KIMI_URL" MOONSHOT_API_KEY "^kimi-k[0-9]") && _KIMI="$_m" && log_verbose "litellm-sync: kimi=$_KIMI (pattern)"
+else
+	_KIMI="${_TIER_KIMI}"
+	log_verbose "litellm-sync: kimi=$_KIMI (tier)"
+fi
+if [[ -z "${_TIER_MINIMAX:-}" ]]; then
+	_m=$(_discover_model "$_MINIMAX_URL" MINIMAX_PLAN_KEY "^MiniMax-M[0-9]") && _MINIMAX="$_m" && log_verbose "litellm-sync: minimax=$_MINIMAX (pattern)"
+else
+	_MINIMAX="${_TIER_MINIMAX}"
+	log_verbose "litellm-sync: minimax=$_MINIMAX (tier)"
+fi
+# GLM uses direct pattern match (no tier alias in api-keys.yaml yet)
+_m=$(_discover_model "$_GLM_URL" Z_AI_PLAN_KEY "^glm-[0-9][^ ]*[^-flash]$") && _GLM="$_m" && log_verbose "litellm-sync: glm=$_GLM"
+_m=$(_discover_model "$_GLM_URL" Z_AI_PLAN_KEY "^glm-.*-flash$") && _GLM_FLASH="$_m" && log_verbose "litellm-sync: glm-flash=$_GLM_FLASH"
+
+if [[ "$MODE" == "list" ]]; then
+	echo "==> Provider model names (discovered or defaults)"
+	echo "  qwen-plus:  $_QWEN"
+	echo "  qwen-flash: $_QWEN_FLASH"
+	echo "  qwen-max:   $_QWEN_MAX"
+	echo "  kimi:       $_KIMI"
+	echo "  glm:        $_GLM"
+	echo "  glm-flash:  $_GLM_FLASH"
+	echo "  minimax:    $_MINIMAX"
+	echo "  gemini:     $_GEMINI"
+	echo ""
+
+	echo "==> In $LITELLM_CFG"
+	yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null |
+		grep -v '^lms/' | grep -v '^lls/' | grep -v '^routellm' | sed 's/^/  /'
+	echo ""
+
+	echo "==> CLIProxyAPI :$CLIPROXYAPI_PORT (gemini/codex subscriptions)"
+	if nc -z localhost "$CLIPROXYAPI_PORT" 2>/dev/null && [[ -n "${CLIPROXYAPI_KEY:-}" ]]; then
+		curl -sf "http://localhost:$CLIPROXYAPI_PORT/v1/models" \
+			-H "Authorization: Bearer ${CLIPROXYAPI_KEY}" |
+			python3 -c 'import sys,json; [print("  ",m["id"]) for m in sorted(json.load(sys.stdin)["data"],key=lambda x:x["id"])]' \
+				2>/dev/null || echo "  (query failed)"
+	else
+		echo "  (skipped — cliproxyapi not running or CLIPROXYAPI_KEY not set)"
+	fi
+	exit 0
+fi
+
+# ── 2. Upsert latest model names into litellm config ──────────────────────────
+# Use _TIER_* vars (from api-keys.yaml resolution) when set; fall back to
+# the _QWEN/_KIMI/_MINIMAX vars already resolved above.
+declare -A _LITELLM_PROVIDERS=(
+	# Qwen: Alibaba MaaS Team Edition Token Plan — key and endpoint are coupled.
+	[qwen]="{\"model_name\":\"qwen-plus\",\"litellm_params\":{\"model\":\"openai/${_TIER_QWEN_PLUS:-$_QWEN}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+	["qwen-flash"]="{\"model_name\":\"qwen-flash\",\"litellm_params\":{\"model\":\"openai/${_TIER_QWEN_FLASH:-$_QWEN_FLASH}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+	["qwen-max"]="{\"model_name\":\"qwen-max\",\"litellm_params\":{\"model\":\"openai/${_TIER_QWEN_MAX:-$_QWEN_MAX}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+	[kimi]="{\"model_name\":\"${_TIER_KIMI:-${_KIMI,,}}\",\"litellm_params\":{\"model\":\"anthropic/${_TIER_KIMI:-$_KIMI}\",\"api_base\":\"https://api.moonshot.ai/anthropic\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
+	[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"anthropic/${_GLM}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
+	["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"anthropic/${_GLM_FLASH}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
+	[minimax]="{\"model_name\":\"${_TIER_MINIMAX:-${_MINIMAX,,}}\",\"litellm_params\":{\"model\":\"anthropic/${_TIER_MINIMAX:-$_MINIMAX}\",\"api_base\":\"https://api.minimax.io/anthropic\",\"api_key\":\"os.environ/MINIMAX_PLAN_KEY\"}}"
+	[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+	[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
+	[codex]='{"model_name":"gpt-5.5","litellm_params":{"model":"openai/gpt-5.5","api_base":"http://localhost:8317","api_key":"os.environ/CLIPROXYAPI_KEY"}}'
+	[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
+	# DeepSeek: native API (PAYG); Sambanova: separate inference provider with its own model set
+	[deepseek]='{"model_name":"deepseek-v3","litellm_params":{"model":"deepseek/deepseek-chat","api_key":"os.environ/DEEPSEEK_API_KEY"}}'
+	[sambanova]='{"model_name":"sambanova-llama","litellm_params":{"model":"sambanova/Meta-Llama-3.3-70B-Instruct","api_key":"os.environ/SAMBANOVA_API_KEY"}}'
+)
+
+IFS=',' read -ra _PROVIDER_LIST <<<"$PROVIDERS"
+for _p in "${_PROVIDER_LIST[@]}"; do
+	_p="${_p// /}"
+	if [[ -n "${_LITELLM_PROVIDERS[$_p]:-}" ]]; then
+		config_upsert_yaml "$LITELLM_CFG" .model_list model_name "${_LITELLM_PROVIDERS[$_p]}"
+		log_verbose "litellm_config.yaml: upserted provider $_p"
+	fi
+done
+
+# ── 3. Sync CLIProxyAPI models (gemini/codex subscription plans) ──────────────
+if nc -z localhost "$CLIPROXYAPI_PORT" 2>/dev/null && [[ -n "${CLIPROXYAPI_KEY:-}" ]]; then
+	log_verbose "install-litellm-sync: syncing CLIProxyAPI :$CLIPROXYAPI_PORT"
+	_resp=$(curl -s -w "\n%{http_code}" "http://localhost:$CLIPROXYAPI_PORT/v1/models" \
+		-H "Authorization: Bearer $CLIPROXYAPI_KEY")
+	_code=$(echo "$_resp" | tail -1)
+	_body=$(echo "$_resp" | sed '$d')
+	if [[ "$_code" == "200" ]]; then
+		echo "$_body" | python3 -c "
+import sys, json, subprocess, re
+data = json.load(sys.stdin)
+cfg = '${LITELLM_CFG}'
+port = '${CLIPROXYAPI_PORT}'
+exclude_pat = r'${MODELS_EXCLUDE}'
+existing = set(subprocess.check_output(['yq', '.model_list[].model_name', cfg], text=True).split())
+new = [m['id'] for m in sorted(data['data'], key=lambda x: x['id'])
+       if m['id'] not in existing and not (exclude_pat and re.search(exclude_pat, m['id']))]
+for mid in new:
+    entry = json.dumps({'model_name': mid, 'litellm_params': {'model': 'openai/' + mid,
+        'api_base': 'http://localhost:' + port, 'api_key': 'os.environ/CLIPROXYAPI_KEY'}})
+    subprocess.run(['yq', '-i', '.model_list += [' + entry + ']', cfg])
+print('  cliproxyapi: added ' + ', '.join(new) if new else '  cliproxyapi: already in sync')
+" 2>/dev/null || log_warning "CLIProxyAPI sync python step failed"
+	else
+		log_warning "CLIProxyAPI returned HTTP $_code — skipping"
+	fi
+else
+	log_verbose "CLIProxyAPI not running or key not set — skipping provider sync"
+fi
+
+log_verbose "install-litellm-sync: model sync complete"
+echo "→ Restart LiteLLM to activate new entries: launchctl kickstart -k gui/\$(id -u)/ai.tne.litellm"

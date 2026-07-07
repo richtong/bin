@@ -28,7 +28,7 @@ VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
-PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,glm,sambanova}"
+PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,qwen-flash,qwen-max,glm,sambanova}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
@@ -102,20 +102,25 @@ config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_experiment_name' '"ai-u
 
 # ── 2. Provider model_list entries ────────────────────────────────────────────
 ai_resolve_model_names
+
+# Versioned defaults — discovery moved to litellm-sync.sh (called by start-ai.sh).
 _QWEN="${AI_MODEL_DASHSCOPE_LATEST:-qwen3.6-plus}"
 _QWEN_FLASH="${AI_MODEL_DASHSCOPE_FLASH:-qwen3.6-flash}"
+_QWEN_MAX="${AI_MODEL_DASHSCOPE_MAX:-qwen3.7-max}"
 _KIMI="${AI_MODEL_KIMI_LATEST:-kimi-k2.6}"
 _GLM="${AI_MODEL_Z_AI_LATEST:-glm-4.7}"
 _GLM_FLASH="${AI_MODEL_Z_AI_FLASH:-glm-4.5-flash}"
 _MINIMAX="${AI_MODEL_MINIMAX_LATEST:-MiniMax-M2.7}"
 _GEMINI="${AI_MODEL_GEMINI_LATEST:-gemini-2.5-flash}"
-log_verbose "resolved models: qwen=$_QWEN kimi=$_KIMI glm=$_GLM minimax=$_MINIMAX gemini=$_GEMINI"
+log_verbose "resolved models: qwen=$_QWEN qwen-flash=$_QWEN_FLASH qwen-max=$_QWEN_MAX kimi=$_KIMI glm=$_GLM minimax=$_MINIMAX gemini=$_GEMINI"
 
 declare -A _LITELLM_PROVIDERS=(
 	# Qwen: Alibaba MaaS Team Edition Token Plan (ALIBABA_PLAN_KEY, sk-sp-* format).
 	# Key and endpoint are coupled — do NOT use DASHSCOPE_API_KEY here (401).
-	[qwen]="{\"model_name\":\"${_QWEN,,}\",\"litellm_params\":{\"model\":\"openai/${_QWEN}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
-	["qwen-flash"]="{\"model_name\":\"qwen-flash\",\"litellm_params\":{\"model\":\"openai/qwen-flash\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+	# Model names are discovered live from the endpoint; versioned defaults used as fallback.
+	[qwen]="{\"model_name\":\"qwen-plus\",\"litellm_params\":{\"model\":\"openai/${_QWEN}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+	["qwen-flash"]="{\"model_name\":\"qwen-flash\",\"litellm_params\":{\"model\":\"openai/${_QWEN_FLASH}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+	["qwen-max"]="{\"model_name\":\"qwen-max\",\"litellm_params\":{\"model\":\"openai/${_QWEN_MAX}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
 	[kimi]="{\"model_name\":\"${_KIMI,,}\",\"litellm_params\":{\"model\":\"anthropic/${_KIMI}\",\"api_base\":\"https://api.moonshot.ai/anthropic\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
 	[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"zai/${_GLM}\",\"api_key\":\"os.environ/ZAI_API_KEY\"}}"
 	["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"zai/glm-4.5-flash\",\"api_key\":\"os.environ/ZAI_API_KEY\"}}"

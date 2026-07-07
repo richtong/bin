@@ -60,6 +60,7 @@ LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 LITELLM_DB="${LITELLM_DB:-litellm}"
 LITELLM_START="${LITELLM_START:-$SCRIPT_DIR/litellm-start.sh}"
 LITELLM_INSTALL="${LITELLM_INSTALL:-$SCRIPT_DIR/litellm-install.sh}"
+LITELLM_SYNC="${LITELLM_SYNC:-$SCRIPT_DIR/litellm-sync.sh}"
 
 MODE="start"
 OPTIND=1
@@ -221,6 +222,12 @@ start_litellm() {
 		# flow through rather than capturing a bespoke file. Non-fatal on failure.
 		"$LITELLM_INSTALL" ${VERBOSE:+-v} ||
 			log_warning "litellm config regen reported issues — starting with existing config"
+	fi
+
+	if [[ -x "$LITELLM_SYNC" ]]; then
+		log_verbose "start-ai: syncing provider model names via litellm-sync.sh"
+		"$LITELLM_SYNC" ${VERBOSE:+-v} ||
+			log_warning "litellm model sync reported issues — continuing with existing names"
 	fi
 
 	# Kill stale processes
