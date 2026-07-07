@@ -112,9 +112,10 @@ _GEMINI="${AI_MODEL_GEMINI_LATEST:-gemini-2.5-flash}"
 log_verbose "resolved models: qwen=$_QWEN kimi=$_KIMI glm=$_GLM minimax=$_MINIMAX gemini=$_GEMINI"
 
 declare -A _LITELLM_PROVIDERS=(
-	# Anthropic-compat alt: dashscope-intl.aliyuncs.com/apps/anthropic/v1
-	[qwen]="{\"model_name\":\"${_QWEN,,}\",\"litellm_params\":{\"model\":\"openai/${_QWEN}\",\"api_base\":\"https://dashscope-intl.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/DASHSCOPE_API_KEY\"}}"
-	["qwen-flash"]="{\"model_name\":\"qwen-flash\",\"litellm_params\":{\"model\":\"openai/qwen-flash\",\"api_base\":\"https://dashscope-intl.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/DASHSCOPE_API_KEY\"}}"
+	# Qwen: Alibaba MaaS Team Edition Token Plan (ALIBABA_PLAN_KEY, sk-sp-* format).
+	# Key and endpoint are coupled — do NOT use DASHSCOPE_API_KEY here (401).
+	[qwen]="{\"model_name\":\"${_QWEN,,}\",\"litellm_params\":{\"model\":\"openai/${_QWEN}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+	["qwen-flash"]="{\"model_name\":\"qwen-flash\",\"litellm_params\":{\"model\":\"openai/qwen-flash\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
 	[kimi]="{\"model_name\":\"${_KIMI,,}\",\"litellm_params\":{\"model\":\"anthropic/${_KIMI}\",\"api_base\":\"https://api.moonshot.ai/anthropic\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
 	[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"zai/${_GLM}\",\"api_key\":\"os.environ/ZAI_API_KEY\"}}"
 	["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"zai/glm-4.5-flash\",\"api_key\":\"os.environ/ZAI_API_KEY\"}}"
