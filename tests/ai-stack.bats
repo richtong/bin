@@ -157,16 +157,17 @@ START_AI="$SCRIPT_DIR/start-ai.sh"
 @test "litellm-start.sh does not inject disabled keys" {
 	START="$SCRIPT_DIR/litellm-start.sh"
 	[ -f "$START" ]
-	# MOONSHOT_API_KEY is disabled in api-keys.yaml — must not appear
-	run grep "MOONSHOT_API_KEY" "$START"
+	# ALIBABA_PLAN_KEY is disabled in api-keys.yaml (deprecated 2026-06-22 — Kimi K2 moved to Moonshot PAYG)
+	run grep "ALIBABA_PLAN_KEY" "$START"
 	[ "$status" -ne 0 ]
 }
 
 # bats test_tags=unit
-@test "litellm-start.sh injects ALIBABA_PLAN_KEY" {
+@test "litellm-start.sh injects MOONSHOT_API_KEY" {
 	START="$SCRIPT_DIR/litellm-start.sh"
 	[ -f "$START" ]
-	run grep "ALIBABA_PLAN_KEY" "$START"
+	# MOONSHOT_API_KEY is the active Kimi key since 2026-06-22
+	run grep "MOONSHOT_API_KEY" "$START"
 	[ "$status" -eq 0 ]
 }
 
