@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 ## vim: set noet ts=4 sw=4:
 ##
-## Install Sound applications currently available
-##    Rogue Amoeba's Airfoil and Sound Source
+## Install Sound applications
+##    SystemEQ (free/OSS, GPLv3) - true parametric EQ (10/31-band, biquad,
+##      7 filter types) with AutoEQ support; replaces paid SoundSource
+##    Native macOS AirPlay (13+) covers AirPlay streaming to speakers (replaces Airfoil)
 ## ##@author Rich Tong
 ##@returns 0 on success
 #
@@ -17,7 +19,7 @@ while getopts "hdv" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Installs Sound Tools Airfoil and Sound Source
+			Installs Sound Tools: SystemEQ
 			usage: $SCRIPTNAME [ flags ]
 			flags:
 				   -h help
@@ -48,10 +50,10 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 source_lib lib-install.sh lib-util.sh
 
 if in_os mac; then
-	log_verbose "Install Rogue Amoeba Airfoil"
-	# Usage: download_url_open url [[[file] [download_directory]] [destination_directory]]
-	download_url_open "https://www.rogueamoeba.com/airfoil/mac/download.php" Airfoil.zip
-
-	log_verbose "Install Rogue Amoeba Sound Source"
-	download_url_open "https://www.rogueamoeba.com/soundsource/download.php" SoundSource.app
+	log_verbose "Install SystemEQ - free true parametric EQ system-wide (replaces SoundSource)"
+	# SystemEQ ships only from a third-party tap as of 2026-06-23; no Homebrew/cask formula.
+	# Tap + trust required before the cask resolves.
+	tap_install denzam/systemeq
+	brew trust --cask denzam/systemeq/systemeq
+	package_install denzam/systemeq/systemeq
 fi
