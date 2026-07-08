@@ -297,9 +297,29 @@ PACKAGE=(
 	raine/claude-code-proxy/claude-code-proxy # use Kimi/ChatGPT subscription plan (not PAYG) with Claude Code
 	jq                                        # JSON validator used in Step 5 config validation
 	lua-language-server                       # lua-lsp plugin: LSP server for Lua
+	googleworkspace-cli                       # gws — Google Workspace CLI for Gmail/Drive/Calendar access from agents
 )
 log_verbose "Installing brew packages: ${PACKAGE[*]}"
 package_install "${PACKAGE[@]}"
+
+# ── gws (Google Workspace CLI) auth setup ──────────────────────────────────
+# gws requires two manual steps after install:
+#   1. gws auth setup  — creates an OAuth2 client in GCP (needs gcloud + project)
+#   2. gws auth login  — browser OAuth2 flow; stores token in system keychain
+# These cannot be automated (interactive browser + gcloud required).
+# If not yet authenticated, prompt the user to complete setup now or later.
+if command -v gws &>/dev/null; then
+	_gws_status=$(gws auth status 2>/dev/null | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('auth_method','none'))" 2>/dev/null || echo "none")
+	if [[ "$_gws_status" == "none" ]]; then
+		log_warning "gws (Google Workspace CLI) is not authenticated."
+		log_warning "  Step 1 (needs gcloud + GCP project): gws auth setup --login"
+		log_warning "  Step 2 (browser OAuth2 flow):        gws auth login --services gmail,drive,calendar"
+		log_warning "Run these manually, then re-run this script to verify."
+	else
+		log_verbose "gws auth status: ${_gws_status}"
+	fi
+	unset _gws_status
+fi
 
 PYTHON_PACKAGE=(
 	pyright # pyright-lsp plugin: LSP server for Python
