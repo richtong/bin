@@ -28,7 +28,7 @@ VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
-PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,qwen-flash,qwen-max,glm,sambanova}"
+PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,qwen-flash,qwen-max,glm,deepseek,sambanova}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
@@ -103,14 +103,21 @@ config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_experiment_name' '"ai-u
 # ── 2. Provider model_list entries ────────────────────────────────────────────
 ai_resolve_model_names
 
-# Versioned defaults — discovery moved to litellm-sync.sh (called by start-ai.sh).
+# Source model-cache.env written by litellm-sync.sh — makes hardcoded fallbacks self-healing.
+# On first install (before sync has run) the file won't exist; hardcoded strings are the seed.
+MODEL_CACHE="${MODEL_CACHE:-$HOME/.config/litellm/model-cache.env}"
+# shellcheck disable=SC1090
+[[ -f "$MODEL_CACHE" ]] && source "$MODEL_CACHE"
+
+# Hardcoded strings below are last-resort seeds only — litellm-sync.sh overwrites model-cache.env
+# on every successful run, so these should never be stale in practice.
 _QWEN="${AI_MODEL_DASHSCOPE_LATEST:-qwen3.6-plus}"
 _QWEN_FLASH="${AI_MODEL_DASHSCOPE_FLASH:-qwen3.6-flash}"
 _QWEN_MAX="${AI_MODEL_DASHSCOPE_MAX:-qwen3.7-max}"
 _KIMI="${AI_MODEL_KIMI_LATEST:-kimi-k2.6}"
 _GLM="${AI_MODEL_Z_AI_LATEST:-glm-5.2}"
 _GLM_FLASH="${AI_MODEL_Z_AI_FLASH:-glm-4.7-flash}"
-_MINIMAX="${AI_MODEL_MINIMAX_LATEST:-MiniMax-M2.7}"
+_MINIMAX="${AI_MODEL_MINIMAX_LATEST:-MiniMax-M3}"
 _GEMINI="${AI_MODEL_GEMINI_LATEST:-gemini-2.5-flash}"
 log_verbose "resolved models: qwen=$_QWEN qwen-flash=$_QWEN_FLASH qwen-max=$_QWEN_MAX kimi=$_KIMI glm=$_GLM minimax=$_MINIMAX gemini=$_GEMINI"
 
@@ -124,13 +131,16 @@ declare -A _LITELLM_PROVIDERS=(
 	[kimi]="{\"model_name\":\"${_KIMI,,}\",\"litellm_params\":{\"model\":\"anthropic/${_KIMI}\",\"api_base\":\"https://api.moonshot.ai/anthropic\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
 	[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"anthropic/${_GLM}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
 	["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"anthropic/${_GLM_FLASH}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
-	# Anthropic-compat: api.minimax.io/anthropic/v1/messages (M2.x models only)
-	[minimax]="{\"model_name\":\"${_MINIMAX,,}\",\"litellm_params\":{\"model\":\"openai/${_MINIMAX}\",\"api_base\":\"https://api.minimax.io/v1\",\"api_key\":\"os.environ/MINIMAX_API_KEY\"}}"
+	# MiniMax: Anthropic-compat endpoint (api.minimax.io/anthropic). M3 is the current flagship.
+	[minimax]="{\"model_name\":\"${_MINIMAX,,}\",\"litellm_params\":{\"model\":\"anthropic/${_MINIMAX}\",\"api_base\":\"https://api.minimax.io/anthropic\",\"api_key\":\"os.environ/MINIMAX_PLAN_KEY\"}}"
 	[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
 	[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
 	[codex]='{"model_name":"gpt-5.5","litellm_params":{"model":"openai/gpt-5.5","api_base":"http://localhost:8317","api_key":"os.environ/CLIPROXYAPI_KEY"}}'
 	[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
-	[sambanova]='{"model_name":"deepseek-v3","litellm_params":{"model":"sambanova/DeepSeek-V3-0324","api_key":"os.environ/SAMBANOVA_API_KEY"}}'
+	# DeepSeek: native Anthropic-compat API (PAYG). Not via SambaNova.
+	[deepseek]='{"model_name":"deepseek-v3","litellm_params":{"model":"anthropic/deepseek-chat","api_base":"https://api.deepseek.com/anthropic","api_key":"os.environ/DEEPSEEK_API_KEY"}}'
+	# SambaNova: fast open-model inference (separate provider, not a DeepSeek alias)
+	[sambanova]='{"model_name":"sambanova-llama","litellm_params":{"model":"sambanova/Meta-Llama-3.3-70B-Instruct","api_key":"os.environ/SAMBANOVA_API_KEY"}}'
 )
 
 IFS=',' read -ra _PROVIDER_LIST <<<"$PROVIDERS"
