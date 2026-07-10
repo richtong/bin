@@ -2,8 +2,12 @@
 ## vim: set noet ts=4 sw=4:
 ##
 ## Install Sound applications
-##    SystemEQ (free/OSS, GPLv3) - true parametric EQ (10/31-band, biquad,
-##      7 filter types) with AutoEQ support; replaces paid SoundSource
+##    eqMac (free cask, bitgapp/eqMac) - system-wide EQ + volume mixer for macOS
+##      Free tier: 10-band graphic EQ. Pro ($40 lifetime): true parametric EQ,
+##      unlimited bands, AutoEQ headphone profiles, per-app volume mixer,
+##      spatial audio. AutoEQ project recommends eqMac Expert as the macOS
+##      parametric EQ standard. eqMac has its own virtual audio driver — no
+##      BlackHole required.
 ##    Native macOS AirPlay (13+) covers AirPlay streaming to speakers (replaces Airfoil)
 ## ##@author Rich Tong
 ##@returns 0 on success
@@ -19,7 +23,7 @@ while getopts "hdv" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
-			Installs Sound Tools: SystemEQ
+			Installs Sound Tools: eqMac
 			usage: $SCRIPTNAME [ flags ]
 			flags:
 				   -h help
@@ -50,10 +54,9 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 source_lib lib-install.sh lib-util.sh
 
 if in_os mac; then
-	log_verbose "Install SystemEQ - free true parametric EQ system-wide (replaces SoundSource)"
-	# SystemEQ ships only from a third-party tap as of 2026-06-23; no Homebrew/cask formula.
-	# Tap + trust required before the cask resolves.
-	tap_install denzam/systemeq
-	brew trust --cask denzam/systemeq/systemeq
-	package_install denzam/systemeq/systemeq
+	log_verbose "Install eqMac - system-wide EQ and volume mixer (replaces SoundSource)"
+	# Free tier installs via standard Homebrew cask — no tap or trust step needed.
+	# Upgrade to eqMac Pro ($40 lifetime at https://eqmac.app/#pricing) for true
+	# parametric EQ, AutoEQ headphone profiles, per-app volume mixer, and spatial audio.
+	package_install eqmac
 fi
