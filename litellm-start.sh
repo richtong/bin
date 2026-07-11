@@ -4,6 +4,14 @@
 # r-coo92: op inject for non-interactive services; op:// URIs are pointers, not secrets.
 set -euo pipefail
 LITELLM_PORT="${LITELLM_PORT:-4000}"
+
+# Idempotency guard: if litellm is already healthy, skip restart.
+# Prevents `make ai` from killing a healthy litellm when called from a shell
+# where some env vars are missing (e.g. GEMINI_API_KEY not yet resolved).
+if curl -sf "http://127.0.0.1:${LITELLM_PORT}/health/readiness" >/dev/null 2>&1; then
+	echo "litellm already healthy on :${LITELLM_PORT} — skipping restart" >&2
+	exit 0
+fi
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 LITELLM_DB="${LITELLM_DB:-litellm}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"

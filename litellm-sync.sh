@@ -21,8 +21,8 @@ VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
-MODE="${MODE:-sync}"                                              # sync | list | force
-MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon)}" # regex — models matching this are never added
+MODE="${MODE:-sync}"                                                     # sync | list | force
+MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon|gemini)}" # regex — models matching this are never added via cliproxyapi (gemini: subscription ended 2026-06-18)
 PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,glm,deepseek,sambanova}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
@@ -322,7 +322,7 @@ if [[ "$MODE" == "list" ]]; then
 		grep -v '^lms/' | grep -v '^lls/' | grep -v '^routellm' | sed 's/^/  /'
 	echo ""
 
-	echo "==> CLIProxyAPI :$CLIPROXYAPI_PORT (gemini/codex subscriptions)"
+	echo "==> CLIProxyAPI :$CLIPROXYAPI_PORT (codex subscription — gemini excluded post 2026-06-18)"
 	if nc -z localhost "$CLIPROXYAPI_PORT" 2>/dev/null && [[ -n "${CLIPROXYAPI_KEY:-}" ]]; then
 		curl -sf "http://localhost:$CLIPROXYAPI_PORT/v1/models" \
 			-H "Authorization: Bearer ${CLIPROXYAPI_KEY}" |
@@ -362,7 +362,15 @@ declare -A _LITELLM_PROVIDERS=(
 	[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"anthropic/${_GLM}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
 	["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"anthropic/${_GLM_FLASH}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
 	[minimax]="{\"model_name\":\"${_TIER_MINIMAX:-${_MINIMAX,,}}\",\"litellm_params\":{\"model\":\"anthropic/${_TIER_MINIMAX:-$_MINIMAX}\",\"api_base\":\"https://api.minimax.io/anthropic\",\"api_key\":\"os.environ/MINIMAX_PLAN_KEY\"}}"
+	# Gemini: direct API (subscription plan ended 2026-06-18; all models available via GEMINI_API_KEY)
 	[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+	["gemini-flash-lite"]="{\"model_name\":\"gemini-2.5-flash-lite\",\"litellm_params\":{\"model\":\"gemini/gemini-2.5-flash-lite\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+	["gemini-pro"]="{\"model_name\":\"gemini-2.5-pro\",\"litellm_params\":{\"model\":\"gemini/gemini-2.5-pro\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+	["gemini-3-flash"]="{\"model_name\":\"gemini-3-flash-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3-flash-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+	# gemini-3-pro-preview deprecated by Google 2026 — omitted
+	["gemini-3.1-flash-lite"]="{\"model_name\":\"gemini-3.1-flash-lite-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-flash-lite-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+	["gemini-3.1-pro"]="{\"model_name\":\"gemini-3.1-pro\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-pro-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+	["gemini-3.1-pro-preview"]="{\"model_name\":\"gemini-3.1-pro-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-pro-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
 	[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
 	[codex]='{"model_name":"gpt-5.5","litellm_params":{"model":"openai/gpt-5.5","api_base":"http://localhost:8317","api_key":"os.environ/CLIPROXYAPI_KEY"}}'
 	[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
