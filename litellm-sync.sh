@@ -121,6 +121,22 @@ _discover_model_anthropic() {
 	[[ -n "$id" ]] && echo "$id" || return 1
 }
 
+# Google Generative Language API variant: key-auth, returns .models[] not .data[].
+_discover_gemini_models() {
+	local key="${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}"
+	[[ -z "$key" ]] && return 1
+	curl -sf --max-time 10 \
+		"https://generativelanguage.googleapis.com/v1beta/models?key=$key" |
+		python3 -c "
+import sys, json
+data = json.load(sys.stdin)
+for m in data.get('models', []):
+    if 'generateContent' in m.get('supportedGenerationMethods', []):
+        name = m['name'].replace('models/', '')
+        print(name)
+" 2>/dev/null | grep -E '^gemini-' | grep -v 'preview-tts\|image\|tts\|computer-use' | sort
+}
+
 # Level 2 — LLM judge: read llm.yaml to find cheapest available model, invoke it
 # to classify the tier. Validates result against live model list.
 _llm_judge_tier() {
@@ -417,6 +433,30 @@ print('  cliproxyapi: added ' + ', '.join(new) if new else '  cliproxyapi: alrea
 	fi
 else
 	log_verbose "CLIProxyAPI not running or key not set — skipping provider sync"
+fi
+
+# ── 4. Sync Gemini models (Google AI Studio — GEMINI_API_KEY) ─────────────────
+# Query generativelanguage.googleapis.com/v1beta/models for live model list.
+# Adds gemini/ prefix for litellm routing. Fallback: keep existing config entries.
+if [[ -n "${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}" ]]; then
+	log_verbose "install-litellm-sync: syncing Gemini models from Google API"
+	_gemini_models=$(_discover_gemini_models 2>/dev/null || true)
+	if [[ -n "$_gemini_models" ]]; then
+		echo "$_gemini_models" | python3 -c "
+import sys, subprocess, json
+cfg = '${LITELLM_CFG}'
+existing = set(subprocess.check_output(['yq', '.model_list[].model_name', cfg], text=True).split())
+new = [mid for mid in sys.stdin.read().splitlines() if mid and mid not in existing]
+for mid in new:
+    entry = json.dumps({'model_name': mid, 'litellm_params': {'model': 'gemini/' + mid, 'api_key': 'os.environ/GEMINI_API_KEY'}})
+    subprocess.run(['yq', '-i', '.model_list += [' + entry + ']', cfg])
+print('  gemini: added ' + ', '.join(new) if new else '  gemini: already in sync')
+" 2>/dev/null || log_warning "Gemini sync python step failed"
+	else
+		log_verbose "Gemini API query failed — keeping existing config entries"
+	fi
+else
+	log_verbose "GEMINI_API_KEY not set — skipping Gemini model sync"
 fi
 
 log_verbose "install-litellm-sync: model sync complete"
