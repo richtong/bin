@@ -150,6 +150,7 @@ PACKAGE+=(
 	microsoft-edge        # browser has ai features in it
 	google-chrome         # has google ai features in it
 	googleworkspace-cli   # gws — Gmail, Drive, Calendar CLI for AI agent skills (cio21)
+	gam                   # Google Workspace Admin CLI — domain aliases, user/group management (brew install gam)
 	mostlygeek/llama-swap # dynamic swap llama.cpp
 	opencode              # opencode not to be confused with charm
 	# raycast                 # spotlight super charged -- free till Aug 2026
