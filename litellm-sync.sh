@@ -121,6 +121,95 @@ _discover_model_anthropic() {
 	[[ -n "$id" ]] && echo "$id" || return 1
 }
 
+# General provider discovery loop: reads api-keys.yaml for entries with discover_all: true.
+# Supports bearer | query | none auth. Upserts all discovered+filtered models into litellm config.
+# Called as Section 5 after the hardcoded _LITELLM_PROVIDERS upsert — adds net-new models only.
+_discover_all_providers() {
+	local api_keys="${LIB_DIR:-$HOME/ws/git/src/lib}/api-keys.yaml"
+	[[ ! -f "$api_keys" ]] && return
+
+	local key_name
+	while IFS= read -r key_name; do
+		[[ -z "$key_name" || "$key_name" == "null" ]] && continue
+
+		local discover_all
+		discover_all=$(yq ".${key_name}.discover_all // false" "$api_keys" 2>/dev/null)
+		[[ "$discover_all" != "true" ]] && continue
+
+		local models_url auth optional_flag
+		models_url=$(yq ".${key_name}.models_url // \"\"" "$api_keys" 2>/dev/null)
+		[[ -z "$models_url" || "$models_url" == "null" ]] && continue
+		auth=$(yq ".${key_name}.models_auth // \"bearer\"" "$api_keys" 2>/dev/null)
+		optional_flag=$(yq ".${key_name}.optional // false" "$api_keys" 2>/dev/null)
+
+		local key_val=""
+		if [[ "$auth" != "none" ]]; then
+			key_val="${!key_name:-}"
+			if [[ -z "$key_val" ]]; then
+				[[ "$optional_flag" == "true" ]] && continue
+				log_warning "litellm-sync: $key_name not set — skipping discover_all"
+				continue
+			fi
+		fi
+
+		local model_ids=""
+		if [[ "$auth" == "bearer" ]]; then
+			model_ids=$(curl -sf --max-time 10 "$models_url" \
+				-H "Authorization: Bearer $key_val" |
+				python3 -c "import sys,json; d=json.load(sys.stdin); [print(m.get('id') or m.get('name','').replace('models/','')) for m in d.get('data',d.get('models',[]))]" 2>/dev/null) || true
+		elif [[ "$auth" == "query" ]]; then
+			local auth_param
+			auth_param=$(yq ".${key_name}.models_auth_param // \"key\"" "$api_keys" 2>/dev/null)
+			model_ids=$(curl -sf --max-time 10 "${models_url}?${auth_param}=${key_val}" |
+				python3 -c "import sys,json; d=json.load(sys.stdin); [print(m.get('id') or m.get('name','').replace('models/','')) for m in d.get('data',d.get('models',[]))]" 2>/dev/null) || true
+		elif [[ "$auth" == "none" ]]; then
+			model_ids=$(curl -sf --max-time 5 "$models_url" |
+				python3 -c "import sys,json; d=json.load(sys.stdin); [print(m.get('id') or m.get('name','').replace('models/','')) for m in d.get('data',d.get('models',[]))]" 2>/dev/null) || true
+		fi
+
+		if [[ -z "$model_ids" ]]; then
+			[[ "$optional_flag" == "true" ]] && {
+				log_verbose "litellm-sync: $key_name — not reachable, skipping"
+				continue
+			}
+			log_warning "litellm-sync: $key_name discover_all failed"
+			continue
+		fi
+
+		local litellm_prefix name_prefix litellm_base key_env pattern
+		litellm_prefix=$(yq ".${key_name}.litellm_model_prefix // \"openai/\"" "$api_keys" 2>/dev/null)
+		name_prefix=$(yq ".${key_name}.litellm_name_prefix // \"\"" "$api_keys" 2>/dev/null)
+		litellm_base=$(yq ".${key_name}.litellm_base // \"\"" "$api_keys" 2>/dev/null)
+		key_env=$(yq ".${key_name}.litellm_key_env // \"${key_name}\"" "$api_keys" 2>/dev/null)
+		pattern=$(yq ".${key_name}.models_pattern // \"\"" "$api_keys" 2>/dev/null)
+
+		local filtered_ids=""
+		if [[ -n "$pattern" && "$pattern" != "null" ]]; then
+			filtered_ids=$(echo "$model_ids" | grep -E "$pattern" || true)
+		else
+			filtered_ids="$model_ids"
+		fi
+		[[ -z "$filtered_ids" ]] && {
+			log_verbose "litellm-sync: $key_name — no models matched pattern '$pattern'"
+			continue
+		}
+
+		local count=0
+		while IFS= read -r mid; do
+			[[ -z "$mid" ]] && continue
+			local params="{\"model\":\"${litellm_prefix}${mid}\""
+			[[ -n "$litellm_base" && "$litellm_base" != "null" ]] && params+=",\"api_base\":\"${litellm_base}\""
+			[[ "$auth" != "none" ]] && params+=",\"api_key\":\"os.environ/${key_env}\""
+			params+="}"
+			local entry="{\"model_name\":\"${name_prefix}${mid}\",\"litellm_params\":${params}}"
+			config_upsert_yaml "$LITELLM_CFG" .model_list model_name "$entry"
+			count=$((count + 1))
+		done <<<"$filtered_ids"
+
+		log_verbose "litellm-sync: $key_name — upserted $count models"
+	done < <(yq 'keys | .[]' "$api_keys" 2>/dev/null | grep -v "^#")
+}
+
 # Google Generative Language API variant: key-auth, returns .models[] not .data[].
 _discover_gemini_models() {
 	local key="${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}"
@@ -458,6 +547,11 @@ print('  gemini: added ' + ', '.join(new) if new else '  gemini: already in sync
 else
 	log_verbose "GEMINI_API_KEY not set — skipping Gemini model sync"
 fi
+
+# ── 5. General provider discovery (driven by api-keys.yaml discover_all: true) ─
+# Covers SambaNova, DeepSeek, LM Studio, Ollama and any future providers.
+# Runs after Sections 2-4 so it only upserts net-new models not already in config.
+_discover_all_providers
 
 log_verbose "install-litellm-sync: model sync complete"
 echo "→ Restart LiteLLM to activate new entries: launchctl kickstart -k gui/\$(id -u)/ai.tne.litellm"
