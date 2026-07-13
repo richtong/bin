@@ -301,51 +301,98 @@ _resolve_provider_tiers() {
 		local key_val="${!key_name:-}"
 		[[ -z "$key_val" ]] && continue
 
-		local models_url
+		local models_url models_auth models_pattern
 		models_url=$(yq ".${key_name}.models_url // \"\"" "$api_keys" 2>/dev/null)
 		[[ -z "$models_url" || "$models_url" == "null" ]] && continue
+		models_auth=$(yq ".${key_name}.models_auth // \"bearer\"" "$api_keys" 2>/dev/null)
+		models_pattern=$(yq ".${key_name}.models_pattern // \"\"" "$api_keys" 2>/dev/null)
 
-		# Fetch model list once per provider key
+		# Fetch model list once per provider — auth header varies by provider
 		local model_ids=""
-		model_ids=$(curl -sf --max-time 5 "$models_url" -H "Authorization: Bearer $key_val" |
-			python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null) || true
+		case "${models_auth}" in
+		x-api-key)
+			model_ids=$(curl -sf --max-time 5 "$models_url" -H "x-api-key: $key_val" |
+				python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null) || true
+			;;
+		query)
+			local param
+			param=$(yq ".${key_name}.models_auth_param // \"key\"" "$api_keys" 2>/dev/null)
+			model_ids=$(curl -sf --max-time 5 "${models_url}?${param}=${key_val}" |
+				python3 -c "import sys,json; [print(m['name'].split('/')[-1]) for m in json.load(sys.stdin).get('models',[])]" 2>/dev/null) || true
+			;;
+		*) # bearer (default)
+			model_ids=$(curl -sf --max-time 5 "$models_url" -H "Authorization: Bearer $key_val" |
+				python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null) || true
+			;;
+		esac
 
-		# For each tier, try pattern → judge → default
-		local tier
-		while IFS= read -r tier; do
-			local pattern def alias
-			pattern=$(yq ".${key_name}.tiers.${tier}.pattern // \"\"" "$api_keys" 2>/dev/null)
-			def=$(yq ".${key_name}.tiers.${tier}.default // \"\"" "$api_keys" 2>/dev/null)
-			alias=$(yq ".${key_name}.tiers.${tier}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
-			[[ -z "$alias" || "$alias" == "null" ]] && continue
+		# Apply models_pattern filter if set
+		if [[ -n "$model_ids" && -n "$models_pattern" && "$models_pattern" != "null" ]]; then
+			model_ids=$(echo "$model_ids" | grep -E "$models_pattern" || true)
+		fi
+
+		# Collect all sibling tier keywords for empty-keyword (base) tier resolution
+		local sibling_keywords=()
+		local t kw
+		while IFS= read -r t; do
+			kw=$(yq ".${key_name}.tiers.${t}.keyword // \"\"" "$api_keys" 2>/dev/null)
+			[[ -n "$kw" && "$kw" != "null" ]] && sibling_keywords+=("$kw")
+		done < <(yq ".${key_name}.tiers | keys | .[]" "$api_keys" 2>/dev/null | grep -v "null")
+
+		# Resolve each tier entry, then each attribute entry (same logic)
+		_resolve_entries() {
+			local section="$1" # "tiers.TIERNAME" or "attributes[N]"
+			local alias def keyword
+			alias=$(yq ".${key_name}.${section}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
+			def=$(yq ".${key_name}.${section}.default // \"\"" "$api_keys" 2>/dev/null)
+			keyword=$(yq ".${key_name}.${section}.keyword // \"\"" "$api_keys" 2>/dev/null)
+			[[ -z "$alias" || "$alias" == "null" ]] && return
 
 			local chosen="$def"
 			local source="default"
 
-			if [[ -n "$model_ids" && -n "$pattern" && "$pattern" != "null" ]]; then
+			if [[ -n "$model_ids" ]]; then
+				local candidates="$model_ids"
+				if [[ -n "$keyword" && "$keyword" != "null" ]]; then
+					# keyword filter: substring match (case-insensitive)
+					candidates=$(echo "$model_ids" | grep -i "$keyword" || true)
+				else
+					# empty keyword = base/default model: exclude all sibling tier keywords
+					for skw in "${sibling_keywords[@]}"; do
+						candidates=$(echo "$candidates" | grep -iv "$skw" || true)
+					done
+				fi
 				local matched
-				matched=$(echo "$model_ids" | grep -E "$pattern" | sort | tail -1) || true
+				matched=$(echo "$candidates" | sort | tail -1) || true
 				if [[ -n "$matched" ]]; then
 					chosen="$matched"
-					source="pattern"
-				else
-					log_verbose "litellm-sync: pattern miss for $key_name.$tier — trying judge"
+					source="keyword"
+				elif [[ -n "$model_ids" ]]; then
+					log_verbose "litellm-sync: keyword miss for $key_name ${section} — trying judge"
 					local judged
-					judged=$(_llm_judge_tier "$key_name" "$model_ids" "$tier") || true
+					judged=$(_llm_judge_tier "$key_name" "$model_ids" "$alias") || true
 					if [[ -n "$judged" ]]; then
 						chosen="$judged"
 						source="judge"
-						_learn_default "$api_keys" "$key_name" "$tier" "$judged"
 					fi
 				fi
 			fi
 
 			log_verbose "litellm-sync: $alias=$chosen ($source)"
-			# Export using litellm_alias as the var name for the provider map
 			local var_name
 			var_name="_TIER_$(echo "$alias" | tr '[:lower:]-' '[:upper:]_')"
 			printf -v "$var_name" '%s' "$chosen"
+		}
+
+		while IFS= read -r tier; do
+			_resolve_entries "tiers.${tier}"
 		done < <(yq ".${key_name}.tiers | keys | .[]" "$api_keys" 2>/dev/null | grep -v "null")
+
+		local idx=0
+		while IFS= read -r _; do
+			_resolve_entries "attributes[${idx}]"
+			((idx++)) || true
+		done < <(yq ".${key_name}.attributes // [] | .[]" "$api_keys" 2>/dev/null | grep -v "^---")
 	done < <(yq 'keys | .[]' "$api_keys" 2>/dev/null | grep -v "^#")
 }
 
