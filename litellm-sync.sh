@@ -565,7 +565,8 @@ done
 python3 - "$LITELLM_CFG" "${_active_names[@]}" <<'PYEOF'
 import re, sys, yaml, pathlib
 
-cfg_path, *active = sys.argv[1], sys.argv[2:]
+cfg_path = sys.argv[1]
+active = sys.argv[2:]
 active_set = set(active)
 
 
