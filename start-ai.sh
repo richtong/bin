@@ -204,7 +204,8 @@ wait_mlflow() {
 }
 
 start_litellm() {
-	if curl -sf "http://localhost:$LITELLM_PORT/health/readiness" >/dev/null 2>&1; then
+	if curl -sf "http://localhost:$LITELLM_PORT/health/readiness" >/dev/null 2>&1 ||
+		pgrep -f "litellm.*--port" >/dev/null 2>&1; then
 		log_skip "litellm"
 		return 0
 	fi
