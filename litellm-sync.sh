@@ -495,25 +495,73 @@ for _p in "${_PROVIDER_LIST[@]}"; do
 	fi
 done
 
-# Prune stale GLM entries: remove any model_list entry whose model_name starts with
-# "glm-" but is not the currently active model ($_GLM or glm-flash if discovered).
-# The upsert loop above never removes entries, so old versions accumulate each sync.
-_glm_keep=("${_GLM,,}")
-[[ -n "$_GLM_FLASH" ]] && _glm_keep+=("glm-flash")
-python3 - "$LITELLM_CFG" "${_glm_keep[@]}" <<'PYEOF'
-import sys, yaml, pathlib
-cfg_path, *keep = sys.argv[1], sys.argv[2:]
+# Prune stale versioned model entries from config.yaml.
+# The upsert loop above only adds/updates — it never removes — so each sync can
+# accumulate old entries whenever a discovered model_name changes (e.g. glm-5.1 →
+# glm-5.2, kimi-k2.5 → kimi-k2.6).
+#
+# Strategy: for every entry we just upserted, derive a "namespace prefix" by
+# stripping the trailing version segment (the last hyphen-delimited token that
+# starts with a digit). Any config entry sharing that prefix but not in the
+# current active set gets removed.
+#
+# Stable aliases (qwen-plus, qwen-flash, deepseek-v3, etc.) have no trailing
+# version segment, so their prefix == full name and the filter is a no-op for them.
+_active_names=()
+for _p in "${_PROVIDER_LIST[@]}"; do
+	_p="${_p// /}"
+	[[ -z "${_LITELLM_PROVIDERS[$_p]:-}" ]] && continue
+	_name=$(python3 -c "import sys,json; print(json.loads(sys.argv[1])['model_name'])" \
+		"${_LITELLM_PROVIDERS[$_p]}" 2>/dev/null) || continue
+	_active_names+=("$_name")
+done
+python3 - "$LITELLM_CFG" "${_active_names[@]}" <<'PYEOF'
+import re, sys, yaml, pathlib
+
+cfg_path, *active = sys.argv[1], sys.argv[2:]
+active_set = set(active)
+
+
+def versioned_prefix(name):
+    """Strip trailing version segment(s) from a model_name.
+    e.g. 'glm-5.2' → 'glm-', 'kimi-k2.6' → 'kimi-k', 'qwen-plus' → None (stable)
+    A segment is 'versioned' when it starts with a digit or matches N.N."""
+    parts = name.split("-")
+    i = len(parts) - 1
+    while i > 0 and re.match(r"^\d", parts[i]):
+        i -= 1
+    if i == len(parts) - 1:
+        return None  # no version segment found — stable alias, skip
+    return "-".join(parts[: i + 1]) + "-"
+
+
+# Build prefix → active keep-set for every versioned model we manage
+prune_map = {}
+for name in active:
+    pfx = versioned_prefix(name)
+    if pfx:
+        prune_map.setdefault(pfx, set()).add(name)
+
+if not prune_map:
+    sys.exit(0)
+
 cfg = yaml.safe_load(pathlib.Path(cfg_path).read_text()) or {}
 before = len(cfg.get("model_list", []))
-cfg["model_list"] = [
-    m for m in cfg.get("model_list", [])
-    if not str(m.get("model_name", "")).startswith("glm-")
-    or m.get("model_name") in keep
-]
+
+
+def should_keep(m):
+    name = str(m.get("model_name", ""))
+    for prefix, keep_set in prune_map.items():
+        if name.startswith(prefix):
+            return name in keep_set
+    return True
+
+
+cfg["model_list"] = [m for m in cfg.get("model_list", []) if should_keep(m)]
 after = len(cfg["model_list"])
 if before != after:
     pathlib.Path(cfg_path).write_text(yaml.dump(cfg, default_flow_style=False, allow_unicode=True))
-    print(f"litellm-sync: pruned {before - after} stale GLM entries from config", file=sys.stderr)
+    print(f"litellm-sync: pruned {before - after} stale versioned entries", file=sys.stderr)
 PYEOF
 
 # ── 3. Sync CLIProxyAPI models (gemini/codex subscription plans) ──────────────
