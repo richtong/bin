@@ -363,7 +363,7 @@ _QWEN_FLASH="${AI_MODEL_DASHSCOPE_FLASH:-qwen3.6-flash}"
 _QWEN_MAX="${AI_MODEL_DASHSCOPE_MAX:-qwen3.7-max}"
 _KIMI="${AI_MODEL_KIMI_LATEST:-kimi-k2.6}"
 _GLM="${AI_MODEL_Z_AI_LATEST:-glm-5.2}"
-_GLM_FLASH="${AI_MODEL_Z_AI_FLASH:-glm-4.7-flash}"
+_GLM_FLASH="${AI_MODEL_Z_AI_FLASH:-}" # empty: Z.ai has no flash tier; only write entry if discovered
 _MINIMAX="${AI_MODEL_MINIMAX_LATEST:-MiniMax-M3}"
 _GEMINI="${AI_MODEL_GEMINI_LATEST:-gemini-2.5-flash}"
 
@@ -465,7 +465,6 @@ declare -A _LITELLM_PROVIDERS=(
 	["qwen-max"]="{\"model_name\":\"qwen-max\",\"litellm_params\":{\"model\":\"openai/${_TIER_QWEN_MAX:-$_QWEN_MAX}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
 	[kimi]="{\"model_name\":\"${_TIER_KIMI:-${_KIMI,,}}\",\"litellm_params\":{\"model\":\"anthropic/${_TIER_KIMI:-$_KIMI}\",\"api_base\":\"https://api.moonshot.ai/anthropic\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
 	[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"anthropic/${_GLM}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
-	["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"anthropic/${_GLM_FLASH}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
 	[minimax]="{\"model_name\":\"${_TIER_MINIMAX:-${_MINIMAX,,}}\",\"litellm_params\":{\"model\":\"anthropic/${_TIER_MINIMAX:-$_MINIMAX}\",\"api_base\":\"https://api.minimax.io/anthropic\",\"api_key\":\"os.environ/MINIMAX_PLAN_KEY\"}}"
 	# Gemini: direct API (subscription plan ended 2026-06-18; all models available via GEMINI_API_KEY)
 	[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
@@ -484,6 +483,8 @@ declare -A _LITELLM_PROVIDERS=(
 	# SambaNova: fast inference for open models — separate provider, not a DeepSeek alias
 	[sambanova]='{"model_name":"sambanova-llama","litellm_params":{"model":"sambanova/Meta-Llama-3.3-70B-Instruct","api_key":"os.environ/SAMBANOVA_API_KEY"}}'
 )
+# Z.ai has no flash-tier models; only add glm-flash if discovery found one
+[[ -n "$_GLM_FLASH" ]] && _LITELLM_PROVIDERS["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"anthropic/${_GLM_FLASH}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
 
 IFS=',' read -ra _PROVIDER_LIST <<<"$PROVIDERS"
 for _p in "${_PROVIDER_LIST[@]}"; do
@@ -493,6 +494,27 @@ for _p in "${_PROVIDER_LIST[@]}"; do
 		log_verbose "litellm_config.yaml: upserted provider $_p"
 	fi
 done
+
+# Prune stale GLM entries: remove any model_list entry whose model_name starts with
+# "glm-" but is not the currently active model ($_GLM or glm-flash if discovered).
+# The upsert loop above never removes entries, so old versions accumulate each sync.
+_glm_keep=("${_GLM,,}")
+[[ -n "$_GLM_FLASH" ]] && _glm_keep+=("glm-flash")
+python3 - "$LITELLM_CFG" "${_glm_keep[@]}" <<'PYEOF'
+import sys, yaml, pathlib
+cfg_path, *keep = sys.argv[1], sys.argv[2:]
+cfg = yaml.safe_load(pathlib.Path(cfg_path).read_text()) or {}
+before = len(cfg.get("model_list", []))
+cfg["model_list"] = [
+    m for m in cfg.get("model_list", [])
+    if not str(m.get("model_name", "")).startswith("glm-")
+    or m.get("model_name") in keep
+]
+after = len(cfg["model_list"])
+if before != after:
+    pathlib.Path(cfg_path).write_text(yaml.dump(cfg, default_flow_style=False, allow_unicode=True))
+    print(f"litellm-sync: pruned {before - after} stale GLM entries from config", file=sys.stderr)
+PYEOF
 
 # ── 3. Sync CLIProxyAPI models (gemini/codex subscription plans) ──────────────
 if nc -z localhost "$CLIPROXYAPI_PORT" 2>/dev/null && [[ -n "${CLIPROXYAPI_KEY:-}" ]]; then
