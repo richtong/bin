@@ -24,7 +24,8 @@ export MLFLOW_TRACKING_URI="http://localhost:${MLFLOW_PORT}"
 export MLFLOW_EXPERIMENT_NAME="ai-usage"
 
 # Required secrets — must be pre-resolved by .envrc/launchd, never by this script.
-# r-coo92 Principle VIII + r-cto-dev145 Law I: fail loud on missing or unresolved op:// literals.
+# r-coo92 Principle VIII: non-interactive launchers self-resolve op:// literals via op inject.
+# r-coo92 Principle IX: op inject preferred — one round trip resolves all secrets.
 _REQUIRED_SECRETS=(
 	MINIMAX_API_KEY
 	MINIMAX_PLAN_KEY
@@ -39,6 +40,14 @@ _REQUIRED_SECRETS=(
 )
 # LM_STUDIO_API_TOKEN: LM Studio accepts any non-empty string — default to placeholder
 export LM_STUDIO_API_TOKEN="${LM_STUDIO_API_TOKEN:-lm-studio}"
+# Self-resolve: if any env var is still an op:// URI (non-interactive shell, no parent op inject),
+# resolve all at once via op inject before validation.
+if printenv | grep -q '=op://'; then
+	eval "$(printenv | grep '=op://' | sed 's/^/export /' | op inject 2>/dev/null)" || {
+		echo "ERROR: op inject failed — 1Password may be locked. Run: eval \$(op signin)" >&2
+		exit 1
+	}
+fi
 for _var in "${_REQUIRED_SECRETS[@]}"; do
 	_val="${!_var:-}"
 	[[ -z "$_val" ]] && {
@@ -46,7 +55,7 @@ for _var in "${_REQUIRED_SECRETS[@]}"; do
 		exit 1
 	}
 	[[ "$_val" == op://* ]] && {
-		echo "ERROR: $_var unresolved op:// literal — direnv did not run (r-cto-dev145)" >&2
+		echo "ERROR: $_var unresolved after op inject — check 1Password vault access" >&2
 		exit 1
 	}
 done
