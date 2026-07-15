@@ -28,7 +28,7 @@ VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
-PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,qwen-flash,qwen-max,glm,deepseek,sambanova}"
+PROVIDERS="${PROVIDERS:-claude,claude-opus,claude-haiku,codex,gemini,kimi,qwen,qwen-flash,qwen-max,glm,deepseek,sambanova}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
@@ -134,7 +134,11 @@ declare -A _LITELLM_PROVIDERS=(
 	# MiniMax: Anthropic-compat endpoint (api.minimax.io/anthropic). M3 is the current flagship.
 	[minimax]="{\"model_name\":\"${_MINIMAX,,}\",\"litellm_params\":{\"model\":\"anthropic/${_MINIMAX}\",\"api_base\":\"https://api.minimax.io/anthropic\",\"api_key\":\"os.environ/MINIMAX_PLAN_KEY\"}}"
 	[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
-	[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
+	# Claude Max OAuth passthrough — no api_key; forward_client_headers_to_llm_api
+	# forwards the caller's Claude Max/Pro subscription token instead of PAYG billing.
+	[claude]='{"model_name":"claude-sonnet-5","litellm_params":{"model":"anthropic/claude-sonnet-5"}}'
+	["claude-opus"]='{"model_name":"claude-opus-4-8","litellm_params":{"model":"anthropic/claude-opus-4-8"}}'
+	["claude-haiku"]='{"model_name":"claude-haiku-4-5","litellm_params":{"model":"anthropic/claude-haiku-4-5"}}'
 	[codex]='{"model_name":"gpt-5.5","litellm_params":{"model":"openai/gpt-5.5","api_base":"http://localhost:8317","api_key":"os.environ/CLIPROXYAPI_KEY"}}'
 	[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
 	# DeepSeek: native Anthropic-compat API (PAYG). Not via SambaNova.
@@ -152,7 +156,7 @@ for _p in "${_PROVIDER_LIST[@]}"; do
 	fi
 done
 
-_ROUTELLM_ENTRY='{"model_name":"routellm","litellm_params":{"model":"openai/router-mf-claude-sonnet-4-6-kimi-k2.6","api_base":"http://localhost:6060/v1","api_key":"dummy"}}'
+_ROUTELLM_ENTRY='{"model_name":"routellm","litellm_params":{"model":"openai/router-mf-claude-sonnet-5-kimi-k2.6","api_base":"http://localhost:6060/v1","api_key":"dummy"}}'
 config_upsert_yaml "$LITELLM_CFG" .model_list model_name "$_ROUTELLM_ENTRY"
 log_verbose "litellm_config.yaml: upserted routellm"
 
@@ -164,7 +168,7 @@ if [[ ! -f "$ROUTELLM_CFG" ]]; then
 		  mf:
 		    strong_model: http://localhost:4000/v1
 		    weak_model: http://localhost:4000/v1
-		    strong_model_name: claude-sonnet-4-6
+		    strong_model_name: claude-sonnet-5
 		    weak_model_name: kimi-k2.6
 		    threshold: 0.116
 		server:
