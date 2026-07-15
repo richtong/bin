@@ -238,7 +238,7 @@ start_litellm() {
 
 	if [[ -x "$LITELLM_START" ]]; then
 		log "Starting litellm via $LITELLM_START..."
-		setsid bash -c "$LITELLM_START </dev/null >>$TNE_LOG_DIR/litellm.log 2>&1" &>/dev/null &
+		setsid op run -- bash -c "$LITELLM_START </dev/null >>$TNE_LOG_DIR/litellm.log 2>&1" &>/dev/null &
 	else
 		echo "  ✗ litellm-start.sh not found at $LITELLM_START — run: litellm-install.sh" >&2
 		return 1
