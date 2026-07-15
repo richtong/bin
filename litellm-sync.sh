@@ -393,7 +393,64 @@ _resolve_provider_tiers() {
 			_resolve_entries "attributes[${idx}]"
 			((idx++)) || true
 		done < <(yq ".${key_name}.attributes // [] | .[]" "$api_keys" 2>/dev/null | grep -v "^---")
+
+		_apply_tier_fallback "$key_name" "$api_keys"
 	done < <(yq 'keys | .[]' "$api_keys" 2>/dev/null | grep -v "^#")
+}
+
+# Nearest-available tier fallback (see api-keys.yaml header comment).
+# Not every provider defines all four tiers (flash|std|pro|ultra). For any
+# canonical tier a provider omits, walk DOWN toward flash for the nearest
+# filled tier below; if none exists below, walk UP toward ultra instead.
+# Synthesizes a `_TIER_<PREFIX>_<TIER>` var (alias pattern <prefix>-<tier>)
+# so callers can look up any of the four tiers for any provider uniformly.
+_apply_tier_fallback() {
+	local key_name="$1" api_keys="$2"
+	local order=(flash std pro ultra)
+
+	local -a defined=()
+	local prefix="" t alias
+	for t in "${order[@]}"; do
+		alias=$(yq ".${key_name}.tiers.${t}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
+		if [[ -n "$alias" && "$alias" != "null" ]]; then
+			defined+=("$t")
+			[[ -z "$prefix" ]] && prefix="${alias%-*}"
+		fi
+	done
+	[[ ${#defined[@]} -eq 0 || ${#defined[@]} -eq 4 ]] && return
+
+	local i tier already nearest j nearest_alias nearest_var val fallback_var
+	for i in "${!order[@]}"; do
+		tier="${order[$i]}"
+		already=$(yq ".${key_name}.tiers.${tier}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
+		[[ -n "$already" && "$already" != "null" ]] && continue
+
+		nearest=""
+		for ((j = i - 1; j >= 0; j--)); do
+			if [[ " ${defined[*]} " == *" ${order[$j]} "* ]]; then
+				nearest="${order[$j]}"
+				break
+			fi
+		done
+		if [[ -z "$nearest" ]]; then
+			for ((j = i + 1; j < 4; j++)); do
+				if [[ " ${defined[*]} " == *" ${order[$j]} "* ]]; then
+					nearest="${order[$j]}"
+					break
+				fi
+			done
+		fi
+		[[ -z "$nearest" ]] && continue
+
+		nearest_alias=$(yq ".${key_name}.tiers.${nearest}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
+		nearest_var="_TIER_$(echo "$nearest_alias" | tr '[:lower:]-' '[:upper:]_')"
+		val="${!nearest_var:-}"
+		[[ -z "$val" ]] && continue
+
+		fallback_var="_TIER_$(echo "${prefix}-${tier}" | tr '[:lower:]-' '[:upper:]_')"
+		printf -v "$fallback_var" '%s' "$val"
+		log_verbose "litellm-sync: tier fallback $key_name.$tier unfilled — using $nearest ($val) as ${prefix}-${tier}"
+	done
 }
 
 log_verbose "litellm-sync: resolving provider model names"
