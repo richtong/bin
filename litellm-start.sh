@@ -12,6 +12,25 @@ if curl -sf "http://127.0.0.1:${LITELLM_PORT}/health/readiness" >/dev/null 2>&1;
 	echo "litellm already healthy on :${LITELLM_PORT} — skipping restart" >&2
 	exit 0
 fi
+
+# Port-camper guard: health check failed above, but something may still hold the
+# port (crashed/hung litellm, orphaned background run). If we don't clear it,
+# `litellm` silently falls back to a random port and health checks against
+# LITELLM_PORT fail forever while the server is actually healthy elsewhere.
+_PORT_PID=$(lsof -ti "tcp:${LITELLM_PORT}" -sTCP:LISTEN 2>/dev/null || true)
+if [[ -n "$_PORT_PID" ]]; then
+	_PORT_CMD=$(ps -p "$_PORT_PID" -o command= 2>/dev/null || true)
+	if [[ "$_PORT_CMD" == *"litellm --config"* ]]; then
+		echo "port ${LITELLM_PORT} held by stale litellm process (pid $_PORT_PID) — killing" >&2
+		kill -9 "$_PORT_PID" 2>/dev/null || true
+		sleep 1
+	else
+		echo "ERROR: port ${LITELLM_PORT} is held by a non-litellm process (pid $_PORT_PID: $_PORT_CMD) — refusing to start" >&2
+		exit 1
+	fi
+fi
+unset _PORT_PID _PORT_CMD
+
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 LITELLM_DB="${LITELLM_DB:-litellm}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
@@ -76,6 +95,12 @@ if [[ -x "$_PRISMA" && -f "$_SCHEMA" ]]; then
 	fi
 	unset _QE
 fi
+# Put the venv's bin/ on PATH so litellm's own `subprocess.run(["prisma"])`
+# PATH probe (proxy_cli.py) finds the prisma CLI. Without this, litellm treats
+# prisma as absent and silently skips all DB/migration setup, reporting
+# db:"Not connected" even though DATABASE_URL and the python prisma package
+# are both fine — the check is PATH-only, not `import prisma`.
+export PATH="$_VENV/bin:$PATH"
 unset _LITELLM_CELLAR _VENV _PRISMA _SCHEMA
 
 exec litellm --config "$LITELLM_CFG" --port "$LITELLM_PORT" --host 127.0.0.1 >>"$LOG" 2>&1
