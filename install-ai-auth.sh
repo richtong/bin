@@ -56,6 +56,10 @@ while getopts "hdvfp:a:" opt; do
 			NOTE: This script requires an interactive terminal. It is NOT called
 			      automatically from install-ai.sh — run it manually once per
 			      machine or after token expiry.
+			NOTE: Safe to run from inside an active Claude Code session — claude
+			      invocations strip the session-identity env vars (CLAUDECODE etc)
+			      so 'claude /login'/'claude setup-token' won't attach into the
+			      parent session's debug UI instead of running OAuth.
 			NOTE: claude-token loops over ACCOUNTS, prompting 'claude /login' for
 			      each one before minting its token — every account requires its
 			      own interactive OAuth sign-in.
@@ -99,6 +103,18 @@ _auth_header() {
 	echo "════════════════════════════════════════════════════════════════"
 }
 
+# ── Helper: run claude un-nested from any active Claude Code session ────────
+# When invoked from inside a running Claude Code session, CLAUDECODE and
+# related session-identity env vars cause the `claude` binary to attach into
+# the parent session's debug/session UI instead of running a clean OAuth
+# flow (e.g. `claude /login`, `claude setup-token`). Strip them so `claude`
+# always starts a fresh top-level process.
+_claude_clean() {
+	env -u CLAUDECODE -u CLAUDE_CODE_SESSION_ID -u CLAUDE_CODE_CHILD_SESSION \
+		-u CLAUDE_CODE_ENTRYPOINT -u CLAUDE_CODE_EXECPATH -u AI_AGENT \
+		claude "$@"
+}
+
 # ── claude /login ─────────────────────────────────────────────────────────────
 if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude" ]]; then
 	_auth_header "STEP: claude /login"
@@ -106,7 +122,7 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude" ]]; then
 	echo "  Sign in with your Anthropic account to authorise Claude Code."
 	echo ""
 	if command -v claude >/dev/null 2>&1; then
-		claude /login
+		_claude_clean /login
 		log_verbose "claude /login complete"
 	else
 		log_warning "claude not found — install Claude Code first: https://claude.ai/download"
@@ -133,9 +149,9 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
 			[[ -z "$_ACCT" ]] && continue
 			_auth_header "  claude-token: $_ACCT"
 			echo "  Sign in as $_ACCT (browser OAuth) — waiting on claude /login..."
-			claude /login
+			_claude_clean /login
 			_ITEM="Claude Max Token — $_ACCT"
-			_TOKEN=$(claude setup-token 2>&1 | tail -n 1 | tr -d '[:space:]')
+			_TOKEN=$(_claude_clean setup-token 2>&1 | tail -n 1 | tr -d '[:space:]')
 			if [[ -n "$_TOKEN" ]]; then
 				if op item edit "$_ITEM" credential="$_TOKEN" --vault DevOps >/dev/null 2>&1; then
 					log_verbose "Claude Max token updated in 1Password: $_ITEM"
