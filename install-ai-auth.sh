@@ -10,6 +10,10 @@
 ##   claude       — claude /login
 ##   claude-token — claude setup-token → 1Password "Claude Max Token — {ACCOUNT}"
 ##                  (subscription token for automation; r-cto-dev120-no-payg-automation)
+##                  Loops over a collection of accounts (-a, comma-separated;
+##                  default: user@example.com,user@example.com,user@example.com,user@example.com,
+##                  user@example.com,user@example.com,user@example.com) — prompts
+##                  an interactive claude /login per account before minting.
 ##   kimi         — claude-code-proxy kimi auth login
 ##   gemini       — op inject GEMINI_API_KEY → 1Password "Google Gemini API Key Prod"
 ##                  (Gemini CLI subscription plan expired 2026-06-18; direct API key only)
@@ -26,7 +30,10 @@ FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
 PROVIDER="${PROVIDER:-all}"
-ACCOUNT="${ACCOUNT:-default}"
+# Default collection of Claude Max accounts for -p claude-token (r-cto-dev120).
+# Override with -a "email1,email2,..." to target a subset.
+DEFAULT_ACCOUNTS="user@example.com,user@example.com,user@example.com,user@example.com,user@example.com,user@example.com,user@example.com"
+ACCOUNT="${ACCOUNT:-$DEFAULT_ACCOUNTS}"
 
 OPTIND=1
 while getopts "hdvfp:a:" opt; do
@@ -42,14 +49,16 @@ while getopts "hdvfp:a:" opt; do
 			       -f $($FORCE && echo "do not ")force re-auth even if token appears valid
 			       -p PROVIDER  provider to auth (default: all)
 			                    one of: claude, claude-token, kimi, gemini, codex
-			       -a ACCOUNT   account label for claude-token (default: default)
-			                    used as 1Password item suffix: "Claude Max Token — ACCOUNT"
+			       -a ACCOUNTS  comma-separated account labels for claude-token
+			                    (default: $DEFAULT_ACCOUNTS)
+			                    each becomes its own 1Password item:
+			                    "Claude Max Token — ACCOUNT"
 			NOTE: This script requires an interactive terminal. It is NOT called
 			      automatically from install-ai.sh — run it manually once per
 			      machine or after token expiry.
-			NOTE: claude-token mints a token for whichever account is CURRENTLY
-			      logged in via 'claude /login' — run claude /login first if
-			      switching accounts, then re-run with -p claude-token -a ACCOUNT.
+			NOTE: claude-token loops over ACCOUNTS, prompting 'claude /login' for
+			      each one before minting its token — every account requires its
+			      own interactive OAuth sign-in.
 		EOF
 		exit 0
 		;;
@@ -104,7 +113,7 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude" ]]; then
 	fi
 fi
 
-# ── claude setup-token → 1Password (Claude Max subscription token) ──────────
+# ── claude setup-token → 1Password (Claude Max subscription tokens) ─────────
 # Per r-cto-dev120-no-payg-automation: automation (litellm OAuth passthrough, CI,
 # watchdogs) must authenticate via CLAUDE_TOKEN (Max subscription), never
 # ANTHROPIC_API_KEY (PAYG). Each Claude Max account gets its own long-lived
@@ -112,32 +121,40 @@ fi
 # be rotated/revoked per-account without touching the others.
 # Item: 1Password "Claude Max Token — {ACCOUNT}" → field "credential".
 if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
-	_auth_header "STEP: claude setup-token → 1Password (account: $ACCOUNT)"
-	echo "  This mints a long-lived subscription token for whichever Claude"
-	echo "  account is CURRENTLY logged in (run 'claude /login' first if"
-	echo "  switching accounts)."
-	echo "  Stored in 1Password as: Claude Max Token — $ACCOUNT"
+	_auth_header "STEP: claude setup-token → 1Password (accounts: $ACCOUNT)"
+	echo "  This mints a long-lived subscription token per account below, storing"
+	echo "  each as its own 1Password item: Claude Max Token — {account}"
+	echo "  Each account requires an interactive 'claude /login' sign-in first."
 	echo ""
 	if command -v claude >/dev/null 2>&1 && command -v op >/dev/null 2>&1; then
-		_ITEM="Claude Max Token — $ACCOUNT"
-		_TOKEN=$(claude setup-token 2>&1 | tail -n 1 | tr -d '[:space:]')
-		if [[ -n "$_TOKEN" ]]; then
-			if op item edit "$_ITEM" credential="$_TOKEN" --vault DevOps >/dev/null 2>&1; then
-				log_verbose "Claude Max token updated in 1Password: $_ITEM"
-			elif op item create --category="API Credential" --title="$_ITEM" --vault DevOps credential="$_TOKEN" >/dev/null 2>&1; then
-				log_verbose "Claude Max token created in 1Password: $_ITEM"
+		IFS=',' read -r -a _ACCOUNTS <<<"$ACCOUNT"
+		for _ACCT in "${_ACCOUNTS[@]}"; do
+			_ACCT="${_ACCT// /}"
+			[[ -z "$_ACCT" ]] && continue
+			_auth_header "  claude-token: $_ACCT"
+			echo "  Sign in as $_ACCT (browser OAuth) — waiting on claude /login..."
+			claude /login
+			_ITEM="Claude Max Token — $_ACCT"
+			_TOKEN=$(claude setup-token 2>&1 | tail -n 1 | tr -d '[:space:]')
+			if [[ -n "$_TOKEN" ]]; then
+				if op item edit "$_ITEM" credential="$_TOKEN" --vault DevOps >/dev/null 2>&1; then
+					log_verbose "Claude Max token updated in 1Password: $_ITEM"
+				elif op item create --category="API Credential" --title="$_ITEM" --vault DevOps credential="$_TOKEN" >/dev/null 2>&1; then
+					log_verbose "Claude Max token created in 1Password: $_ITEM"
+				else
+					log_warning "Failed to store Claude Max token in 1Password item: $_ITEM"
+					log_warning "Retrieve manually via: claude setup-token"
+				fi
 			else
-				log_warning "Failed to store Claude Max token in 1Password item: $_ITEM"
-				log_warning "Retrieve manually via: claude setup-token"
+				log_warning "claude setup-token produced no output for $_ACCT — token not stored"
 			fi
-		else
-			log_warning "claude setup-token produced no output — token not stored"
-		fi
-		unset _TOKEN
+			unset _TOKEN
+		done
+		unset _ACCOUNTS _ACCT
 	else
-		log_warning "claude and/or op (1Password CLI) not found — cannot mint/store token."
-		log_warning "Install: brew install 1password-cli, then run 'claude setup-token' manually"
-		log_warning "and store via: op item create --category=\"API Credential\" --title=\"Claude Max Token — $ACCOUNT\" --vault DevOps credential=<token>"
+		log_warning "claude and/or op (1Password CLI) not found — cannot mint/store tokens."
+		log_warning "Install: brew install 1password-cli, then run 'claude setup-token' manually per account"
+		log_warning "and store via: op item create --category=\"API Credential\" --title=\"Claude Max Token — <account>\" --vault DevOps credential=<token>"
 	fi
 fi
 
