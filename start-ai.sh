@@ -299,6 +299,19 @@ start_kimi_proxy() {
 			echo "  ⚠ claude-code-proxy not installed — kimi model unavailable"
 			return 0
 		}
+	# Auth check: re-login if session expired (interactive TTY only)
+	if ! claude-code-proxy kimi auth status >/dev/null 2>&1; then
+		if [[ -t 0 ]]; then
+			log "kimi proxy not authenticated — running auth login..."
+			claude-code-proxy kimi auth login || {
+				log_warning "kimi auth login failed — kimi models unavailable"
+				return 1
+			}
+		else
+			log_warning "kimi proxy not authenticated and no TTY — run: install-ai-auth.sh -p kimi"
+			return 1
+		fi
+	fi
 	log "Starting kimi proxy (claude-code-proxy)..."
 	setsid bash -c "PORT=$KIMI_CLAUDE_PROXY_PORT claude-code-proxy serve \
 		</dev/null >>$TNE_LOG_DIR/kimi-proxy.log 2>&1" &>/dev/null &
