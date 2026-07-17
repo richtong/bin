@@ -47,6 +47,7 @@ export MLFLOW_EXPERIMENT_NAME="ai-usage"
 # r-coo92 Principle IX: op inject preferred — one round trip resolves all secrets.
 _REQUIRED_SECRETS=(
 	CLAUDE_CODE_OAUTH_TOKEN
+	ALIBABA_PLAN_KEY
 	MINIMAX_API_KEY
 	MINIMAX_PLAN_KEY
 	Z_AI_PLAN_KEY
