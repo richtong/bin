@@ -3,6 +3,15 @@
 #
 ## Install and configure MLflow tracking server as a brew-managed service.
 ##
+## mlflow vs litellm startup model:
+##   mlflow   — no secrets; starts via `brew services` (LaunchAgent, survives
+##              reboot). Port :5001. Safe as an always-on service.
+##   litellm  — requires API keys (CLAUDE_CODE_OAUTH_TOKEN, MOONSHOT_API_KEY,
+##              etc.) that are only available after direnv loads .envrc. A
+##              LaunchAgent has no direnv environment, so litellm CANNOT use
+##              brew services. It must be started by start-ai.sh after the
+##              shell environment is set up.
+##
 ## Owns everything that must happen ONCE at install time:
 ##   1. Installs mlflow via the tne-ai/tne-tap Homebrew formula (r-cto-dev104
 ##      Law VII: brew owns anything with a formula; r-cto-ops92 Pattern B).
