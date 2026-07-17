@@ -579,7 +579,7 @@ declare -A _LITELLM_PROVIDERS=(
 	["gemini-3.1-flash-lite"]="{\"model_name\":\"gemini-3.1-flash-lite-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-flash-lite-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
 	["gemini-3.1-pro"]="{\"model_name\":\"gemini-3.1-pro\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-pro-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
 	["gemini-3.1-pro-preview"]="{\"model_name\":\"gemini-3.1-pro-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-pro-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
-	[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/ANTHROPIC_API_KEY"}}'
+	[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/CLAUDE_CODE_OAUTH_TOKEN"}}'
 	[codex]='{"model_name":"gpt-5.5","litellm_params":{"model":"openai/gpt-5.5","api_base":"http://localhost:8317","api_key":"os.environ/CLIPROXYAPI_KEY"}}'
 	[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
 	# DeepSeek: native Anthropic-compat API (PAYG, api.deepseek.com/anthropic). Separate from SambaNova.

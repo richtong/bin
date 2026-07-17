@@ -568,9 +568,7 @@ fi
 		export ANTHROPIC_MAX=true     # claude /login — Claude Max plan covers Claude Code
 		export GEMINI_OAUTH=true      # gemini auth login — Google account / Gemini plan
 		export CODEX_CHATGPT=true     # codex login — ChatGPT plan covers Codex CLI
-		if ! command -v claude >/dev/null || ! \$ANTHROPIC_MAX; then
-			[[ -v ANTHROPIC_API_KEY ]] || export ANTHROPIC_API_KEY="op://<vault>/Anthropic API Key Dev/api key"
-		fi
+		[[ -v CLAUDE_CODE_OAUTH_TOKEN ]] || export CLAUDE_CODE_OAUTH_TOKEN="op://<vault>/Claude Max Token — user@example.com/credential"
 	EOF
 
 	# Write op:// references for all keys defined in api-keys.yaml

@@ -151,20 +151,37 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
 			echo "  Sign in as $_ACCT (browser OAuth) — waiting on claude /login..."
 			_claude_clean /login
 			_ITEM="Claude Max Token — $_ACCT"
-			_TOKEN=$(_claude_clean setup-token 2>&1 | tail -n 1 | tr -d '[:space:]')
+			_TOKEN=$(_claude_clean setup-token 2>/dev/null | grep -o 'sk-ant-oat[^ ]*' | head -1)
+			_NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+			_EXPIRES=$(date -u -v+1y +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '+1 year' +%Y-%m-%dT%H:%M:%SZ)
 			if [[ -n "$_TOKEN" ]]; then
-				if op item edit "$_ITEM" credential="$_TOKEN" --vault DevOps >/dev/null 2>&1; then
-					log_verbose "Claude Max token updated in 1Password: $_ITEM"
-				elif op item create --category="API Credential" --title="$_ITEM" --vault DevOps credential="$_TOKEN" >/dev/null 2>&1; then
-					log_verbose "Claude Max token created in 1Password: $_ITEM"
+				if op item get "$_ITEM" --vault DevOps >/dev/null 2>&1; then
+					if op item edit "$_ITEM" --vault DevOps \
+						credential="$_TOKEN" \
+						"validFrom=$_NOW" \
+						"expires=$_EXPIRES" >/dev/null 2>&1; then
+						log_verbose "Claude Max token updated in 1Password: $_ITEM"
+					else
+						log_warning "Failed to update Claude Max token in 1Password: $_ITEM"
+					fi
 				else
-					log_warning "Failed to store Claude Max token in 1Password item: $_ITEM"
-					log_warning "Retrieve manually via: claude setup-token"
+					if op item create --category="API Credential" --title="$_ITEM" --vault DevOps \
+						"username=$_ACCT" \
+						credential="$_TOKEN" \
+						"validFrom=$_NOW" \
+						"expires=$_EXPIRES" \
+						"env=CLAUDE_CODE_OAUTH_TOKEN" >/dev/null 2>&1; then
+						log_verbose "Claude Max token created in 1Password: $_ITEM"
+					else
+						log_warning "Failed to store Claude Max token in 1Password item: $_ITEM"
+						log_warning "Retrieve manually via: claude setup-token"
+					fi
 				fi
 			else
 				log_warning "claude setup-token produced no output for $_ACCT — token not stored"
+				log_warning "Token must match pattern sk-ant-oat... — check 'claude setup-token' output"
 			fi
-			unset _TOKEN
+			unset _TOKEN _NOW _EXPIRES
 		done
 		unset _ACCOUNTS _ACCT
 	else
