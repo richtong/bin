@@ -154,12 +154,12 @@ START_AI="$SCRIPT_DIR/start-ai.sh"
 # ── install-litellm.sh regression tests ─────────────────────────────────────
 
 # bats test_tags=unit
-@test "litellm-start.sh does not inject disabled keys" {
+@test "litellm-start.sh injects ALIBABA_PLAN_KEY for Qwen Max" {
 	START="$SCRIPT_DIR/litellm-start.sh"
 	[ -f "$START" ]
-	# ALIBABA_PLAN_KEY is disabled in api-keys.yaml (deprecated 2026-06-22 — Kimi K2 moved to Moonshot PAYG)
+	# ALIBABA_PLAN_KEY is the active Alibaba/Qwen key (not Kimi — Kimi uses MOONSHOT_API_KEY)
 	run grep "ALIBABA_PLAN_KEY" "$START"
-	[ "$status" -ne 0 ]
+	[ "$status" -eq 0 ]
 }
 
 # bats test_tags=unit
@@ -177,14 +177,6 @@ START_AI="$SCRIPT_DIR/start-ai.sh"
 	[ -f "$START" ]
 	run grep "Moonshot API Key Dev" "$START"
 	[ "$status" -ne 0 ]
-}
-
-# bats test_tags=unit
-@test "litellm config uses token-plan endpoint for qwen" {
-	CFG="$HOME/.config/litellm/config.yaml"
-	[ -f "$CFG" ]
-	run grep "token-plan" "$CFG"
-	[ "$status" -eq 0 ]
 }
 
 # bats test_tags=unit

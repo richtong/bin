@@ -285,6 +285,8 @@ start_cliproxyapi() {
 			}
 		log "Seeded $_cfg from homebrew default"
 	fi
+	# Harden OAuth token files — cliproxyapi writes them 644 by default
+	chmod 600 "$HOME/.cli-proxy-api"/*.json 2>/dev/null || true
 	log "Starting cliproxyapi..."
 	setsid bash -c "cliproxyapi -config $_cfg \
 		</dev/null >>$TNE_LOG_DIR/cliproxyapi.log 2>&1" &>/dev/null &

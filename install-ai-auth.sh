@@ -15,8 +15,9 @@
 ##                  user@example.com,user@example.com,user@example.com) — prompts
 ##                  an interactive claude /login per account before minting.
 ##   kimi         — claude-code-proxy kimi auth login
-##   gemini       — op inject GEMINI_API_KEY → 1Password "Google Gemini API Key Prod"
-##                  (Gemini CLI subscription plan expired 2026-06-18; direct API key only)
+##   gemini       — no auth flow; GEMINI_API_KEY is an API key, not an OAuth token.
+##                  Get key from Google AI Studio → store in 1Password "Google Gemini API Key Prod"
+##                  → field "api key". Inject via .envrc (op:// URI). No action here.
 ##   codex        — cliproxyapi -codex-login
 ##
 ## @author Rich Tong
@@ -48,7 +49,7 @@ while getopts "hdvfp:a:" opt; do
 			       -v $($VERBOSE && echo "not ")verbose
 			       -f $($FORCE && echo "do not ")force re-auth even if token appears valid
 			       -p PROVIDER  provider to auth (default: all)
-			                    one of: claude, claude-token, kimi, gemini, codex
+			                    one of: claude, claude-token, kimi, codex
 			       -a ACCOUNTS  comma-separated account labels for claude-token
 			                    (default: $DEFAULT_ACCOUNTS)
 			                    each becomes its own 1Password item:
@@ -205,35 +206,6 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "kimi" ]]; then
 	fi
 fi
 
-# ── Gemini API key (direct API key — subscription plan expired 2026-06-18) ────
-# The Gemini CLI subscription via cliproxyapi is enterprise-only post 2026-06-18.
-# Access Gemini via direct API key (Google AI Studio free/PAYG tier).
-# Key: 1Password "Google Gemini API Key Prod" → field "api key" → env GEMINI_API_KEY.
-if [[ "$PROVIDER" == "all" || "$PROVIDER" == "gemini" ]]; then
-	_auth_header "STEP: Gemini API key  (Google AI Studio → GEMINI_API_KEY)"
-	echo "  Gemini is accessed via direct API key (Google AI Studio)."
-	echo "  Gemini CLI subscription plan expired 2026-06-18 (now enterprise-only)."
-	echo "  The key is stored in 1Password: op://<vault>/Google Gemini API Key Prod/api key"
-	echo "  and injected into the shell as GEMINI_API_KEY via .envrc."
-	echo ""
-	if command -v op >/dev/null 2>&1; then
-		_KEY=$(op item get "Google Gemini API Key Prod" --fields label="api key" --reveal 2>/dev/null || true)
-		if [[ -n "$_KEY" ]]; then
-			echo "  GEMINI_API_KEY retrieved from 1Password (${#_KEY} chars)."
-			echo "  Ensure GEMINI_API_KEY is exported in your .envrc."
-			log_verbose "Gemini API key check complete"
-		else
-			log_warning "Could not retrieve Gemini API key from 1Password."
-			log_warning "Run: op item get 'Google Gemini API Key Prod' --fields label='api key' --reveal"
-			log_warning "Then add to .envrc: export GEMINI_API_KEY=<key>"
-		fi
-	else
-		log_warning "1Password CLI (op) not found — cannot retrieve Gemini API key."
-		log_warning "Install: brew install 1password-cli"
-		log_warning "Then: op item get 'Google Gemini API Key Prod' --fields label='api key' --reveal"
-	fi
-fi
-
 # ── cliproxyapi -codex-login (OpenAI Codex) ──────────────────────────────────
 if [[ "$PROVIDER" == "all" || "$PROVIDER" == "codex" ]]; then
 	_auth_header "STEP: cliproxyapi -codex-login  (OpenAI Codex)"
@@ -243,6 +215,8 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "codex" ]]; then
 	if command -v cliproxyapi >/dev/null 2>&1; then
 		cliproxyapi -codex-login
 		log_verbose "cliproxyapi -codex-login complete"
+		# Harden OAuth token files — cliproxyapi writes them 644 by default
+		chmod 600 "$HOME/.cli-proxy-api"/*.json 2>/dev/null || true
 	else
 		log_warning "cliproxyapi not found — install via: brew install cliproxyapi"
 	fi
