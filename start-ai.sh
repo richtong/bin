@@ -50,6 +50,7 @@ TEMPORAL_UI_PORT="${TEMPORAL_UI_PORT:-8233}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
 KIMI_CLAUDE_PROXY_PORT="${KIMI_CLAUDE_PROXY_PORT:-3457}"
 LLS_PORT="${LLS_PORT:-8081}"
+ROUTELLM_PORT="${ROUTELLM_PORT:-6060}"
 SVC_GRAPH_PORT="${SVC_GRAPH_PORT:-8002}"
 
 WS_DIR="${WS_DIR:-$HOME/ws}"
@@ -111,7 +112,7 @@ wait_port() {
 do_stop() {
 	log "Stopping sidecars..."
 	# Kill by port: mlflow, litellm, cliproxyapi, kimi proxy, lls
-	for port in "$MLFLOW_PORT" "$LITELLM_PORT" "$CLIPROXYAPI_PORT" "$KIMI_CLAUDE_PROXY_PORT" "$LLS_PORT" "$SVC_GRAPH_PORT"; do
+	for port in "$MLFLOW_PORT" "$LITELLM_PORT" "$CLIPROXYAPI_PORT" "$KIMI_CLAUDE_PROXY_PORT" "$LLS_PORT" "$SVC_GRAPH_PORT" "$ROUTELLM_PORT"; do
 		lsof -ti :"$port" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
 	done
 	pkill -f "litellm-start.sh" 2>/dev/null || true
@@ -131,6 +132,7 @@ do_status() {
 		"kimi-proxy:$KIMI_CLAUDE_PROXY_PORT"
 		"llama-server:$LLS_PORT"
 		"svc-graph:$SVC_GRAPH_PORT"
+		"routellm:$ROUTELLM_PORT"
 	)
 	echo "  AI stack status:"
 	for svc in "${services[@]}"; do
@@ -318,6 +320,20 @@ start_kimi_proxy() {
 	wait_port "$KIMI_CLAUDE_PROXY_PORT" "kimi proxy" 15
 }
 
+start_routellm() {
+	if port_ready "$ROUTELLM_PORT"; then
+		log_skip "routellm"
+		return 0
+	fi
+	local start_script="$SCRIPT_DIR/start-routellm.sh"
+	if [[ ! -x "$start_script" ]]; then
+		log_warning "start-routellm.sh not found — routellm skipped"
+		return 0
+	fi
+	log "Starting routellm on :$ROUTELLM_PORT..."
+	"$start_script" ${VERBOSE:+-v} || log_warning "routellm failed to start"
+}
+
 start_svc_graph() {
 	if port_ready "$SVC_GRAPH_PORT"; then
 		log_skip "svc-graph"
@@ -361,6 +377,7 @@ do_start() {
 	start_temporal
 	start_cliproxyapi
 	start_kimi_proxy
+	start_routellm
 	start_svc_graph
 	echo ""
 	do_status
