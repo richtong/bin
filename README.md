@@ -344,6 +344,26 @@ Additional flags: `-u` upstream remote name, `-w` upstream default branch,
 `-m` origin default branch, `-r` repos list (triggers explicit mode),
 `-f` force push.
 
+##### `git-submodule-pre-commit.sh`
+
+Standardizes pre-commit git hooks across every `tne-ai`-org submodule that
+has its own `.pre-commit-config.yaml`. Discovers submodules from
+`.gitmodules` (never a hardcoded list — see `r-cto-dev98-makefile` Law XIV).
+Submodules from other orgs (e.g. `extern/*` third-party submodules) are
+skipped, as are submodules that are not initialized or have no
+`.pre-commit-config.yaml` of their own.
+
+```bash
+git-submodule-pre-commit.sh          # install hooks in all tne-ai submodules
+git-submodule-pre-commit.sh -n       # dry run — report only, install nothing
+git-submodule-pre-commit.sh -f       # force reinstall even if already present
+git-submodule-pre-commit.sh -o extern -p /path/to/repo  # different org/path
+```
+
+Additional flags: `-o` GitHub org to scope to (default: `tne-ai`), `-p` path
+to the repo whose `.gitmodules` to read (default: `$PWD`), `-f` force
+reinstall.
+
 ##### `git-submodule-upstream-install.sh`
 
 One-time setup: forks upstream repos, adds them as submodules, then runs
