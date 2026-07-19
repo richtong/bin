@@ -18,17 +18,54 @@ parameters, please refer to the comprehensive guide:
 
 **[>> Script and Tool Documentation (PROMPT.md)](PROMPT.md)**
 
-## Quickstart
+## Installation
 
-Most installation scripts can be found and run from this `bin` directory. To
-find a specific installer, you can `grep` for it:
+`bin/` is a **developer environment** — it sits downstream of `tne-plugins`,
+which owns the runtime platform. Install the platform first.
+
+### Step 1 — Platform (no prior toolchain needed)
 
 ```bash
-bash grep -i "docker" install-*.sh `
+# Install Claude Code (pick one)
+brew install --cask claude
+# or: npm install -g @anthropic-ai/claude-code
+
+# Install the TNE plugin
+claude plugin install tne@tne-plugins
+
+# Inside Claude Code — bootstrap runtime deps then AI stack:
+/tne:p-cio-install0-bootstrap    # brew, bash 5, git, mise, direnv
+/tne:p-cio-llm0-install          # litellm, cliproxyapi, LaunchAgent
 ```
 
-The primary installation script is `install.sh`, which handles core setup, while
-`pre-install.sh` bootstraps essential tools like Homebrew.
+### Step 2 — Developer environment (this repo)
+
+Once tne-plugins is installed, `pre-install.sh` automates both steps above plus
+clones the src monorepo. Or run `install.sh` directly if you already have the checkout:
+
+```bash
+bash pre-install.sh    # Homebrew + claude + plugin install + bootstrap (bare Mac)
+bash install.sh        # 1Password, chezmoi dotfiles, zsh, git tools, SSH config
+```
+
+`install.sh` is **dev-only** — it assumes tne-plugins is already installed and
+`p-cio-install0-bootstrap` has run. It adds tooling the platform itself does not need.
+
+### What lives where
+
+| Layer         | Location           | Contains                                             |
+| ------------- | ------------------ | ---------------------------------------------------- |
+| Platform      | `tne-plugins`      | Runtime deps, AI stack, LaunchAgent, service scripts |
+| Developer env | `bin/` (this repo) | 1Password, chezmoi, zsh, git tools, install scripts  |
+| Libraries     | `lib/`             | Shared bash/make libraries used by bin/ scripts      |
+
+See `r-cio-install90-dep-layers` in tne-plugins for the full governing rule.
+
+### Finding a specific installer
+
+```bash
+grep -i "docker" install-*.sh
+```
 
 ## Environment Management
 
