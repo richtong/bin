@@ -617,3 +617,28 @@
   Renamed chezmoi source to use empty\_ prefix, creating zero-byte target file
 - _(change | 2026-06-05)_ **Chezmoi configured to track config.toml as null file**
   config.toml removed and chezmoi configured to ensure it stays absent from target system
+
+<!-- delta merge @ 2026-07-19 16:35 UTC -->
+
+- _(feature | 2026-07-14)_ **Automation Preference Order Rule Created in Second Worktree**
+  r-cto-dev170-automation-preference-order rule duplicated in feat-cio-ios-app-removal worktree with validated references and clean linting.
+- _(bugfix | 2026-07-14)_ **iOS App Purge Script Respects Dry-Run Mode**
+  System Preferences now only opens when script executes with DRY_RUN=false, not during dry-run listing.
+- _(change | 2026-07-14)_ **Complete purge-ios-apps operation documentation with automation rationale**
+  Documented purge-ios-apps operation explaining detection, Finder-based removal, prevention limitations, and automation preference order compliance
+- _(change | 2026-07-14)_ **Complete documentation for iOS app removal operation**
+  Documented remove-ios-apps operation with detection method, Finder-based removal workaround, and fragile UI-scripting prevention approach
+- _(feature | 2026-07-14)_ **iOS app removal operation added to p-cio-host-mac3-ops skill**
+  Extended macOS host operations skill with remove-ios-apps capability for cleaning unwanted iPhone/iPad apps
+- _(change | 2026-07-14)_ **iOS removal scripts validated and ready**
+  Both bash and AppleScript for iOS app removal passed syntax validation and shellcheck
+- _(feature | 2026-07-14)_ **AppleScript automation for iOS app auto-install settings**
+  Created UI scripting solution to programmatically disable iPhone/iPad app auto-install toggles in System Settings
+- _(feature | 2026-07-14)_ **iOS app removal script for Apple Silicon Macs**
+  Created bash script to detect and remove iPhone/iPad apps from Mac via Wrapper directory pattern
+- _(change | 2026-07-10)_ **Consolidated AI Stack and LiteLLM Configuration Updates**
+  Added GAM tool, updated LiteLLM secret handling to use 1Password injection, removed obsolete dependencies
+- _(feature | 2026-07-10)_ **LiteLLM startup script now launches proxy with database and MLflow tracking**
+  litellm-start.sh now executes the litellm proxy server with configurable database and observability endpoints
+- _(change | 2026-07-10)_ **Added gam to AI toolchain installation**
+  Google Workspace Admin CLI added to install-ai.sh package list

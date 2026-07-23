@@ -117,15 +117,17 @@
 **Implications**: make ai-run is now the single entry point; make ai-auth still manual (interactive OAuth)
 
 <!-- delta merge @ 2026-06-01 17:57 UTC -->
-- *(decision | 2026-06-01)*  **cio-host Sub-Department Created for Compass Host Machine Management**
+
+- _(decision | 2026-06-01)_ **cio-host Sub-Department Created for Compass Host Machine Management**
   OS-agnostic department established to manage local machine running Compass, separate from general p-cio cloud/IT functions.
-- *(decision | 2026-06-01)*  **Created cio-host sub-department for OS-agnostic Compass host machine management**
+- _(decision | 2026-06-01)_ **Created cio-host sub-department for OS-agnostic Compass host machine management**
   New sub-department separates local machine administration from general IT/cloud operations
-- *(decision | 2026-06-01)*  **Spotlight indexing enabled by default, disabled only on demand for heavy workloads**
+- _(decision | 2026-06-01)_ **Spotlight indexing enabled by default, disabled only on demand for heavy workloads**
   AVG exclusion handles primary CPU drain; Spotlight only disabled explicitly for batch training or large builds
 
 <!-- delta merge @ 2026-06-01 23:51 UTC -->
-- *(decision | 2026-06-01)*  **CIO host machine skills consolidation planned**
+
+- _(decision | 2026-06-01)_ **CIO host machine skills consolidation planned**
   Planning to merge multiple CIO skills affecting host machine into single parameterized skill with fix script
 
 ## [2026-06-08] — Remove hardcoded GITHUB_TOKEN from shell configs and install scripts
@@ -135,3 +137,10 @@
 **Rationale**: Credentials must be sourced from runtime resolution (1Password op://, gh auth, or env injection) not embedded in plaintext config files
 **Alternatives rejected**: Keeping token in .envrc with restricted git (env file still visible; .envrc often committed)
 **Implications**: Any credential needed at runtime must use `op run`, `gh auth token`, or explicit env injection — never hardcoded in shell profiles or install scripts
+
+<!-- delta merge @ 2026-07-19 16:35 UTC -->
+
+- _(decision | 2026-07-14)_ **Automation Preference Order Rule**
+  Established r-cto-dev170 rule prioritizing CLI over API over MDM over UI-scripting for host automation.
+- _(decision | 2026-07-13)_ **p-cio skill creation approach decided**
+  Confirmed that new skill should be created as p-cio skill in tne-plugins using p-cai tool
