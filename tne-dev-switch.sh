@@ -20,6 +20,12 @@ usage() {
 
 [[ $# -eq 1 ]] || usage
 
+# `claude plugin marketplace add` merges into the existing entry rather than
+# replacing it, so switching source type (github <-> directory) leaves stale
+# fields (e.g. a leftover "path") — remove the entry first so each switch
+# starts clean.
+claude plugin marketplace remove tne-plugins 2>/dev/null || true
+
 case "$1" in
 main)
 	claude plugin marketplace add tne-ai/tne-plugins --scope user
