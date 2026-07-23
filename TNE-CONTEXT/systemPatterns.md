@@ -768,3 +768,38 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   Found ~/.config/mise/config.toml specifying multiple tool versions including go, java, node 24, python 3.11-3.13, rust, and uv
 - _(discovery | 2026-06-05)_ **No mise config files found in current directory**
   Search in /Users/rich/ws/git/src/bin returned no .tool-versions, .mise.toml, or mise.toml files
+
+<!-- delta merge @ 2026-07-19 16:35 UTC -->
+
+- _(discovery | 2026-07-14)_ **Duplicate Worktrees for iOS App Removal**
+  Two parallel worktrees contain overlapping work on iOS app removal with slightly different script naming.
+- _(discovery | 2026-07-14)_ **iOS App Management Scripts Validated**
+  Scripts for purging iPhone/iPad apps on Apple Silicon Macs and disabling auto-install work correctly in dry-run mode.
+- _(discovery | 2026-07-14)_ **Plugin editing requires worktree isolation per r-cai-arch96**
+  Ethos rule r-cai-arch96-worktree-discipline mandates all plugin source mutations execute inside git worktrees
+- _(discovery | 2026-07-14)_ **superfan.app removal investigation started**
+  Created worktree feat/cio-ios-app-removal to remove iOS app; p-cio-host-mac3-ops scripts directory is empty
+- _(discovery | 2026-07-13)_ **p-cio-host-mac3-ops scripts directory empty despite documented operations**
+  SKILL.md documents five operations with script paths but scripts/ contains only .gitkeep placeholder
+- _(discovery | 2026-07-13)_ **r-cto-dev153 rule already exists preventing simple sequential numbering**
+  Multiple r-cto-dev153-\* rules exist requiring next automation-preference rule to use r-cto-dev170 or find gap
+- _(discovery | 2026-07-13)_ **Agent spawn context isolation confirmed across multiple instances**
+  Spawned agents consistently lose their creation prompt context and require spec resends
+- _(discovery | 2026-07-13)_ **Agent spawn lost context and working directory specification**
+  Spawned agent couldn't access its own prompt spec or work in the specified repository
+- _(discovery | 2026-07-13)_ **allowAutomaticAppDownloads MDM key exists only for iOS/watchOS, not macOS**
+  Apple's MDM schema confirms no restriction keys exist for iOS app toggles on Mac
+- _(discovery | 2026-07-13)_ **No defaults or MDM keys exist for iOS app toggles on macOS**
+  Web search confirmed no programmatic access to disable iPhone/iPad app settings on Mac
+- _(discovery | 2026-07-13)_ **122 auto-installed iOS apps identified on Mac**
+  Mac has 122 iOS/iPadOS apps auto-synced from App Store across devices setting
+- _(discovery | 2026-07-10)_ **Unit test failure: litellm-start.sh incorrectly injects disabled keys**
+  Test 14 failed because litellm-start.sh injects API keys that should be disabled or excluded
+- _(discovery | 2026-07-10)_ **AI stack unit tests validate check-ai.sh script behavior**
+  Test suite confirms check-ai.sh validates binaries, configs, and handles flags correctly with 18 total tests
+- _(discovery | 2026-07-10)_ **litellm-start.sh test coverage verified in ai-stack.bats**
+  Test suite validates API key injection, disabled key exclusion, and configuration correctness for litellm startup
+- _(discovery | 2026-07-10)_ **Testing litellm.sh startup and p-cto integration**
+  User initiated testing of litellm.sh service start script and p-cto merge functionality
+- _(discovery | 2026-07-10)_ **litellm-start.sh missing exec command after staged changes**
+  Staged changes removed the final exec litellm command line from litellm-start.sh
