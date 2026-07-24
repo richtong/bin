@@ -158,7 +158,7 @@
 2. Verify nothing writes litellm vars to .zshrc
 3. Check objectskills-protect worktree
 
-<!-- delta merge @ 2026-07-19 16:35 UTC -->
+<!-- delta merge @ 2026-07-24 00:20 UTC -->
 
 - _(refactor | 2026-07-14)_ **Refined iOS app removal script with DRY_RUN pattern**
   Renamed script to purge-ios-apps with conventional DRY_RUN parameter replacing --yes flag for safer defaults

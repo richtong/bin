@@ -618,7 +618,7 @@
 - _(change | 2026-06-05)_ **Chezmoi configured to track config.toml as null file**
   config.toml removed and chezmoi configured to ensure it stays absent from target system
 
-<!-- delta merge @ 2026-07-19 16:35 UTC -->
+<!-- delta merge @ 2026-07-24 00:20 UTC -->
 
 - _(feature | 2026-07-14)_ **Automation Preference Order Rule Created in Second Worktree**
   r-cto-dev170-automation-preference-order rule duplicated in feat-cio-ios-app-removal worktree with validated references and clean linting.

@@ -769,7 +769,7 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
 - _(discovery | 2026-06-05)_ **No mise config files found in current directory**
   Search in /Users/rich/ws/git/src/bin returned no .tool-versions, .mise.toml, or mise.toml files
 
-<!-- delta merge @ 2026-07-19 16:35 UTC -->
+<!-- delta merge @ 2026-07-24 00:20 UTC -->
 
 - _(discovery | 2026-07-14)_ **Duplicate Worktrees for iOS App Removal**
   Two parallel worktrees contain overlapping work on iOS app removal with slightly different script naming.

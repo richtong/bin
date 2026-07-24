@@ -138,7 +138,7 @@
 **Alternatives rejected**: Keeping token in .envrc with restricted git (env file still visible; .envrc often committed)
 **Implications**: Any credential needed at runtime must use `op run`, `gh auth token`, or explicit env injection — never hardcoded in shell profiles or install scripts
 
-<!-- delta merge @ 2026-07-19 16:35 UTC -->
+<!-- delta merge @ 2026-07-24 00:20 UTC -->
 
 - _(decision | 2026-07-14)_ **Automation Preference Order Rule**
   Established r-cto-dev170 rule prioritizing CLI over API over MDM over UI-scripting for host automation.
