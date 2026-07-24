@@ -26,9 +26,12 @@ usage() {
 # starts clean.
 claude plugin marketplace remove tne-plugins 2>/dev/null || true
 
+TNE_DEV_BRANCH_STATE="$HOME/.config/tne/dev-branch"
+
 case "$1" in
 main)
 	claude plugin marketplace add tne-ai/tne-plugins --scope user
+	rm -f "$TNE_DEV_BRANCH_STATE"
 	;;
 dev)
 	[[ -d "$TNE_DEV_WORKTREE" ]] || {
@@ -37,6 +40,8 @@ dev)
 		exit 1
 	}
 	claude plugin marketplace add "$TNE_DEV_WORKTREE" --scope user
+	mkdir -p "$(dirname "$TNE_DEV_BRANCH_STATE")"
+	echo "$TNE_DEV_BRANCH" >"$TNE_DEV_BRANCH_STATE"
 	;;
 *)
 	usage
