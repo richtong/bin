@@ -5,6 +5,12 @@
 # It is launched by the LaunchAgent via:
 #   op run --env-file ~/.config/tne/op-secrets.env -- tne-start-ai
 #
+# NOTE: tne-start-ai is installed by the p-cio-llm0-install skill (tne-plugins
+# repo) — it does not ship inside this repo checkout, so a bare `git clone` of
+# bin/ (including CI) will not have it at $TNE_START_AI. All tests below skip
+# cleanly via setup() when the script is absent, rather than failing on a
+# missing-file error (r-cto-dev162-catch-report-not-crash).
+#
 # Test tiers:
 #   unit:   static checks, env-var validation, exit-code contract — no live services
 #   system: requires live AI stack (postgres/mlflow/litellm/cliproxyapi)
@@ -12,7 +18,13 @@
 # Run unit only (CI-safe):  bats tests/tne-start-ai.bats --filter-tags unit
 # Run all (local):          bats tests/tne-start-ai.bats
 
+bats_require_minimum_version 1.5.0
+
 TNE_START_AI="${TNE_START_AI:-$HOME/.local/bin/tne-start-ai}"
+
+setup() {
+	[ -x "$TNE_START_AI" ] || skip "tne-start-ai not installed at $TNE_START_AI (installed by the p-cio-llm0-install skill; not shipped in this repo checkout)"
+}
 
 # ── Static / structural tests ─────────────────────────────────────────────────
 
@@ -52,40 +64,40 @@ TNE_START_AI="${TNE_START_AI:-$HOME/.local/bin/tne-start-ai}"
 
 # bats test_tags=unit
 @test "tne-start-ai exits 1 when LITELLM_MASTER_KEY is unset" {
-	env -i HOME="$HOME" PATH="$PATH" \
+	run env -i HOME="$HOME" PATH="$PATH" \
 		MOONSHOT_API_KEY=x MINIMAX_API_KEY=x MINIMAX_PLAN_KEY=x \
 		Z_AI_PLAN_KEY=x ALIBABA_PLAN_KEY=x DEEPSEEK_API_KEY=x \
 		OPENROUTER_API_KEY=x GEMINI_API_KEY=x SAMBANOVA_API_KEY=x \
 		CLIPROXYAPI_KEY=x \
-		run "$TNE_START_AI"
+		"$TNE_START_AI"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"LITELLM_MASTER_KEY"* ]]
 }
 
 # bats test_tags=unit
 @test "tne-start-ai exits 1 when CLIPROXYAPI_KEY is unset" {
-	env -i HOME="$HOME" PATH="$PATH" \
+	run env -i HOME="$HOME" PATH="$PATH" \
 		LITELLM_MASTER_KEY=x MOONSHOT_API_KEY=x MINIMAX_API_KEY=x \
 		MINIMAX_PLAN_KEY=x Z_AI_PLAN_KEY=x ALIBABA_PLAN_KEY=x \
 		DEEPSEEK_API_KEY=x OPENROUTER_API_KEY=x GEMINI_API_KEY=x \
 		SAMBANOVA_API_KEY=x \
-		run "$TNE_START_AI"
+		"$TNE_START_AI"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"CLIPROXYAPI_KEY"* ]]
 }
 
 # bats test_tags=unit
 @test "tne-start-ai error message references op run pattern" {
-	env -i HOME="$HOME" PATH="$PATH" \
-		run "$TNE_START_AI"
+	run env -i HOME="$HOME" PATH="$PATH" \
+		"$TNE_START_AI"
 	[ "$status" -eq 1 ]
 	[[ "$output" == *"op run"* ]]
 }
 
 # bats test_tags=unit
 @test "tne-start-ai error message does not reference op inject" {
-	env -i HOME="$HOME" PATH="$PATH" \
-		run "$TNE_START_AI"
+	run env -i HOME="$HOME" PATH="$PATH" \
+		"$TNE_START_AI"
 	[[ "$output" != *"op inject"* ]]
 }
 
@@ -99,12 +111,12 @@ TNE_START_AI="${TNE_START_AI:-$HOME/.local/bin/tne-start-ai}"
 	printf '#!/usr/bin/env bash\nexit 0\n' >"$TMP_BIN/nc"
 	chmod +x "$TMP_BIN/nc"
 
-	env -i HOME="$HOME" PATH="$TMP_BIN:$PATH" \
+	run env -i HOME="$HOME" PATH="$TMP_BIN:$PATH" \
 		LITELLM_MASTER_KEY=x MOONSHOT_API_KEY=x MINIMAX_API_KEY=x \
 		MINIMAX_PLAN_KEY=x Z_AI_PLAN_KEY=x ALIBABA_PLAN_KEY=x \
 		DEEPSEEK_API_KEY=x OPENROUTER_API_KEY=x GEMINI_API_KEY=x \
 		SAMBANOVA_API_KEY=x CLIPROXYAPI_KEY=x \
-		run "$TNE_START_AI" --dry-run 2>/dev/null || true
+		"$TNE_START_AI" --dry-run
 
 	rm -rf "$TMP_BIN"
 	# If the script exits because all ports appear up, that is a valid skip path.
