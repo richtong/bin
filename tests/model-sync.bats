@@ -1,0 +1,265 @@
+#!/usr/bin/env bats
+# model-sync.bats — behavioral test suite for model-sync.sh.
+# Per r-cto-dev91: static (shellcheck, in pre-commit) + behavioral (bats) coverage.
+#
+# model-sync.sh (merged in bin#211) consolidated litellm-sync.sh, sync-lms.sh,
+# sync-lls.sh, and install-lmstudio-model.sh into one entry point. Only generic
+# blanket coverage existed before this file (tests/scripts-static.bats).
+#
+# These are UNIT tests — no real network, no real `lms`/`op`/live provider APIs.
+# We mock external commands via PATH-prepended fake scripts (see setup()) and
+# override SCRIPT_DIR to a fixture directory whose include.sh stubs out
+# source_lib and every lib-*.sh function model-sync.sh calls (log_verbose,
+# util_gpu_memory, config_upsert_yaml, ai_resolve_model_names, ...). Because
+# model-sync.sh has no keys/api-keys.yaml/live services in this harness, the
+# cloud-provider-discovery code paths all take their "key not set"/"not
+# reachable" early-return branches — safe by construction, not something this
+# suite has to police test-by-test.
+#
+# Run:  bats tests/model-sync.bats --filter-tags unit
+# Make: make test
+
+setup() {
+	SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
+	MODEL_SYNC="$SCRIPT_DIR/model-sync.sh"
+
+	TEST_TMP="$(mktemp -d)"
+	FIXTURE_DIR="$TEST_TMP/fixture"
+	MOCK_BIN="$TEST_TMP/mockbin"
+	mkdir -p "$FIXTURE_DIR" "$MOCK_BIN"
+
+	# Fake LITELLM_CFG — model-sync.sh exits 1 immediately if this is missing.
+	LITELLM_CFG="$TEST_TMP/config.yaml"
+	cat >"$LITELLM_CFG" <<-'EOF'
+		model_list: []
+	EOF
+
+	MODEL_CACHE="$TEST_TMP/model-cache.env"
+
+	# ── fixture include.sh: stubs source_lib + every lib-*.sh function
+	#    model-sync.sh calls, so the real ~/ws/git/src/lib libraries are never
+	#    touched. util_gpu_memory/util_disk_used are overridable per-test via
+	#    MOCK_GPU_MEMORY / MOCK_DISK_USED env vars.
+	cat >"$FIXTURE_DIR/include.sh" <<-'EOF'
+		source_lib() { :; }
+		log_verbose() { if [[ "${VERBOSE:-false}" == "true" ]]; then echo "[verbose] $*" >&2; fi; }
+		log_warning() { echo "[warning] $*" >&2; }
+		log_debug() { :; }
+		log_error() { echo "[error] $*" >&2; }
+		util_gpu_memory() { echo "${MOCK_GPU_MEMORY:-16}"; }
+		util_disk_used() { echo "${MOCK_DISK_USED:-10}"; }
+		config_upsert_yaml() { :; }
+		ai_resolve_model_names() { :; }
+	EOF
+
+	export SCRIPT_DIR="$FIXTURE_DIR"
+	export LITELLM_CFG MODEL_CACHE
+	export PATH="$MOCK_BIN:$PATH"
+	# no cloud provider keys set anywhere in this suite — cloud discovery
+	# functions all take their "key not set" early-return branch.
+
+	# Baseline `lms` mock — this machine may have a real LM Studio CLI on
+	# PATH; without a mock ahead of it, tests would drive the developer's
+	# actual local model store. Individual tests overwrite $MOCK_BIN/lms
+	# with more specific behavior where needed.
+	cat >"$MOCK_BIN/lms" <<-'EOF'
+		#!/usr/bin/env bash
+		case "$1" in
+		ls) if [[ "$2" == "--json" ]]; then echo "[]"; else printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'; fi ;;
+		get) exit 0 ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+}
+
+teardown() {
+	rm -rf "$TEST_TMP"
+}
+
+# ── static hygiene ────────────────────────────────────────────────────────────
+
+# bats test_tags=unit
+@test "model-sync.sh is executable" {
+	[ -x "$MODEL_SYNC" ]
+}
+
+# bats test_tags=unit
+@test "model-sync.sh has a bash shebang" {
+	head -1 "$MODEL_SYNC" | grep -qE 'env bash|/bin/bash'
+}
+
+# bats test_tags=unit
+@test "model-sync.sh parses (bash -n)" {
+	run bash -n "$MODEL_SYNC"
+	[ "$status" -eq 0 ]
+}
+
+# ── -h help ───────────────────────────────────────────────────────────────────
+
+# bats test_tags=unit
+@test "-h prints usage and exits 0" {
+	run "$MODEL_SYNC" -h
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Sync LiteLLM"* ]]
+	[[ "$output" == *"usage:"* ]]
+}
+
+# bats test_tags=unit
+@test "-h documents -L local-only and -n no-download flags" {
+	run "$MODEL_SYNC" -h
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"-L"* ]]
+	[[ "$output" == *"-n"* ]]
+}
+
+# ── sanity: sources cleanly against a fully-mocked environment ────────────────
+
+# bats test_tags=unit
+@test "model-sync.sh sources libs without error against mocked include.sh" {
+	# -L -n (local-only, no-download) is the cheapest full run that exercises
+	# the local-provider sync path end to end against a fully-mocked lms CLI.
+	run "$MODEL_SYNC" -L -n
+	[ "$status" -eq 0 ]
+}
+
+# ── -L (local-only) flag parsing ───────────────────────────────────────────────
+
+# bats test_tags=unit
+@test "-L skips cloud sync: MODEL_CACHE is not written" {
+	run "$MODEL_SYNC" -L -n
+	[ "$status" -eq 0 ]
+	[ ! -e "$MODEL_CACHE" ]
+}
+
+# bats test_tags=unit
+@test "without -L, cloud sync runs: MODEL_CACHE is written" {
+	run "$MODEL_SYNC" -n
+	[ "$status" -eq 0 ]
+	[ -e "$MODEL_CACHE" ]
+	grep -q "AI_MODEL_DASHSCOPE_LATEST" "$MODEL_CACHE"
+}
+
+# ── no-download flag (-n) prevents `lms get` ──────────────────────────────────
+
+# bats test_tags=unit
+@test "-n prevents lms get from being invoked" {
+	MARKER="$TEST_TMP/lms-get-called"
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls) if [[ "\$2" == "--json" ]]; then echo "[]"; else printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'; fi ;;
+		get) echo called >>"$MARKER" ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -n
+	[ "$status" -eq 0 ]
+	[ ! -e "$MARKER" ]
+}
+
+# bats test_tags=unit
+@test "download enabled (default) invokes lms get" {
+	MARKER="$TEST_TMP/lms-get-called"
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls) if [[ "\$2" == "--json" ]]; then echo "[]"; else printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'; fi ;;
+		get) echo called >>"$MARKER" ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L
+	[ "$status" -eq 0 ]
+	[ -e "$MARKER" ]
+}
+
+# ── _lms_fits verdict parsing (via lms load --estimate-only) ──────────────────
+# model-sync.sh's _lms_fits parses the last non-blank line of `lms load
+# --estimate-only` output into a fit/no-fit verdict. There are exactly three
+# known verdict strings (see the comment above _lms_fits in model-sync.sh);
+# exercise all three through the real _lms_action/_download_local_lms call
+# path and assert on the verbose trace it leaves behind.
+
+_run_with_verdict() {
+	local verdict="$1"
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls) if [[ "\$2" == "--json" ]]; then echo "[]"; else printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'; fi ;;
+		get) exit 0 ;;
+		load) echo "$verdict" ;;
+		unload) exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+	MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -v
+}
+
+# bats test_tags=unit
+@test "_lms_fits: 'may be loaded' verdict is treated as fitting" {
+	_run_with_verdict "Estimate: This model may be loaded based on your resource guardrails settings."
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"fits at context"* ]]
+	[[ "$output" != *"does not fit"* ]]
+}
+
+# bats test_tags=unit
+@test "_lms_fits: 'will be loaded' verdict is treated as fitting" {
+	_run_with_verdict "Estimate: This model will be loaded based on your resource guardrails settings."
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"fits at context"* ]]
+	[[ "$output" != *"does not fit"* ]]
+}
+
+# bats test_tags=unit
+@test "_lms_fits: 'will fail to load' verdict is treated as not fitting" {
+	_run_with_verdict "Estimate: This model will fail to load based on your resource guardrails settings."
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"does not fit"* ]]
+}
+
+# ── tier selection via util_gpu_memory (-a automatic-by-memory, default on) ───
+
+# bats test_tags=unit
+@test "tier selection: 15GB stays below the 16GB SMALL threshold" {
+	MOCK_GPU_MEMORY=15 run "$MODEL_SYNC" -L -v
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"INCLUDE_XSMALL=true"* ]]
+	[[ "$output" == *"INCLUDE_SMALL=false"* ]]
+}
+
+# bats test_tags=unit
+@test "tier selection: 16GB crosses the SMALL threshold" {
+	MOCK_GPU_MEMORY=16 run "$MODEL_SYNC" -L -v
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"INCLUDE_SMALL=true"* ]]
+	[[ "$output" == *"INCLUDE_MEDIUM=false"* ]]
+}
+
+# bats test_tags=unit
+@test "tier selection: 63GB stays below the 64GB LARGE threshold" {
+	MOCK_GPU_MEMORY=63 run "$MODEL_SYNC" -L -v
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"INCLUDE_MEDIUM=true"* ]]
+	[[ "$output" == *"INCLUDE_LARGE=false"* ]]
+}
+
+# bats test_tags=unit
+@test "tier selection: 64GB crosses the LARGE threshold" {
+	MOCK_GPU_MEMORY=64 run "$MODEL_SYNC" -L -v
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"INCLUDE_LARGE=true"* ]]
+	[[ "$output" == *"INCLUDE_XLARGE=false"* ]]
+}

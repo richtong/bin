@@ -834,6 +834,50 @@ Configures ZFS quotas for users and datasets.
 
 Installs the Zotero reference manager.
 
+### `model-sync.sh`
+
+Consolidated model-sync entry point — replaces the old `litellm-sync.sh`,
+`sync-lms.sh`, `sync-lls.sh`, and `install-lmstudio-model.sh`. In one pass it:
+
+- **Cloud sync:** queries live provider APIs (OpenAI-compatible, Anthropic-compatible,
+  Gemini, and any provider in `api-keys.yaml` with `discover_all: true`),
+  resolves each provider's model tiers (pattern match → LLM judge → versioned
+  default), and upserts the results into `~/.config/litellm/config.yaml`.
+- **Local sync:** registers already-downloaded LM Studio (`lms/*`) and
+  llama-server (`lls/*`) models into the same config, with a size-ordered
+  fallback chain, and (unless `-n` is passed) downloads new local model
+  weights using a tiered catalog gated by `lms load --estimate-only` hardware
+  fit checks.
+
+Called automatically by `start-ai.sh` (with `-n`, so it only refreshes model
+names — no downloads — on every stack start) and by `install-ai.sh` (without
+`-n`, so first-time install also pulls local model weights). It's also
+sourced indirectly by `litellm-install.sh`, which reads the
+`model-cache.env` file `model-sync.sh` writes on every run so its own
+hardcoded model-name fallbacks stay fresh.
+
+Key flags:
+
+- `-L` — local-only: skip cloud sync, run only the LM Studio/llama-server sync.
+- `-n` — no-download: register already-downloaded local models only (weights are
+  downloaded by default).
+- `-l` — list mode: print available/configured models without changing config.
+- `-f` — force: bypass the 7-day cloud-provider cache.
+- `-0` through `-5` — include local model tiers by size (xsmall..mega); `-a`
+  toggles automatic tier selection by system memory (on by default).
+
+```bash
+# Refresh cloud + local model names only, no local downloads (what start-ai.sh runs)
+./model-sync.sh -n
+
+# Local-only: sync/register LM Studio + llama-server models, download weights for
+# whatever tiers fit this machine's memory
+./model-sync.sh -L
+
+# See what would be synced without changing litellm's config.yaml
+./model-sync.sh -l
+```
+
 ## Claude Code GitHub Actions Integration
 
 This repository is integrated with Claude Code, an AI assistant that can help with GitHub issues and pull requests. Claude can respond to mentions, review code, and implement changes directly in your repository.
