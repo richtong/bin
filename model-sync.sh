@@ -1,0 +1,1222 @@
+#!/usr/bin/env bash
+# vim: set noet ts=4 sw=4:
+#
+## Sync LiteLLM model_list with cloud provider catalogs AND local proxies
+## (LM Studio, llama-server, and future local providers).
+##
+## Called by start-ai.sh on every start (7-day cache makes the cloud half a
+## no-op when fresh; start-ai.sh passes -n so local downloads never run there).
+## Also callable directly: model-sync.sh [-f] [-l] [-L] [-n] [-s providers]
+##
+## Modes (default: sync):
+##   sync   — query provider APIs, upsert new models into LITELLM_CFG (7-day cached)
+##   list   — print models available from each provider and what is in LITELLM_CFG
+##   force  — sync bypassing the 7-day cache (always queries live APIs)
+##
+## Scope: by default this runs BOTH the cloud sync (section 1-5 below) AND the
+## local-provider sync (LM Studio lms/*, llama-server lls/*). -L narrows scope
+## to local providers only. Local providers are registered via small
+## per-provider functions (_sync_local_lms, _sync_local_lls,
+## _download_local_lms) called from a dispatch section near the bottom — add a
+## new local provider (e.g. Ollama) by adding one more _sync_local_<name> /
+## _download_local_<name> pair and a line in the dispatch section, not by
+## rewriting this file.
+##
+## Local downloads (LM Studio model weights via `lms get`) run by default —
+## pass -n/--no-download to only register what's already present without
+## pulling new weights. This folds in install-lmstudio-model.sh's tiered
+## catalog + `lms load --estimate-only` hardware-fit check (see
+## _download_local_lms below for why we don't use a hand-maintained GB table).
+##
+## @author Rich Tong
+## @returns 0 on success
+#
+set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
+DEBUGGING="${DEBUGGING:-false}"
+VERBOSE="${VERBOSE:-false}"
+FORCE="${FORCE:-false}"
+export FLAGS="${FLAGS:-""}"
+
+MODE="${MODE:-sync}"                                                     # sync | list | force
+MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon|gemini)}" # regex — models matching this are never added via cliproxyapi (gemini: subscription ended 2026-06-18)
+PROVIDERS="${PROVIDERS:-claude,gemini,kimi,qwen,glm,deepseek,sambanova}"
+LITELLM_PORT="${LITELLM_PORT:-4000}"
+CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
+TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
+
+# ── local-provider scope + download flags (new in model-sync.sh) ──────────────
+LOCAL_ONLY="${LOCAL_ONLY:-false}"         # -L: skip cloud sync, run local providers only
+DOWNLOAD="${DOWNLOAD:-true}"              # -n: register already-downloaded local models only
+DOWNLOAD_FORCE="${DOWNLOAD_FORCE:-false}" # -F: force local download even over DISK_MAX (was install-lmstudio-model.sh's -f)
+DISK_MAX="${DISK_MAX:-80}"
+SHOW_SIZE="${SHOW_SIZE:-true}"
+REMOVE_OBSOLETE_AND_OLD="${REMOVE_OBSOLETE_AND_OLD:-true}"
+AUTOMATIC_BY_MEMORY="${AUTOMATIC_BY_MEMORY:-true}"
+MEMORY_RESERVED="${MEMORY_RESERVED:-0}"
+PREFER_MLX="${PREFER_MLX:-true}" # MLX (Apple Silicon native) ~30% faster than GGUF; -g flips off
+ACTION="${ACTION:-get}"          # get downloads+verifies fit; rm unloads (lms has no disk-delete verb)
+LMS_MODELS_DIR="${LMS_MODELS_DIR:-"$HOME/.cache/lm-studio/models"}"
+LM_STUDIO_API_BASE="${LM_STUDIO_API_BASE:-"http://localhost:1234/v1"}"
+
+INCLUDE_XSMALL="${INCLUDE_XSMALL:-false}"
+INCLUDE_SMALL="${INCLUDE_SMALL:-false}"
+INCLUDE_MEDIUM="${INCLUDE_MEDIUM:-false}"
+INCLUDE_LARGE="${INCLUDE_LARGE:-false}"
+INCLUDE_XLARGE="${INCLUDE_XLARGE:-false}"
+INCLUDE_MEGA="${INCLUDE_MEGA:-false}"
+
+OPTIND=1
+while getopts "hdvfFlLs:nagzrxu012345" opt; do
+	case "$opt" in
+	h)
+		cat <<-EOF
+			Sync LiteLLM model_list with cloud provider catalogs and local proxies.
+			usage: $SCRIPTNAME [ flags ]
+			flags:
+			       -h help
+			       -d $($DEBUGGING && echo "no ")debugging
+			       -v $($VERBOSE && echo "not ")verbose
+			       -f $($FORCE && echo "do not ")force refresh (bypass 7-day cloud cache)
+			       -l list available models only (no config changes)
+			       -s <providers>  comma-separated cloud provider list (default: $PROVIDERS)
+
+			       local-provider scope + download (LM Studio / llama-server)
+			       -L $($LOCAL_ONLY && echo "do not ")restrict to local providers only (skip cloud sync)
+			       -n $($DOWNLOAD && echo "do not " || echo "")download local model weights (default: download)
+			       -F $($DOWNLOAD_FORCE && echo "do not ")force local download even over DISK_MAX=$DISK_MAX%
+			       -a $($AUTOMATIC_BY_MEMORY && echo "do not ")auto-select local download tiers by system memory
+			       -g $($PREFER_MLX && echo "do not " || echo "")prefer MLX format over GGUF (default: prefer MLX)
+			       -z $($SHOW_SIZE && echo "do not ")show size of local models after sync
+			       -r $($REMOVE_OBSOLETE_AND_OLD && echo "do not ")unload obsolete local models (lms cannot delete from disk)
+			       -x <dir> LM Studio model cache dir (info only; default: $LMS_MODELS_DIR)
+			       -u toggle local download action get/rm (default: $ACTION)
+			       -5 $($INCLUDE_MEGA && echo "do not ")include 60B+ parameter local models (256GB+ RAM)
+			       -4 $($INCLUDE_XLARGE && echo "do not ")include 32-60B parameter local models (128GB+ RAM)
+			       -3 $($INCLUDE_LARGE && echo "do not ")include 20-32B parameter local models (64GB+ RAM)
+			       -2 $($INCLUDE_MEDIUM && echo "do not ")include 10-20B parameter local models (32GB+ RAM)
+			       -1 $($INCLUDE_SMALL && echo "do not ")include 4-10B parameter local models (16GB+ RAM)
+			       -0 $($INCLUDE_XSMALL && echo "do not ")include <=4B parameter local models (8GB+ RAM)
+		EOF
+		exit 0
+		;;
+	d)
+		DEBUGGING="$($DEBUGGING && echo false || echo true)"
+		export DEBUGGING
+		;&
+	v)
+		VERBOSE="$($VERBOSE && echo false || echo true)"
+		export VERBOSE
+		if $VERBOSE; then export FLAGS+=" -v "; fi
+		;;
+	f)
+		FORCE=true
+		MODE=force
+		;;
+	F)
+		DOWNLOAD_FORCE="$($DOWNLOAD_FORCE && echo false || echo true)"
+		;;
+	l)
+		MODE=list
+		;;
+	L)
+		LOCAL_ONLY="$($LOCAL_ONLY && echo false || echo true)"
+		;;
+	s)
+		PROVIDERS="$OPTARG"
+		;;
+	n)
+		DOWNLOAD="$($DOWNLOAD && echo false || echo true)"
+		;;
+	a)
+		AUTOMATIC_BY_MEMORY="$($AUTOMATIC_BY_MEMORY && echo false || echo true)"
+		;;
+	g)
+		PREFER_MLX="$($PREFER_MLX && echo false || echo true)"
+		;;
+	z)
+		SHOW_SIZE="$($SHOW_SIZE && echo false || echo true)"
+		;;
+	r)
+		REMOVE_OBSOLETE_AND_OLD="$($REMOVE_OBSOLETE_AND_OLD && echo false || echo true)"
+		;;
+	x)
+		LMS_MODELS_DIR="$OPTARG"
+		;;
+	u)
+		ACTION="$([[ $ACTION == get ]] && echo rm || echo get)"
+		if [[ $ACTION == rm ]]; then
+			echo "Unloading models you must specify the exact ones -a is off"
+			AUTOMATIC_BY_MEMORY=false
+		fi
+		;;
+	0)
+		INCLUDE_XSMALL="$($INCLUDE_XSMALL && echo false || echo true)"
+		;;
+	1)
+		INCLUDE_SMALL="$($INCLUDE_SMALL && echo false || echo true)"
+		;;
+	2)
+		INCLUDE_MEDIUM="$($INCLUDE_MEDIUM && echo false || echo true)"
+		;;
+	3)
+		INCLUDE_LARGE="$($INCLUDE_LARGE && echo false || echo true)"
+		;;
+	4)
+		INCLUDE_XLARGE="$($INCLUDE_XLARGE && echo false || echo true)"
+		;;
+	5)
+		INCLUDE_MEGA="$($INCLUDE_MEGA && echo false || echo true)"
+		;;
+	*)
+		echo "no flag -$opt"
+		;;
+	esac
+done
+shift $((OPTIND - 1))
+# shellcheck disable=SC1091
+if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
+source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh lib-config.sh lib-ai.sh
+
+LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
+
+if [[ ! -f "$LITELLM_CFG" ]]; then
+	log_warning "LITELLM_CFG not found: $LITELLM_CFG — run litellm-install.sh first"
+	exit 1
+fi
+if ! command -v yq >/dev/null 2>&1; then
+	log_warning "yq not found — skipping model sync"
+	exit 1
+fi
+
+# ── Cloud-provider sync (unchanged from litellm-sync.sh, wrapped in a function
+#    so -L/--local can skip it entirely) ───────────────────────────────────────
+_sync_cloud_providers() {
+
+	# ── MODE=list / MODE=force ────────────────────────────────────────────────────
+	if [[ "$MODE" == "force" ]]; then
+		AI_MODEL_CACHE_TTL_DAYS=0
+		export AI_MODEL_CACHE_TTL_DAYS
+		log_verbose "model-sync: forcing live provider queries (cache bypass)"
+	fi
+
+	# ── 1. Three-level model resolution ──────────────────────────────────────────
+	# Level 1 — pattern match against live /models endpoint.
+	# _discover_model URL KEY_VAR PATTERN — queries URL, greps by PATTERN, returns newest.
+	# Prints the model ID; returns 1 on any failure so callers can fall back silently.
+	_discover_model() {
+		local url="$1" key_var="$2" pattern="$3"
+		local key="${!key_var:-}"
+		[[ -z "$key" ]] && return 1
+		local id
+		id=$(curl -sf --max-time 5 "$url" -H "Authorization: Bearer $key" |
+			python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null |
+			grep -E "$pattern" | sort | tail -1) || return 1
+		[[ -n "$id" ]] && echo "$id" || return 1
+	}
+
+	# Anthropic-compat variant: uses x-api-key header + models list from .models[] or .data[].
+	_discover_model_anthropic() {
+		local url="$1" key_var="$2" pattern="$3"
+		local key="${!key_var:-}"
+		[[ -z "$key" ]] && return 1
+		local id
+		id=$(curl -sf --max-time 5 "$url" \
+			-H "x-api-key: $key" \
+			-H "anthropic-version: 2023-06-01" |
+			python3 -c "import sys,json; d=json.load(sys.stdin); [print(m['id']) for m in d.get('models', d.get('data',[]))]" 2>/dev/null |
+			grep -E "$pattern" | sort | tail -1) || return 1
+		[[ -n "$id" ]] && echo "$id" || return 1
+	}
+
+	# General provider discovery loop: reads api-keys.yaml for entries with discover_all: true.
+	# Supports bearer | query | none auth. Upserts all discovered+filtered models into litellm config.
+	# Called as Section 5 after the hardcoded _LITELLM_PROVIDERS upsert — adds net-new models only.
+	_discover_all_providers() {
+		local api_keys="${LIB_DIR:-$HOME/ws/git/src/lib}/api-keys.yaml"
+		[[ ! -f "$api_keys" ]] && return
+
+		local key_name
+		while IFS= read -r key_name; do
+			[[ -z "$key_name" || "$key_name" == "null" ]] && continue
+
+			local discover_all
+			discover_all=$(yq ".${key_name}.discover_all // false" "$api_keys" 2>/dev/null)
+			[[ "$discover_all" != "true" ]] && continue
+
+			local models_url auth optional_flag
+			models_url=$(yq ".${key_name}.models_url // \"\"" "$api_keys" 2>/dev/null)
+			[[ -z "$models_url" || "$models_url" == "null" ]] && continue
+			auth=$(yq ".${key_name}.models_auth // \"bearer\"" "$api_keys" 2>/dev/null)
+			optional_flag=$(yq ".${key_name}.optional // false" "$api_keys" 2>/dev/null)
+
+			local key_val=""
+			if [[ "$auth" != "none" ]]; then
+				key_val="${!key_name:-}"
+				if [[ -z "$key_val" ]]; then
+					[[ "$optional_flag" == "true" ]] && continue
+					log_warning "model-sync: $key_name not set — skipping discover_all"
+					continue
+				fi
+			fi
+
+			local model_ids=""
+			if [[ "$auth" == "bearer" ]]; then
+				model_ids=$(curl -sf --max-time 10 "$models_url" \
+					-H "Authorization: Bearer $key_val" |
+					python3 -c "import sys,json; d=json.load(sys.stdin); [print(m.get('id') or m.get('name','').replace('models/','')) for m in d.get('data',d.get('models',[]))]" 2>/dev/null) || true
+			elif [[ "$auth" == "query" ]]; then
+				local auth_param
+				auth_param=$(yq ".${key_name}.models_auth_param // \"key\"" "$api_keys" 2>/dev/null)
+				model_ids=$(curl -sf --max-time 10 "${models_url}?${auth_param}=${key_val}" |
+					python3 -c "import sys,json; d=json.load(sys.stdin); [print(m.get('id') or m.get('name','').replace('models/','')) for m in d.get('data',d.get('models',[]))]" 2>/dev/null) || true
+			elif [[ "$auth" == "none" ]]; then
+				model_ids=$(curl -sf --max-time 5 "$models_url" |
+					python3 -c "import sys,json; d=json.load(sys.stdin); [print(m.get('id') or m.get('name','').replace('models/','')) for m in d.get('data',d.get('models',[]))]" 2>/dev/null) || true
+			fi
+
+			if [[ -z "$model_ids" ]]; then
+				[[ "$optional_flag" == "true" ]] && {
+					log_verbose "model-sync: $key_name — not reachable, skipping"
+					continue
+				}
+				log_warning "model-sync: $key_name discover_all failed"
+				continue
+			fi
+
+			local litellm_prefix name_prefix litellm_base key_env pattern
+			litellm_prefix=$(yq ".${key_name}.litellm_model_prefix // \"openai/\"" "$api_keys" 2>/dev/null)
+			name_prefix=$(yq ".${key_name}.litellm_name_prefix // \"\"" "$api_keys" 2>/dev/null)
+			litellm_base=$(yq ".${key_name}.litellm_base // \"\"" "$api_keys" 2>/dev/null)
+			key_env=$(yq ".${key_name}.litellm_key_env // \"${key_name}\"" "$api_keys" 2>/dev/null)
+			pattern=$(yq ".${key_name}.models_pattern // \"\"" "$api_keys" 2>/dev/null)
+
+			local filtered_ids=""
+			if [[ -n "$pattern" && "$pattern" != "null" ]]; then
+				filtered_ids=$(echo "$model_ids" | grep -E "$pattern" || true)
+			else
+				filtered_ids="$model_ids"
+			fi
+			[[ -z "$filtered_ids" ]] && {
+				log_verbose "model-sync: $key_name — no models matched pattern '$pattern'"
+				continue
+			}
+
+			local count=0
+			while IFS= read -r mid; do
+				[[ -z "$mid" ]] && continue
+				local params="{\"model\":\"${litellm_prefix}${mid}\""
+				[[ -n "$litellm_base" && "$litellm_base" != "null" ]] && params+=",\"api_base\":\"${litellm_base}\""
+				[[ "$auth" != "none" ]] && params+=",\"api_key\":\"os.environ/${key_env}\""
+				params+="}"
+				local entry="{\"model_name\":\"${name_prefix}${mid}\",\"litellm_params\":${params}}"
+				config_upsert_yaml "$LITELLM_CFG" .model_list model_name "$entry"
+				count=$((count + 1))
+			done <<<"$filtered_ids"
+
+			log_verbose "model-sync: $key_name — upserted $count models"
+		done < <(yq 'keys | .[]' "$api_keys" 2>/dev/null | grep -v "^#")
+	}
+
+	# Google Generative Language API variant: key-auth, returns .models[] not .data[].
+	_discover_gemini_models() {
+		local key="${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}"
+		[[ -z "$key" ]] && return 1
+		curl -sf --max-time 10 \
+			"https://generativelanguage.googleapis.com/v1beta/models?key=$key" |
+			python3 -c "
+import sys, json
+data = json.load(sys.stdin)
+for m in data.get('models', []):
+    if 'generateContent' in m.get('supportedGenerationMethods', []):
+        name = m['name'].replace('models/', '')
+        print(name)
+" 2>/dev/null | grep -E '^gemini-' | grep -v 'preview-tts\|image\|tts\|computer-use' | sort
+	}
+
+	# Level 2 — LLM judge: read llm.yaml to find cheapest available model, invoke it
+	# to classify the tier. Validates result against live model list.
+	_llm_judge_tier() {
+		local key_name="$1" model_list="$2" tier="$3"
+		local llm_yaml="${LIB_DIR:-$HOME/ws/git/src/lib}/llm.yaml"
+		[[ ! -f "$llm_yaml" ]] && {
+			log_verbose "model-sync: llm.yaml not found, skipping judge"
+			return 1
+		}
+
+		# Find first cost-leader model in llm.yaml whose key is set
+		local judge_model="" judge_kind="" judge_base="" judge_key_env=""
+		while IFS= read -r mname; do
+			local jkind jkenv
+			jkind=$(yq ".models.\"${mname}\".route.kind" "$llm_yaml" 2>/dev/null)
+			jkenv=$(yq ".models.\"${mname}\".route.auth_token_env" "$llm_yaml" 2>/dev/null)
+			[[ "$jkenv" == "null" || -z "${!jkenv:-}" ]] && continue
+			judge_model=$(yq ".models.\"${mname}\".route.model_id" "$llm_yaml" 2>/dev/null)
+			judge_base=$(yq ".models.\"${mname}\".route.base_url" "$llm_yaml" 2>/dev/null)
+			judge_kind="$jkind"
+			judge_key_env="$jkenv"
+			break
+		done < <(yq '.models | to_entries | .[] | select(.value.tier == "cost-leader") | .key' "$llm_yaml" 2>/dev/null)
+
+		[[ -z "$judge_model" || "$judge_model" == "null" ]] && {
+			log_verbose "model-sync: no cost-leader judge available"
+			return 1
+		}
+		log_verbose "model-sync: using judge $judge_model ($judge_kind) for $key_name.$tier"
+
+		local prompt="Provider key: $key_name. Available model IDs (one per line): $model_list. Which model ID is the '$tier' tier? Reply with only the exact model ID, nothing else."
+		local result=""
+
+		if [[ "$judge_kind" == "native" ]]; then
+			result=$(claude -p --model "$judge_model" "$prompt" 2>/dev/null | tr -d '[:space:]') || true
+		elif [[ "$judge_kind" == "vendor_anthropic" ]]; then
+			local key="${!judge_key_env}"
+			local base="${judge_base%/messages}"
+			result=$(curl -sf --max-time 15 "$base/messages" \
+				-H "Content-Type: application/json" \
+				-H "x-api-key: $key" \
+				-H "anthropic-version: 2023-06-01" \
+				-d "{\"model\":\"$judge_model\",\"max_tokens\":32,\"messages\":[{\"role\":\"user\",\"content\":\"$prompt\"}]}" |
+				python3 -c "import sys,json; print(json.load(sys.stdin)['content'][0]['text'].strip())" 2>/dev/null) || true
+		fi
+
+		# Validate: result must be one of the listed model IDs
+		if [[ -n "$result" ]] && echo "$model_list" | grep -qxF "$result"; then
+			echo "$result"
+			return 0
+		fi
+		return 1
+	}
+
+	# On judge success, update the default in api-keys.yaml so next run has a better seed.
+	_learn_default() {
+		local api_keys="$1" key_name="$2" tier="$3" model_id="$4"
+		yq -i ".${key_name}.tiers.${tier}.default = \"${model_id}\"" "$api_keys" 2>/dev/null || true
+		log_verbose "model-sync: learned default $key_name.$tier=$model_id"
+	}
+
+	# Data-driven resolution loop: for each provider key in api-keys.yaml that has
+	# tiers defined, try pattern → judge → default for each tier.
+	_resolve_provider_tiers() {
+		local api_keys="${LIB_DIR:-$HOME/ws/git/src/lib}/api-keys.yaml"
+		[[ ! -f "$api_keys" ]] && {
+			log_verbose "model-sync: api-keys.yaml not found, using env defaults"
+			return
+		}
+
+		local key_name
+		while IFS= read -r key_name; do
+			local key_val="${!key_name:-}"
+			[[ -z "$key_val" ]] && continue
+
+			local models_url models_auth models_pattern
+			models_url=$(yq ".${key_name}.models_url // \"\"" "$api_keys" 2>/dev/null)
+			[[ -z "$models_url" || "$models_url" == "null" ]] && continue
+			models_auth=$(yq ".${key_name}.models_auth // \"bearer\"" "$api_keys" 2>/dev/null)
+			models_pattern=$(yq ".${key_name}.models_pattern // \"\"" "$api_keys" 2>/dev/null)
+
+			# Fetch model list once per provider — auth header varies by provider
+			local model_ids=""
+			case "${models_auth}" in
+			x-api-key)
+				model_ids=$(curl -sf --max-time 5 "$models_url" -H "x-api-key: $key_val" |
+					python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null) || true
+				;;
+			query)
+				local param
+				param=$(yq ".${key_name}.models_auth_param // \"key\"" "$api_keys" 2>/dev/null)
+				model_ids=$(curl -sf --max-time 5 "${models_url}?${param}=${key_val}" |
+					python3 -c "import sys,json; [print(m['name'].split('/')[-1]) for m in json.load(sys.stdin).get('models',[])]" 2>/dev/null) || true
+				;;
+			*) # bearer (default)
+				model_ids=$(curl -sf --max-time 5 "$models_url" -H "Authorization: Bearer $key_val" |
+					python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null) || true
+				;;
+			esac
+
+			# Apply models_pattern filter if set
+			if [[ -n "$model_ids" && -n "$models_pattern" && "$models_pattern" != "null" ]]; then
+				model_ids=$(echo "$model_ids" | grep -E "$models_pattern" || true)
+			fi
+
+			# Collect all sibling tier keywords for empty-keyword (base) tier resolution
+			local sibling_keywords=()
+			local t kw
+			while IFS= read -r t; do
+				kw=$(yq ".${key_name}.tiers.${t}.keyword // \"\"" "$api_keys" 2>/dev/null)
+				[[ -n "$kw" && "$kw" != "null" ]] && sibling_keywords+=("$kw")
+			done < <(yq ".${key_name}.tiers | keys | .[]" "$api_keys" 2>/dev/null | grep -v "null")
+
+			# Resolve each tier entry, then each attribute entry (same logic)
+			_resolve_entries() {
+				local section="$1" # "tiers.TIERNAME" or "attributes[N]"
+				local alias def keyword
+				alias=$(yq ".${key_name}.${section}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
+				def=$(yq ".${key_name}.${section}.default // \"\"" "$api_keys" 2>/dev/null)
+				keyword=$(yq ".${key_name}.${section}.keyword // \"\"" "$api_keys" 2>/dev/null)
+				[[ -z "$alias" || "$alias" == "null" ]] && return
+
+				local chosen="$def"
+				local source="default"
+
+				if [[ -n "$model_ids" ]]; then
+					local candidates="$model_ids"
+					if [[ -n "$keyword" && "$keyword" != "null" ]]; then
+						# keyword filter: substring match (case-insensitive)
+						candidates=$(echo "$model_ids" | grep -i "$keyword" || true)
+					else
+						# empty keyword = base/default model: exclude all sibling tier keywords
+						for skw in "${sibling_keywords[@]}"; do
+							candidates=$(echo "$candidates" | grep -iv "$skw" || true)
+						done
+					fi
+					local matched
+					matched=$(echo "$candidates" | sort | tail -1) || true
+					if [[ -n "$matched" ]]; then
+						chosen="$matched"
+						source="keyword"
+					elif [[ -n "$model_ids" ]]; then
+						log_verbose "model-sync: keyword miss for $key_name ${section} — trying judge"
+						local judged
+						judged=$(_llm_judge_tier "$key_name" "$model_ids" "$alias") || true
+						if [[ -n "$judged" ]]; then
+							chosen="$judged"
+							source="judge"
+						fi
+					fi
+				fi
+
+				log_verbose "model-sync: $alias=$chosen ($source)"
+				local var_name
+				var_name="_TIER_$(echo "$alias" | tr '[:lower:]-' '[:upper:]_')"
+				printf -v "$var_name" '%s' "$chosen"
+			}
+
+			while IFS= read -r tier; do
+				_resolve_entries "tiers.${tier}"
+			done < <(yq ".${key_name}.tiers | keys | .[]" "$api_keys" 2>/dev/null | grep -v "null")
+
+			local idx=0
+			while IFS= read -r _; do
+				_resolve_entries "attributes[${idx}]"
+				((idx++)) || true
+			done < <(yq ".${key_name}.attributes // [] | .[]" "$api_keys" 2>/dev/null | grep -v "^---")
+
+			_apply_tier_fallback "$key_name" "$api_keys"
+		done < <(yq 'keys | .[]' "$api_keys" 2>/dev/null | grep -v "^#")
+	}
+
+	# Nearest-available tier fallback (see api-keys.yaml header comment).
+	# Not every provider defines all four tiers (flash|std|pro|ultra). For any
+	# canonical tier a provider omits, walk DOWN toward flash for the nearest
+	# filled tier below; if none exists below, walk UP toward ultra instead.
+	# Synthesizes a `_TIER_<PREFIX>_<TIER>` var (alias pattern <prefix>-<tier>)
+	# so callers can look up any of the four tiers for any provider uniformly.
+	_apply_tier_fallback() {
+		local key_name="$1" api_keys="$2"
+		local order=(flash std pro ultra)
+
+		local -a defined=()
+		local prefix="" t alias
+		for t in "${order[@]}"; do
+			alias=$(yq ".${key_name}.tiers.${t}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
+			if [[ -n "$alias" && "$alias" != "null" ]]; then
+				defined+=("$t")
+				[[ -z "$prefix" ]] && prefix="${alias%-*}"
+			fi
+		done
+		[[ ${#defined[@]} -eq 0 || ${#defined[@]} -eq 4 ]] && return
+
+		local i tier already nearest j nearest_alias nearest_var val fallback_var
+		for i in "${!order[@]}"; do
+			tier="${order[$i]}"
+			already=$(yq ".${key_name}.tiers.${tier}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
+			[[ -n "$already" && "$already" != "null" ]] && continue
+
+			nearest=""
+			for ((j = i - 1; j >= 0; j--)); do
+				if [[ " ${defined[*]} " == *" ${order[$j]} "* ]]; then
+					nearest="${order[$j]}"
+					break
+				fi
+			done
+			if [[ -z "$nearest" ]]; then
+				for ((j = i + 1; j < 4; j++)); do
+					if [[ " ${defined[*]} " == *" ${order[$j]} "* ]]; then
+						nearest="${order[$j]}"
+						break
+					fi
+				done
+			fi
+			[[ -z "$nearest" ]] && continue
+
+			nearest_alias=$(yq ".${key_name}.tiers.${nearest}.litellm_alias // \"\"" "$api_keys" 2>/dev/null)
+			nearest_var="_TIER_$(echo "$nearest_alias" | tr '[:lower:]-' '[:upper:]_')"
+			val="${!nearest_var:-}"
+			[[ -z "$val" ]] && continue
+
+			fallback_var="_TIER_$(echo "${prefix}-${tier}" | tr '[:lower:]-' '[:upper:]_')"
+			printf -v "$fallback_var" '%s' "$val"
+			log_verbose "model-sync: tier fallback $key_name.$tier unfilled — using $nearest ($val) as ${prefix}-${tier}"
+		done
+	}
+
+	log_verbose "model-sync: resolving provider model names"
+	ai_resolve_model_names
+
+	# Level 3 — versioned defaults (last resort; normally overridden by model-cache.env or live discovery)
+	# model-cache.env is written by this script on every successful run and sourced by litellm-install.sh
+	MODEL_CACHE="${MODEL_CACHE:-$HOME/.config/litellm/model-cache.env}"
+	# shellcheck disable=SC1090
+	[[ -f "$MODEL_CACHE" ]] && source "$MODEL_CACHE"
+
+	_QWEN="${AI_MODEL_DASHSCOPE_LATEST:-qwen3.6-plus}"
+	_QWEN_FLASH="${AI_MODEL_DASHSCOPE_FLASH:-qwen3.6-flash}"
+	_QWEN_MAX="${AI_MODEL_DASHSCOPE_MAX:-qwen3.7-max}"
+	_KIMI="${AI_MODEL_KIMI_LATEST:-kimi-k2.6}"
+	_GLM="${AI_MODEL_Z_AI_LATEST:-glm-5.2}"
+	_GLM_FLASH="${AI_MODEL_Z_AI_FLASH:-}" # empty: Z.ai has no flash tier; only write entry if discovered
+	_MINIMAX="${AI_MODEL_MINIMAX_LATEST:-MiniMax-M3}"
+	_GEMINI="${AI_MODEL_GEMINI_LATEST:-gemini-2.5-flash}"
+
+	# Run data-driven tier resolution (populates _TIER_* vars from api-keys.yaml)
+	_resolve_provider_tiers
+
+	# Apply _TIER_* vars if set; fall back to pattern match then versioned defaults.
+	_QWEN_URL="https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1/models"
+	_KIMI_URL="https://api.moonshot.ai/v1/models"
+	_GLM_URL="https://api.z.ai/api/anthropic/v1/models" # Anthropic-compat endpoint; needs x-api-key
+	_MINIMAX_URL="https://api.minimax.io/v1/models"
+
+	if [[ -z "${_TIER_QWEN_PLUS:-}" ]]; then
+		_m=$(_discover_model "$_QWEN_URL" ALIBABA_PLAN_KEY "^qwen[0-9].*-plus$") && _QWEN="$_m" && log_verbose "model-sync: qwen-plus=$_QWEN (pattern)"
+	else
+		_QWEN="${_TIER_QWEN_PLUS}"
+		log_verbose "model-sync: qwen-plus=$_QWEN (tier)"
+	fi
+	if [[ -z "${_TIER_QWEN_FLASH:-}" ]]; then
+		_m=$(_discover_model "$_QWEN_URL" ALIBABA_PLAN_KEY "^qwen[0-9].*-flash$") && _QWEN_FLASH="$_m" && log_verbose "model-sync: qwen-flash=$_QWEN_FLASH (pattern)"
+	else
+		_QWEN_FLASH="${_TIER_QWEN_FLASH}"
+		log_verbose "model-sync: qwen-flash=$_QWEN_FLASH (tier)"
+	fi
+	if [[ -z "${_TIER_QWEN_MAX:-}" ]]; then
+		_m=$(_discover_model "$_QWEN_URL" ALIBABA_PLAN_KEY "^qwen[0-9].*-max$") && _QWEN_MAX="$_m" && log_verbose "model-sync: qwen-max=$_QWEN_MAX (pattern)"
+	else
+		_QWEN_MAX="${_TIER_QWEN_MAX}"
+		log_verbose "model-sync: qwen-max=$_QWEN_MAX (tier)"
+	fi
+	if [[ -z "${_TIER_KIMI:-}" ]]; then
+		_m=$(_discover_model "$_KIMI_URL" MOONSHOT_API_KEY "^kimi-k[0-9]") && _KIMI="$_m" && log_verbose "model-sync: kimi=$_KIMI (pattern)"
+	else
+		_KIMI="${_TIER_KIMI}"
+		log_verbose "model-sync: kimi=$_KIMI (tier)"
+	fi
+	if [[ -z "${_TIER_MINIMAX:-}" ]]; then
+		_m=$(_discover_model "$_MINIMAX_URL" MINIMAX_PLAN_KEY "^MiniMax-M[0-9]") && _MINIMAX="$_m" && log_verbose "model-sync: minimax=$_MINIMAX (pattern)"
+	else
+		_MINIMAX="${_TIER_MINIMAX}"
+		log_verbose "model-sync: minimax=$_MINIMAX (tier)"
+	fi
+	# GLM uses Anthropic-compat /models endpoint (x-api-key header, not Bearer)
+	_m=$(_discover_model_anthropic "$_GLM_URL" Z_AI_PLAN_KEY "^glm-[0-9]+\.[0-9]+$") && _GLM="$_m" && log_verbose "model-sync: glm=$_GLM (pattern)"
+	_m=$(_discover_model_anthropic "$_GLM_URL" Z_AI_PLAN_KEY "^glm-[0-9].*-flash$") && _GLM_FLASH="$_m" && log_verbose "model-sync: glm-flash=$_GLM_FLASH (pattern)"
+
+	if [[ "$MODE" == "list" ]]; then
+		echo "==> Provider model names (discovered or defaults)"
+		echo "  qwen-plus:  $_QWEN"
+		echo "  qwen-flash: $_QWEN_FLASH"
+		echo "  qwen-max:   $_QWEN_MAX"
+		echo "  kimi:       $_KIMI"
+		echo "  glm:        $_GLM"
+		echo "  glm-flash:  $_GLM_FLASH"
+		echo "  minimax:    $_MINIMAX"
+		echo "  gemini:     $_GEMINI"
+		echo ""
+
+		echo "==> In $LITELLM_CFG"
+		yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null |
+			grep -v '^lms/' | grep -v '^lls/' | grep -v '^routellm' | sed 's/^/  /'
+		echo ""
+
+		echo "==> CLIProxyAPI :$CLIPROXYAPI_PORT (codex subscription — gemini excluded post 2026-06-18)"
+		if nc -z localhost "$CLIPROXYAPI_PORT" 2>/dev/null && [[ -n "${CLIPROXYAPI_KEY:-}" ]]; then
+			curl -sf "http://localhost:$CLIPROXYAPI_PORT/v1/models" \
+				-H "Authorization: Bearer ${CLIPROXYAPI_KEY}" |
+				python3 -c 'import sys,json; [print("  ",m["id"]) for m in sorted(json.load(sys.stdin)["data"],key=lambda x:x["id"])]' \
+					2>/dev/null || echo "  (query failed)"
+		else
+			echo "  (skipped — cliproxyapi not running or CLIPROXYAPI_KEY not set)"
+		fi
+		return 0
+	fi
+
+	# ── 2a. Write model-cache.env — litellm-install.sh sources this so hardcoded
+	#        fallbacks are never stale in practice. Written on every sync run.
+	mkdir -p "$(dirname "$MODEL_CACHE")"
+	cat >"$MODEL_CACHE" <<EOF
+# Auto-generated by model-sync.sh — do not edit by hand.
+AI_MODEL_DASHSCOPE_LATEST=${_QWEN}
+AI_MODEL_DASHSCOPE_FLASH=${_QWEN_FLASH}
+AI_MODEL_DASHSCOPE_MAX=${_QWEN_MAX}
+AI_MODEL_KIMI_LATEST=${_KIMI}
+AI_MODEL_Z_AI_LATEST=${_GLM}
+AI_MODEL_Z_AI_FLASH=${_GLM_FLASH}
+AI_MODEL_MINIMAX_LATEST=${_MINIMAX}
+AI_MODEL_GEMINI_LATEST=${_GEMINI}
+EOF
+	log_verbose "model-sync: wrote $MODEL_CACHE"
+
+	# ── 2. Upsert latest model names into litellm config ──────────────────────────
+	# Use _TIER_* vars (from api-keys.yaml resolution) when set; fall back to
+	# the _QWEN/_KIMI/_MINIMAX vars already resolved above.
+	declare -A _LITELLM_PROVIDERS=(
+		# Qwen: Alibaba MaaS Team Edition Token Plan — key and endpoint are coupled.
+		[qwen]="{\"model_name\":\"qwen-plus\",\"litellm_params\":{\"model\":\"openai/${_TIER_QWEN_PLUS:-$_QWEN}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+		["qwen-flash"]="{\"model_name\":\"qwen-flash\",\"litellm_params\":{\"model\":\"openai/${_TIER_QWEN_FLASH:-$_QWEN_FLASH}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+		["qwen-max"]="{\"model_name\":\"qwen-max\",\"litellm_params\":{\"model\":\"openai/${_TIER_QWEN_MAX:-$_QWEN_MAX}\",\"api_base\":\"https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1\",\"api_key\":\"os.environ/ALIBABA_PLAN_KEY\"}}"
+		[kimi]="{\"model_name\":\"${_TIER_KIMI:-${_KIMI,,}}\",\"litellm_params\":{\"model\":\"anthropic/${_TIER_KIMI:-$_KIMI}\",\"api_base\":\"https://api.moonshot.ai/anthropic\",\"api_key\":\"os.environ/MOONSHOT_API_KEY\"}}"
+		[glm]="{\"model_name\":\"${_GLM,,}\",\"litellm_params\":{\"model\":\"anthropic/${_GLM}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
+		[minimax]="{\"model_name\":\"${_TIER_MINIMAX:-${_MINIMAX,,}}\",\"litellm_params\":{\"model\":\"anthropic/${_TIER_MINIMAX:-$_MINIMAX}\",\"api_base\":\"https://api.minimax.io/anthropic\",\"api_key\":\"os.environ/MINIMAX_PLAN_KEY\"}}"
+		# Gemini: direct API (subscription plan ended 2026-06-18; all models available via GEMINI_API_KEY)
+		[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+		["gemini-flash-lite"]="{\"model_name\":\"gemini-2.5-flash-lite\",\"litellm_params\":{\"model\":\"gemini/gemini-2.5-flash-lite\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+		["gemini-pro"]="{\"model_name\":\"gemini-2.5-pro\",\"litellm_params\":{\"model\":\"gemini/gemini-2.5-pro\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+		["gemini-3-flash"]="{\"model_name\":\"gemini-3-flash-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3-flash-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+		# gemini-3-pro-preview deprecated by Google 2026 — omitted
+		["gemini-3.1-flash-lite"]="{\"model_name\":\"gemini-3.1-flash-lite-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-flash-lite-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+		["gemini-3.1-pro"]="{\"model_name\":\"gemini-3.1-pro\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-pro-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+		["gemini-3.1-pro-preview"]="{\"model_name\":\"gemini-3.1-pro-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-pro-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
+		[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/CLAUDE_CODE_OAUTH_TOKEN"}}'
+		# codex: no anchor — all models sourced from CLIProxyAPI /v1/models in step 3
+		[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
+		# DeepSeek: native Anthropic-compat API (PAYG, api.deepseek.com/anthropic). Separate from SambaNova.
+		[deepseek]='{"model_name":"deepseek-v3","litellm_params":{"model":"anthropic/deepseek-chat","api_base":"https://api.deepseek.com/anthropic","api_key":"os.environ/DEEPSEEK_API_KEY"}}'
+		# SambaNova: fast inference for open models — separate provider, not a DeepSeek alias
+		[sambanova]='{"model_name":"sambanova-llama","litellm_params":{"model":"sambanova/Meta-Llama-3.3-70B-Instruct","api_key":"os.environ/SAMBANOVA_API_KEY"}}'
+	)
+	# Z.ai has no flash-tier models; only add glm-flash if discovery found one
+	[[ -n "$_GLM_FLASH" ]] && _LITELLM_PROVIDERS["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"anthropic/${_GLM_FLASH}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
+
+	IFS=',' read -ra _PROVIDER_LIST <<<"$PROVIDERS"
+	for _p in "${_PROVIDER_LIST[@]}"; do
+		_p="${_p// /}"
+		if [[ -n "${_LITELLM_PROVIDERS[$_p]:-}" ]]; then
+			config_upsert_yaml "$LITELLM_CFG" .model_list model_name "${_LITELLM_PROVIDERS[$_p]}"
+			log_verbose "litellm_config.yaml: upserted provider $_p"
+		fi
+	done
+
+	# Prune stale versioned model entries from config.yaml.
+	# The upsert loop above only adds/updates — it never removes — so each sync can
+	# accumulate old entries whenever a discovered model_name changes (e.g. glm-5.1 →
+	# glm-5.2, kimi-k2.5 → kimi-k2.6).
+	#
+	# Strategy: for every entry we just upserted, derive a "namespace prefix" by
+	# stripping the trailing version segment (the last hyphen-delimited token that
+	# starts with a digit). Any config entry sharing that prefix but not in the
+	# current active set gets removed.
+	#
+	# Stable aliases (qwen-plus, qwen-flash, deepseek-v3, etc.) have no trailing
+	# version segment, so their prefix == full name and the filter is a no-op for them.
+	_active_names=()
+	for _p in "${_PROVIDER_LIST[@]}"; do
+		_p="${_p// /}"
+		[[ -z "${_LITELLM_PROVIDERS[$_p]:-}" ]] && continue
+		_name=$(python3 -c "import sys,json; print(json.loads(sys.argv[1])['model_name'])" \
+			"${_LITELLM_PROVIDERS[$_p]}" 2>/dev/null) || continue
+		_active_names+=("$_name")
+	done
+	python3 - "$LITELLM_CFG" "${_active_names[@]}" <<'PYEOF'
+import re, sys, yaml, pathlib
+
+cfg_path = sys.argv[1]
+active = sys.argv[2:]
+active_set = set(active)
+
+
+def versioned_prefix(name):
+    """Strip trailing version segment(s) from a model_name.
+    e.g. 'glm-5.2' → 'glm-', 'kimi-k2.6' → 'kimi-k', 'qwen-plus' → None (stable)
+    A segment is 'versioned' when it starts with a digit or matches N.N."""
+    parts = name.split("-")
+    i = len(parts) - 1
+    while i > 0 and re.match(r"^\d", parts[i]):
+        i -= 1
+    if i == len(parts) - 1:
+        return None  # no version segment found — stable alias, skip
+    return "-".join(parts[: i + 1]) + "-"
+
+
+# Build prefix → active keep-set for every versioned model we manage
+prune_map = {}
+for name in active:
+    pfx = versioned_prefix(name)
+    if pfx:
+        prune_map.setdefault(pfx, set()).add(name)
+
+if not prune_map:
+    sys.exit(0)
+
+cfg = yaml.safe_load(pathlib.Path(cfg_path).read_text()) or {}
+before = len(cfg.get("model_list", []))
+
+
+def should_keep(m):
+    name = str(m.get("model_name", ""))
+    for prefix, keep_set in prune_map.items():
+        if name.startswith(prefix):
+            return name in keep_set
+    return True
+
+
+cfg["model_list"] = [m for m in cfg.get("model_list", []) if should_keep(m)]
+after = len(cfg["model_list"])
+if before != after:
+    pathlib.Path(cfg_path).write_text(yaml.dump(cfg, default_flow_style=False, allow_unicode=True))
+    print(f"model-sync: pruned {before - after} stale versioned entries", file=sys.stderr)
+PYEOF
+
+	# ── 3. Sync CLIProxyAPI models (gemini/codex subscription plans) ──────────────
+	if nc -z localhost "$CLIPROXYAPI_PORT" 2>/dev/null && [[ -n "${CLIPROXYAPI_KEY:-}" ]]; then
+		log_verbose "model-sync: syncing CLIProxyAPI :$CLIPROXYAPI_PORT"
+		_resp=$(curl -s -w "\n%{http_code}" "http://localhost:$CLIPROXYAPI_PORT/v1/models" \
+			-H "Authorization: Bearer $CLIPROXYAPI_KEY")
+		_code=$(echo "$_resp" | tail -1)
+		_body=$(echo "$_resp" | sed '$d')
+		if [[ "$_code" == "200" ]]; then
+			echo "$_body" | python3 -c "
+import sys, json, subprocess, re
+data = json.load(sys.stdin)
+cfg = '${LITELLM_CFG}'
+port = '${CLIPROXYAPI_PORT}'
+exclude_pat = r'${MODELS_EXCLUDE}'
+existing = set(subprocess.check_output(['yq', '.model_list[].model_name', cfg], text=True).split())
+new = [m['id'] for m in sorted(data['data'], key=lambda x: x['id'])
+       if m['id'] not in existing and not (exclude_pat and re.search(exclude_pat, m['id']))]
+for mid in new:
+    entry = json.dumps({'model_name': mid, 'litellm_params': {'model': 'openai/' + mid,
+        'api_base': 'http://localhost:' + port, 'api_key': 'os.environ/CLIPROXYAPI_KEY'}})
+    subprocess.run(['yq', '-i', '.model_list += [' + entry + ']', cfg])
+print('  cliproxyapi: added ' + ', '.join(new) if new else '  cliproxyapi: already in sync')
+" 2>/dev/null || log_warning "CLIProxyAPI sync python step failed"
+		else
+			log_warning "CLIProxyAPI returned HTTP $_code — skipping"
+		fi
+	else
+		log_verbose "CLIProxyAPI not running or key not set — skipping provider sync"
+	fi
+
+	# ── 4. Sync Gemini models (Google AI Studio — GEMINI_API_KEY) ─────────────────
+	# Query generativelanguage.googleapis.com/v1beta/models for live model list.
+	# Adds gemini/ prefix for litellm routing. Fallback: keep existing config entries.
+	if [[ -n "${GEMINI_API_KEY:-${GOOGLE_API_KEY:-}}" ]]; then
+		log_verbose "model-sync: syncing Gemini models from Google API"
+		_gemini_models=$(_discover_gemini_models 2>/dev/null || true)
+		if [[ -n "$_gemini_models" ]]; then
+			echo "$_gemini_models" | python3 -c "
+import sys, subprocess, json
+cfg = '${LITELLM_CFG}'
+existing = set(subprocess.check_output(['yq', '.model_list[].model_name', cfg], text=True).split())
+new = [mid for mid in sys.stdin.read().splitlines() if mid and mid not in existing]
+for mid in new:
+    entry = json.dumps({'model_name': mid, 'litellm_params': {'model': 'gemini/' + mid, 'api_key': 'os.environ/GEMINI_API_KEY'}})
+    subprocess.run(['yq', '-i', '.model_list += [' + entry + ']', cfg])
+print('  gemini: added ' + ', '.join(new) if new else '  gemini: already in sync')
+" 2>/dev/null || log_warning "Gemini sync python step failed"
+		else
+			log_verbose "Gemini API query failed — keeping existing config entries"
+		fi
+	else
+		log_verbose "GEMINI_API_KEY not set — skipping Gemini model sync"
+	fi
+
+	# ── 5. General provider discovery (driven by api-keys.yaml discover_all: true) ─
+	# Covers SambaNova, DeepSeek, LM Studio, Ollama and any future providers.
+	# Runs after Sections 2-4 so it only upserts net-new models not already in config.
+	_discover_all_providers
+
+	log_verbose "model-sync: cloud provider sync complete"
+} # end _sync_cloud_providers
+
+# ══════════════════════════════════════════════════════════════════════════════
+# ── Local-provider sync (folded in from sync-lms.sh, sync-lls.sh, and the
+#    download/hardware-fit logic of install-lmstudio-model.sh) ─────────────────
+# ══════════════════════════════════════════════════════════════════════════════
+#
+# One function-per-provider, called from the dispatch section at the bottom.
+# A third local provider (e.g. Ollama) can be added later by writing a
+# _sync_local_<name> (and, if it downloads weights, a _download_local_<name>)
+# function and adding one line to the dispatch section — no rewrite needed.
+
+# ── LM Studio download + hardware-fit catalog (ported from
+#    install-lmstudio-model.sh) ────────────────────────────────────────────────
+#
+# Curated 2026 LM Studio catalog, tiered by parameter count / RAM needed.
+# Entries confirmed present via `lms ls` on this machine (source of truth)
+# plus well-known catalog siblings (embedding model). Model keys are
+# "owner/repo-name" the way `lms get`/`lms load` expect, NOT Ollama's
+# "name:tag" format. Desired context length (tokens) per tier is used as
+# the -c argument to `lms load --estimate-only` below; it is a target, not
+# a guarantee — the estimate call is the actual gate.
+#
+# We deliberately do NOT port a static MODEL_MEM/MODEL_CONTEXT/MODEL_CONTEXT_MEM
+# GB table (the way install-ollama-model.sh does). Those hand-measured numbers
+# go stale; `lms load --estimate-only` recomputes the real answer for the
+# exact model + context + hardware every run.
+MODEL_XSMALL=(
+	google/gemma-4-e2b        # 4.6B, 4.41 GB
+	nvidia/nemotron-3-nano-4b # 4.0B, 2.84 GB
+)
+MODEL_XSMALL_CONTEXT=8192
+
+MODEL_SMALL=(
+	google/gemma-4-e4b     # 7.5B, 6.33 GB
+	google/gemma-4-12b-qat # 12B, 7.15 GB (qat quant keeps this in the small tier by footprint)
+)
+MODEL_SMALL_CONTEXT=16384
+
+MODEL_MEDIUM=(
+	google/gemma-4-26b-a4b-qat # 26B-A4B, 15.64 GB
+)
+MODEL_MEDIUM_CONTEXT=32768
+
+MODEL_LARGE=(
+	google/gemma-4-26b-a4b      # 26B-A4B, 17.99 GB
+	qwen/qwen3.6-27b            # 27B, 17.48 GB
+	nvidia/nemotron-3-nano      # 30B, 17.79 GB
+	zai-org/glm-4.7-flash       # 30B, 24.36 GB
+	qwen/qwen3.6-35b-a3b        # 35B-A3B, 22.07 GB
+	google/gemma-4-31b          # 31B, 19.89 GB
+	nvidia/nemotron-3-nano-omni # 30B-A3B, 26.10 GB
+)
+MODEL_LARGE_CONTEXT=32768
+
+MODEL_XLARGE=(
+	qwen/qwen3-coder-next # 80B, 44.86 GB
+)
+MODEL_XLARGE_CONTEXT=65536
+
+MODEL_MEGA=()
+MODEL_MEGA_CONTEXT=65536
+
+# baseline models always installed regardless of tier flags
+MODEL_BASELINE=(
+	text-embedding-nomic-embed-text-v1.5 # embedding, 84.11 MB
+)
+MODEL_CONTEXT_DEFAULT=8192
+
+# models known to be obsolete/superseded; unloaded (not deleted, lms has no
+# disk-delete CLI verb — see _download_local_lms note) when -r is set
+MODEL_REMOVE=()
+
+# usage: _lms_fits model-key context-length
+# Runs the authoritative fit check. Requires the model to already be
+# downloaded (lms load --estimate-only errors "Model not found"/"No model
+# found that matches model key ..." with exit 1 otherwise — that is a hard
+# error, not a fit verdict, and is treated as "does not fit").
+# lms load --estimate-only always exits 0 when the model resolves, whether
+# or not it fits, so the verdict comes only from the last non-blank line of
+# output, which is one of:
+#   "Estimate: This model may be loaded based on your resource guardrails settings."
+#   "Estimate: This model will be loaded based on your resource guardrails settings."
+#   "Estimate: This model will fail to load based on your resource guardrails settings."
+_lms_fits() {
+	local model="$1" context="$2" out rc verdict
+	out="$(lms load "$model" -c "$context" --estimate-only -y 2>&1)"
+	rc=$?
+	if ((rc != 0)); then
+		log_verbose "lms load --estimate-only $model failed (rc=$rc): $out"
+		return 1
+	fi
+	verdict="$(echo "$out" | grep -v '^[[:space:]]*$' | tail -n 1)"
+	log_verbose "lms estimate verdict for $model @ ${context} tokens: $verdict"
+	[[ $verdict == *"will fail"* ]] && return 1
+	[[ $verdict == *"may be loaded"* || $verdict == *"will be loaded"* ]] && return 0
+	log_warning "unrecognized lms estimate verdict for $model: $verdict"
+	return 1
+}
+
+# usage: _lms_downloaded model-key
+_lms_downloaded() {
+	lms ls --json 2>/dev/null | jq -e --arg m "$1" '.[] | select(.modelKey == $m or .path == $m)' >/dev/null 2>&1
+}
+
+# usage: _lms_action [ get | rm ] models...
+_lms_action() {
+	local action="$1"
+	shift
+	log_verbose "lms action action=$action models=$*"
+	if ! command -v lms >/dev/null; then
+		log_warning "lms CLI not found, is LM Studio installed?"
+		return 0
+	fi
+
+	for model in "$@"; do
+		log_verbose "$action model $model"
+		if [[ $action == rm ]]; then
+			if ! _lms_downloaded "$model"; then
+				log_verbose "$model already not on disk"
+				continue
+			fi
+			if ! $DOWNLOAD; then
+				log_verbose "download disabled (-n): would unload $model"
+				continue
+			fi
+			if ! lms unload "$model" >/dev/null 2>&1; then
+				log_verbose "$model was not loaded"
+			fi
+			log_warning "$model unloaded but not deleted from disk: lms has no CLI verb to delete a downloaded model, remove it manually via the LM Studio app or under $LMS_MODELS_DIR"
+			continue
+		fi
+
+		# action == get
+		local disk_used
+		disk_used="$(util_disk_used)"
+		log_verbose "_lms_action: DOWNLOAD_FORCE=$DOWNLOAD_FORCE action=$action disk_used=$disk_used DISK_MAX=$DISK_MAX"
+		if ! $DOWNLOAD || { ((disk_used > DISK_MAX)) && ! $DOWNLOAD_FORCE; }; then
+			log_verbose "skipping download of $model: DOWNLOAD=$DOWNLOAD disk_used=${disk_used}% (max ${DISK_MAX}%, -F to override)"
+			continue
+		fi
+
+		if ! _lms_downloaded "$model"; then
+			log_verbose "downloading $model (PREFER_MLX=$PREFER_MLX)"
+			if $PREFER_MLX && lms get "$model" --mlx -y >/dev/null 2>&1; then
+				: # MLX build downloaded, Apple Silicon native, ~30% faster than GGUF/ollama
+			elif ! lms get "$model" -y; then
+				log_warning "failed to download $model"
+				continue
+			fi
+		fi
+
+		local context="${MODEL_CONTEXT_WANT[$model]:-$MODEL_CONTEXT_DEFAULT}"
+		log_verbose "checking $model fits at context=$context via lms load --estimate-only"
+		if _lms_fits "$model" "$context"; then
+			log_verbose "$model fits at context=$context"
+		else
+			log_warning "$model does not fit at context=$context on this machine (see 'lms load $model -c $context --estimate-only -y'); leaving it downloaded but not loading it — consider a smaller tier (-0..-4) or a shorter context"
+			lms unload "$model" >/dev/null 2>&1 || true
+		fi
+	done
+}
+
+# _download_local_lms — download step for the LM Studio local provider.
+# Builds the tier-selected model list (auto-by-memory unless overridden by
+# -0..-5), unloads obsolete models if -r is set, downloads/verifies fit for
+# the rest, then optionally prints `lms ls` sizes (-z).
+_download_local_lms() {
+	if ! command -v lms >/dev/null 2>&1; then
+		log_verbose "model-sync: lms CLI not found — skipping LM Studio download step"
+		return 0
+	fi
+
+	if $AUTOMATIC_BY_MEMORY; then
+		log_verbose "Automatic model tier selection by memory"
+		local memory
+		memory="$(util_gpu_memory)"
+		log_verbose "MEMORY=${memory}GB MEMORY_RESERVED=$MEMORY_RESERVED"
+		# cascading tiers, same shape as install-lmstudio-model.sh's original logic
+		if ((memory >= 8)); then
+			INCLUDE_XSMALL=true
+			if ((memory >= 16)); then
+				INCLUDE_SMALL=true
+				if ((memory >= 32)); then
+					INCLUDE_MEDIUM=true
+					if ((memory >= 64)); then
+						INCLUDE_LARGE=true
+						if ((memory >= 128)); then
+							INCLUDE_XLARGE=true
+							if ((memory >= 256)); then
+								INCLUDE_MEGA=true
+							fi
+						fi
+					fi
+				fi
+			fi
+		fi
+		log_verbose "automatic sets INCLUDE_XSMALL=$INCLUDE_XSMALL INCLUDE_SMALL=$INCLUDE_SMALL INCLUDE_MEDIUM=$INCLUDE_MEDIUM INCLUDE_LARGE=$INCLUDE_LARGE INCLUDE_XLARGE=$INCLUDE_XLARGE INCLUDE_MEGA=$INCLUDE_MEGA"
+	fi
+
+	local MODEL_LIST=("${MODEL_BASELINE[@]}")
+	declare -A MODEL_CONTEXT_WANT=()
+	local m
+	for m in "${MODEL_BASELINE[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_CONTEXT_DEFAULT; done
+	if $INCLUDE_XSMALL; then
+		MODEL_LIST+=("${MODEL_XSMALL[@]}")
+		for m in "${MODEL_XSMALL[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_XSMALL_CONTEXT; done
+	fi
+	if $INCLUDE_SMALL; then
+		MODEL_LIST+=("${MODEL_SMALL[@]}")
+		for m in "${MODEL_SMALL[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_SMALL_CONTEXT; done
+	fi
+	if $INCLUDE_MEDIUM; then
+		MODEL_LIST+=("${MODEL_MEDIUM[@]}")
+		for m in "${MODEL_MEDIUM[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_MEDIUM_CONTEXT; done
+	fi
+	if $INCLUDE_LARGE; then
+		MODEL_LIST+=("${MODEL_LARGE[@]}")
+		for m in "${MODEL_LARGE[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_LARGE_CONTEXT; done
+	fi
+	if $INCLUDE_XLARGE; then
+		MODEL_LIST+=("${MODEL_XLARGE[@]}")
+		for m in "${MODEL_XLARGE[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_XLARGE_CONTEXT; done
+	fi
+	if $INCLUDE_MEGA; then
+		MODEL_LIST+=("${MODEL_MEGA[@]}")
+		for m in "${MODEL_MEGA[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_MEGA_CONTEXT; done
+	fi
+
+	if [[ ! -d $LMS_MODELS_DIR ]]; then
+		log_warning "LM Studio models directory $LMS_MODELS_DIR not found, is LM Studio installed?"
+	fi
+	if ! pgrep -f "LM Studio" >/dev/null && ! command -v lms >/dev/null; then
+		log_warning "LM Studio / lms not running or not installed"
+	fi
+
+	if $REMOVE_OBSOLETE_AND_OLD && ((${#MODEL_REMOVE[@]} > 0)); then
+		log_verbose "Unloading deprecated models ${MODEL_REMOVE[*]}"
+		_lms_action rm "${MODEL_REMOVE[@]}"
+	fi
+
+	log_verbose "$ACTION on ${MODEL_LIST[*]}"
+	_lms_action "$ACTION" "${MODEL_LIST[@]}"
+
+	if $SHOW_SIZE; then
+		log_verbose "Show local LM Studio models and sizes"
+		lms ls
+	fi
+}
+
+# _sync_local_lms — register already-downloaded LM Studio models (via `lms ls`)
+# into LITELLM_CFG as lms/<vendor>/<model> entries, plus a local-only fallback
+# chain (smallest → largest) so local models never leak into cloud fallbacks.
+# Ported from sync-lms.sh.
+_sync_local_lms() {
+	if ! command -v lms >/dev/null 2>&1; then
+		log_verbose "model-sync: lms CLI not found — skipping lms/* registration"
+		return 0
+	fi
+
+	echo "==> Removing old lms/* entries from $LITELLM_CFG"
+	yq -i 'del(.model_list[] | select(.model_name | test("^lms/")))' "$LITELLM_CFG"
+
+	echo "==> Adding lms/<vendor>/<model> entries from lms ls"
+	lms ls 2>/dev/null | awk 'NF>=5 && $4~/^[0-9]/ {print $1}' | grep -v 'text-embedding' |
+		while IFS= read -r id; do
+			name="lms/$id"
+			yq -i ".model_list += [{\"model_name\": \"$name\", \"litellm_params\": {\"model\": \"openai/$id\", \"api_base\": \"$LM_STUDIO_API_BASE\", \"api_key\": \"os.environ/LM_STUDIO_API_TOKEN\"}}]" "$LITELLM_CFG"
+			echo "  + $name"
+		done
+
+	echo "==> Writing local-only fallbacks (ordered smallest → largest)"
+	yq -i 'del(.router_settings.fallbacks)' "$LITELLM_CFG"
+	local _lms_ordered="/tmp/lms-ordered-$$.txt"
+	lms ls 2>/dev/null | awk 'NF>=5 && $4~/^[0-9]/ {print $4+0, $1}' | grep -v 'text-embedding' |
+		sort -n | awk '{print $2}' >"$_lms_ordered"
+	local models=()
+	mapfile -t models <"$_lms_ordered"
+	local count=${#models[@]}
+	local i src dst
+	for ((i = 0; i < count - 1; i++)); do
+		src="lms/${models[$i]}"
+		dst="lms/${models[$((i + 1))]}"
+		yq -i ".router_settings.fallbacks += [{\"$src\": [\"$dst\"]}]" "$LITELLM_CFG"
+	done
+	echo "  fallback chain: $(sed 's|^|lms/|' "$_lms_ordered" | tr '\n' '→' | sed 's|→$||')"
+	rm -f "$_lms_ordered"
+}
+
+# _sync_local_lls — register llama-server/GGUF models (discovered via
+# `lms ls --json`) as lls/<model> entries pointed at the llama-server port,
+# write ~/.config/litellm/llama-presets.ini, and set lls/auto to the largest
+# model with a fallback chain largest → smallest. Ported from sync-lls.sh.
+# Safe to re-run — idempotent. Run after downloading new models in LM Studio.
+_sync_local_lls() {
+	if ! command -v lms >/dev/null 2>&1; then
+		log_verbose "model-sync: lms CLI not found — skipping lls/* registration"
+		return 0
+	fi
+	if ! command -v jq >/dev/null 2>&1; then
+		log_warning "model-sync: jq not found (brew install jq) — skipping lls/* registration"
+		return 0
+	fi
+
+	local lls_presets="${LLS_PRESETS:-$HOME/.config/litellm/llama-presets.ini}"
+	local lls_port="${LLS_PORT:-8081}"
+	local lls_ctx="${LLS_CTX:-100000}"
+	mkdir -p "$(dirname "$lls_presets")"
+
+	echo "==> Removing old lls/* entries from $LITELLM_CFG"
+	yq -i 'del(.model_list[] | select(.model_name | test("^lls/")))' "$LITELLM_CFG"
+
+	echo "==> Discovering GGUF models via lms ls --json (sorted largest → smallest)"
+	local lls_index="/tmp/lls-index-$$.tsv"
+	lms ls --json 2>/dev/null |
+		jq -r '[.[] | select(.type=="llm" and .format=="gguf")] | .[] | [.modelKey, .quantization.name] | @tsv' |
+		while IFS=$'\t' read -r model_key quant; do
+			model_leaf=$(basename "$model_key")
+			gguf=$(find "$HOME/.cache/lm-studio/models" -name "*${quant}*.gguf" \
+				! -name "mmproj*" -ipath "*${model_leaf}*" 2>/dev/null | head -1)
+			[[ -z "$gguf" ]] && {
+				echo "  skip $model_key (no GGUF found)"
+				continue
+			}
+			base=$(basename "$gguf" .gguf)
+			size=$(stat -f%z "$gguf" 2>/dev/null || stat -c%s "$gguf" 2>/dev/null || echo 0)
+			echo "$size	$model_key	$base	$gguf"
+		done | sort -rn >"$lls_index"
+
+	if [[ ! -s "$lls_index" ]]; then
+		log_verbose "model-sync: no GGUF models found for lls/* registration"
+		rm -f "$lls_index"
+		return 0
+	fi
+
+	while IFS=$'\t' read -r _sz model_key base gguf; do
+		lls_name="lls/$model_key"
+		grep -qF "[$base]" "$lls_presets" 2>/dev/null ||
+			printf '\n[%s]\nmodel = %s\nctx-size = %s\nflash-attn = on\ncache-type-k = q8_0\ncache-type-v = q8_0\n' \
+				"$base" "$gguf" "$lls_ctx" >>"$lls_presets"
+		yq -i ".model_list += [{\"model_name\": \"$lls_name\", \"litellm_params\": {\"model\": \"openai/$base\", \"api_base\": \"http://localhost:$lls_port/v1\", \"api_key\": \"none\", \"extra_body\": {\"cache_prompt\": true}}}]" "$LITELLM_CFG"
+		echo "  + $lls_name → $base ($((_sz / 1024 / 1024 / 1024))GB)"
+	done <"$lls_index"
+
+	echo "==> Setting lls/auto (largest GGUF) + fallback chain"
+	local first_base fallbacks
+	first_base=$(head -1 "$lls_index" | cut -f3)
+	yq -i ".model_list += [{\"model_name\": \"lls/auto\", \"litellm_params\": {\"model\": \"openai/$first_base\", \"api_base\": \"http://localhost:$lls_port/v1\", \"api_key\": \"none\", \"extra_body\": {\"cache_prompt\": true}}}]" "$LITELLM_CFG"
+	fallbacks=$(awk -F'\t' 'BEGIN{s=""} {s=s (s?",":"") "\"lls/" $2 "\""} END{print s}' "$lls_index")
+	yq -i ".router_settings.routing_strategy = \"simple-shuffle\"" "$LITELLM_CFG"
+	yq -i ".router_settings.fallbacks = [{\"lls/auto\": [$fallbacks]}]" "$LITELLM_CFG"
+	echo "  lls/auto → $first_base"
+	rm -f "$lls_index"
+}
+
+# _sync_local_providers — dispatch section. Add a new local provider by
+# writing _sync_local_<name> (+ _download_local_<name> if it downloads
+# weights) above and adding one line here.
+_sync_local_providers() {
+	if [[ "$MODE" == "list" ]]; then
+		echo "==> Local models registered in $LITELLM_CFG"
+		yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null |
+			grep -E '^(lms|lls)/' | sed 's/^/  /'
+		return 0
+	fi
+
+	if $DOWNLOAD; then
+		_download_local_lms
+	else
+		log_verbose "model-sync: -n/--no-download set — registering existing local models only"
+	fi
+	_sync_local_lms
+	_sync_local_lls
+}
+
+# ── dispatch ────────────────────────────────────────────────────────────────
+if ! $LOCAL_ONLY; then
+	_sync_cloud_providers
+fi
+_sync_local_providers
+
+log_verbose "model-sync: sync complete"
+echo "→ Restart LiteLLM to activate new entries: launchctl kickstart -k gui/\$(id -u)/ai.tne.litellm"

@@ -103,13 +103,13 @@ config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_experiment_name' '"ai-u
 # ── 2. Provider model_list entries ────────────────────────────────────────────
 ai_resolve_model_names
 
-# Source model-cache.env written by litellm-sync.sh — makes hardcoded fallbacks self-healing.
+# Source model-cache.env written by model-sync.sh — makes hardcoded fallbacks self-healing.
 # On first install (before sync has run) the file won't exist; hardcoded strings are the seed.
 MODEL_CACHE="${MODEL_CACHE:-$HOME/.config/litellm/model-cache.env}"
 # shellcheck disable=SC1090
 [[ -f "$MODEL_CACHE" ]] && source "$MODEL_CACHE"
 
-# Hardcoded strings below are last-resort seeds only — litellm-sync.sh overwrites model-cache.env
+# Hardcoded strings below are last-resort seeds only — model-sync.sh overwrites model-cache.env
 # on every successful run, so these should never be stale in practice.
 _QWEN="${AI_MODEL_DASHSCOPE_LATEST:-qwen3.6-plus}"
 _QWEN_FLASH="${AI_MODEL_DASHSCOPE_FLASH:-qwen3.6-flash}"

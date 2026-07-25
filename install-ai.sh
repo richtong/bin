@@ -976,8 +976,10 @@ fi
 # no need for gp4all
 #download_url_open "https://gpt4all.io/installers/gpt4all-installer-darwin.dmg"
 
-# Model sync: resolve latest provider model names + upsert into litellm config
-"$SCRIPT_DIR/install-litellm-sync.sh" ${FLAGS:+"$FLAGS"}
+# Model sync: resolve latest cloud provider model names + sync local (LM
+# Studio/llama-server) models into litellm config, downloading local model
+# weights as part of install (see model-sync.sh -n to skip downloads).
+"$SCRIPT_DIR/model-sync.sh" ${FLAGS:+"$FLAGS"}
 
 # Ollama local models (pull/rm based on available RAM) — needs ollama running
 # "$SCRIPT_DIR/install-ollama-models.sh" ${FLAGS:+"$FLAGS"}
