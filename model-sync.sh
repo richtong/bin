@@ -1272,7 +1272,7 @@ _sync_local_lls() {
 			gguf=$(find "$HOME/.cache/lm-studio/models" -name "*${quant}*.gguf" \
 				! -name "mmproj*" -ipath "*${model_leaf}*" 2>/dev/null | head -1)
 			[[ -z "$gguf" ]] && {
-				echo "  skip $model_key (no GGUF found)"
+				echo "  skip $model_key (no GGUF found)" >&2
 				continue
 			}
 			base=$(basename "$gguf" .gguf)
