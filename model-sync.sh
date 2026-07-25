@@ -24,9 +24,25 @@
 ##
 ## Local downloads (LM Studio model weights via `lms get`) run by default —
 ## pass -n/--no-download to only register what's already present without
-## pulling new weights. This folds in install-lmstudio-model.sh's tiered
-## catalog + `lms load --estimate-only` hardware-fit check (see
-## _download_local_lms below for why we don't use a hand-maintained GB table).
+## pulling new weights. This folds in install-lmstudio-model.sh's original
+## tiered catalog + `lms load --estimate-only` hardware-fit check, extended
+## one level further: model SELECTION is now a live catalog lookup too (see
+## _download_local_lms below for why we don't hand-maintain exact model+quant
+## keys — the same "never drifts stale" rationale as the --estimate-only fit
+## check, just applied to picking the model, not just judging whether it fits).
+##
+## Default local family autodiscovery is curated to MODEL_FAMILIES_CANONICAL
+## (qwen, gemma) — see that array near the top of the script for the single
+## source of truth (also referenced/aligned with the cloud-provider PROVIDERS
+## list where family identity overlaps, e.g. qwen). gpt-oss was removed.
+## `lms get <term> -y` is NOT forced to --mlx by default: it already picks
+## the best-fit variant for this machine's hardware (PREFER_MLX/-g forces
+## MLX if you want it). Downloads respect DISK_FREE_MIN_GB (default 20GB) —
+## the loop stops once free space would drop below that floor, independent
+## of the DISK_MAX %-used ceiling. When a family resolves to a newer model
+## than what's on disk, the superseded version is evicted automatically
+## unless KEEP_OLD_VERSIONS/-k is set (lms has no CLI delete verb, so
+## eviction means unload — see _lms_evict_superseded).
 ##
 ## @author Rich Tong
 ## @returns 0 on success
@@ -48,26 +64,58 @@ TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
 # ── local-provider scope + download flags (new in model-sync.sh) ──────────────
 LOCAL_ONLY="${LOCAL_ONLY:-false}"         # -L: skip cloud sync, run local providers only
 DOWNLOAD="${DOWNLOAD:-true}"              # -n: register already-downloaded local models only
-DOWNLOAD_FORCE="${DOWNLOAD_FORCE:-false}" # -F: force local download even over DISK_MAX (was install-lmstudio-model.sh's -f)
+DOWNLOAD_FORCE="${DOWNLOAD_FORCE:-false}" # -F: force local download even over DISK_MAX/DISK_FREE_MIN_GB (was install-lmstudio-model.sh's -f)
 DISK_MAX="${DISK_MAX:-80}"
+DISK_FREE_MIN_GB="${DISK_FREE_MIN_GB:-20}" # minimum free disk space (GB) to always leave free; local downloads stop once free space would drop below this (separate from the DISK_MAX %-used ceiling above), -F overrides
 SHOW_SIZE="${SHOW_SIZE:-true}"
 REMOVE_OBSOLETE_AND_OLD="${REMOVE_OBSOLETE_AND_OLD:-true}"
 AUTOMATIC_BY_MEMORY="${AUTOMATIC_BY_MEMORY:-true}"
 MEMORY_RESERVED="${MEMORY_RESERVED:-0}"
-PREFER_MLX="${PREFER_MLX:-true}" # MLX (Apple Silicon native) ~30% faster than GGUF; -g flips off
-ACTION="${ACTION:-get}"          # get downloads+verifies fit; rm unloads (lms has no disk-delete verb)
+PREFER_MLX="${PREFER_MLX:-false}"               # force MLX (Apple Silicon native) over `lms get`'s own hardware-based preselection; -g flips on. Default off: `lms get <term> -y` already picks the best variant for this machine.
+KEEP_OLD_VERSIONS="${KEEP_OLD_VERSIONS:-false}" # -k: keep superseded family model versions instead of evicting them once a newer resolved download for that family fits
+ACTION="${ACTION:-get}"                         # get downloads+verifies fit; rm unloads (lms has no disk-delete verb)
 LMS_MODELS_DIR="${LMS_MODELS_DIR:-"$HOME/.cache/lm-studio/models"}"
 LM_STUDIO_API_BASE="${LM_STUDIO_API_BASE:-"http://localhost:1234/v1"}"
 
-INCLUDE_XSMALL="${INCLUDE_XSMALL:-false}"
-INCLUDE_SMALL="${INCLUDE_SMALL:-false}"
-INCLUDE_MEDIUM="${INCLUDE_MEDIUM:-false}"
-INCLUDE_LARGE="${INCLUDE_LARGE:-false}"
-INCLUDE_XLARGE="${INCLUDE_XLARGE:-false}"
-INCLUDE_MEGA="${INCLUDE_MEGA:-false}"
+# ── canonical model-family list — single source of truth for "the base
+# families we always want the latest of". Used directly by the LM Studio
+# local-autodiscovery download step (_lms_download_families/_lms_resolve_family
+# below). The cloud-provider sync path (_sync_cloud_providers) resolves tiers
+# per PROVIDERS via API-driven tier resolution (_resolve_provider_tiers), a
+# different mechanism (live API tier lookup vs. catalog-search term), but
+# shares family identity with this list for the providers that overlap
+# (qwen). Do not hand-add a second "families we care about" list elsewhere —
+# extend PROVIDERS/api-keys.yaml for cloud tiering and
+# MODEL_FAMILIES_CANONICAL/MODEL_FAMILIES_EXTENDED here for local weight
+# autodiscovery.
+MODEL_FAMILIES_CANONICAL=(
+	qwen  # qwen/qwen3.6-* / qwen3-coder-* family — also a cloud provider (PROVIDERS)
+	gemma # google/gemma-* family — confirmed live: "gemma" ranks google/gemma-4-12b-qat, -26b-a4b-qat, etc.
+)
+# Extended/optional families — not downloaded by default (curated down to
+# just qwen+gemma to bound default disk usage; see DISK_FREE_MIN_GB above).
+# Opt back into the broader set with:
+#   MODEL_FAMILIES="${MODEL_FAMILIES_CANONICAL[*]} ${MODEL_FAMILIES_EXTENDED[*]}"
+# shellcheck disable=SC2034 # documented opt-in reference, not used directly — see MODEL_FAMILIES override above
+MODEL_FAMILIES_EXTENDED=(
+	nvidia/nemotron # nvidia/nemotron-* family (qualified: bare "nemotron" is more ambiguous)
+	glm             # zai-org/glm-* family — also a cloud provider (PROVIDERS)
+	minimax         # minimax/* family — also a cloud provider (PROVIDERS)
+)
+# NOTE: gpt-oss/openai/gpt-oss intentionally dropped — no longer autodiscovered.
+
+# INCLUDE_LOCAL_LMS: master on/off for the LM Studio family-autodiscovery
+# download step. The old -0..-5 size-tier flags are gone: they gated which
+# hand-maintained exact-model-key tier arrays to include, but with family-term
+# autodiscovery (see MODEL_FAMILIES below) the actual model size isn't known
+# until `lms get <term> -y` resolves it live against the catalog, so a
+# pre-download size filter is no longer meaningful — the post-download
+# `lms load --estimate-only` fit-check (_lms_fits) is now the sole, authoritative
+# size/fit gate, same as the script's existing philosophy for judging fit.
+INCLUDE_LOCAL_LMS="${INCLUDE_LOCAL_LMS:-true}"
 
 OPTIND=1
-while getopts "hdvfFlLs:nagzrxu012345" opt; do
+while getopts "hdvfFlLs:nagzrxu0k" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -84,19 +132,26 @@ while getopts "hdvfFlLs:nagzrxu012345" opt; do
 			       local-provider scope + download (LM Studio / llama-server)
 			       -L $($LOCAL_ONLY && echo "do not ")restrict to local providers only (skip cloud sync)
 			       -n $($DOWNLOAD && echo "do not " || echo "")download local model weights (default: download)
-			       -F $($DOWNLOAD_FORCE && echo "do not ")force local download even over DISK_MAX=$DISK_MAX%
-			       -a $($AUTOMATIC_BY_MEMORY && echo "do not ")auto-select local download tiers by system memory
-			       -g $($PREFER_MLX && echo "do not " || echo "")prefer MLX format over GGUF (default: prefer MLX)
+			       -F $($DOWNLOAD_FORCE && echo "do not ")force local download even over DISK_MAX=$DISK_MAX% or DISK_FREE_MIN_GB=${DISK_FREE_MIN_GB}GB
+			       -a $($AUTOMATIC_BY_MEMORY && echo "do not ")skip all local families when system memory is too small (<8GB)
+			       -g $($PREFER_MLX && echo "do not " || echo "")force MLX format instead of \`lms get\`'s own hardware-based
+			          preselection (default: off — let lms pick the best variant for this machine)
 			       -z $($SHOW_SIZE && echo "do not ")show size of local models after sync
 			       -r $($REMOVE_OBSOLETE_AND_OLD && echo "do not ")unload obsolete local models (lms cannot delete from disk)
 			       -x <dir> LM Studio model cache dir (info only; default: $LMS_MODELS_DIR)
 			       -u toggle local download action get/rm (default: $ACTION)
-			       -5 $($INCLUDE_MEGA && echo "do not ")include 60B+ parameter local models (256GB+ RAM)
-			       -4 $($INCLUDE_XLARGE && echo "do not ")include 32-60B parameter local models (128GB+ RAM)
-			       -3 $($INCLUDE_LARGE && echo "do not ")include 20-32B parameter local models (64GB+ RAM)
-			       -2 $($INCLUDE_MEDIUM && echo "do not ")include 10-20B parameter local models (32GB+ RAM)
-			       -1 $($INCLUDE_SMALL && echo "do not ")include 4-10B parameter local models (16GB+ RAM)
-			       -0 $($INCLUDE_XSMALL && echo "do not ")include <=4B parameter local models (8GB+ RAM)
+			       -0 $($INCLUDE_LOCAL_LMS && echo "do not ")include LM Studio family-autodiscovery models at all
+			          (size tiering removed: model size is only known after \`lms get <family> -y\`
+			          resolves live against the catalog, so \`lms load --estimate-only\` per family
+			          is now the sole fit gate — see MODEL_FAMILIES_CANONICAL / _download_local_lms)
+			       -k $($KEEP_OLD_VERSIONS && echo "do not " || echo "")keep superseded family model versions instead of
+			          evicting them once a newer resolved download for that family fits (default: evict old
+			          versions; lms has no CLI delete verb, so eviction means unload — see _lms_evict_superseded)
+
+			       families autodiscovered by default (MODEL_FAMILIES_CANONICAL): ${MODEL_FAMILIES_CANONICAL[*]}
+			       DISK_FREE_MIN_GB=$DISK_FREE_MIN_GB minimum free disk space (GB) always left free; the
+			          autodiscovery download loop checks this before each download and skips/stops once
+			          crossed (separate from the DISK_MAX=$DISK_MAX% used-ceiling above)
 		EOF
 		exit 0
 		;;
@@ -151,22 +206,10 @@ while getopts "hdvfFlLs:nagzrxu012345" opt; do
 		fi
 		;;
 	0)
-		INCLUDE_XSMALL="$($INCLUDE_XSMALL && echo false || echo true)"
+		INCLUDE_LOCAL_LMS="$($INCLUDE_LOCAL_LMS && echo false || echo true)"
 		;;
-	1)
-		INCLUDE_SMALL="$($INCLUDE_SMALL && echo false || echo true)"
-		;;
-	2)
-		INCLUDE_MEDIUM="$($INCLUDE_MEDIUM && echo false || echo true)"
-		;;
-	3)
-		INCLUDE_LARGE="$($INCLUDE_LARGE && echo false || echo true)"
-		;;
-	4)
-		INCLUDE_XLARGE="$($INCLUDE_XLARGE && echo false || echo true)"
-		;;
-	5)
-		INCLUDE_MEGA="$($INCLUDE_MEGA && echo false || echo true)"
+	k)
+		KEEP_OLD_VERSIONS="$($KEEP_OLD_VERSIONS && echo false || echo true)"
 		;;
 	*)
 		echo "no flag -$opt"
@@ -852,59 +895,45 @@ print('  gemini: added ' + ', '.join(new) if new else '  gemini: already in sync
 # ── LM Studio download + hardware-fit catalog (ported from
 #    install-lmstudio-model.sh) ────────────────────────────────────────────────
 #
-# Curated 2026 LM Studio catalog, tiered by parameter count / RAM needed.
-# Entries confirmed present via `lms ls` on this machine (source of truth)
-# plus well-known catalog siblings (embedding model). Model keys are
-# "owner/repo-name" the way `lms get`/`lms load` expect, NOT Ollama's
-# "name:tag" format. Desired context length (tokens) per tier is used as
-# the -c argument to `lms load --estimate-only` below; it is a target, not
-# a guarantee — the estimate call is the actual gate.
+# Family SEARCH TERMS, not exact model+quant keys. `lms get <term> -y` — when
+# <term> isn't itself an exact model key — searches LM Studio's live catalog
+# and, with -y, auto-approves the current top staff-pick match (and the
+# hardware-preselected download variant) for that term. That means we never
+# hand-edit an exact version string again: LM Studio's catalog ships a newer
+# "gemma"/"qwen"/etc build, and the very next sync picks it up automatically.
+# This is the same "never drifts stale" rationale as the `lms load
+# --estimate-only` fit check below, just applied one level up the pipeline —
+# to WHICH model gets downloaded, not just whether it fits once downloaded.
 #
-# We deliberately do NOT port a static MODEL_MEM/MODEL_CONTEXT/MODEL_CONTEXT_MEM
-# GB table (the way install-ollama-model.sh does). Those hand-measured numbers
-# go stale; `lms load --estimate-only` recomputes the real answer for the
-# exact model + context + hardware every run.
-MODEL_XSMALL=(
-	google/gemma-4-e2b        # 4.6B, 4.41 GB
-	nvidia/nemotron-3-nano-4b # 4.0B, 2.84 GB
-)
-MODEL_XSMALL_CONTEXT=8192
+# We deliberately do NOT pre-size these into XSMALL..MEGA tiers the way the
+# old exact-key arrays were: a single family term (e.g. "qwen") legitimately
+# spans many sizes, and which size `-y` resolves to is a live catalog decision
+# we can't know ahead of time. The post-download `lms load --estimate-only`
+# fit-check (_lms_fits) is the real, authoritative gate — same design
+# philosophy the script already uses for judging fit, extended to also decide
+# whether a family's resolved pick is worth keeping loaded at all.
+# MODEL_FAMILIES defaults to the single-source-of-truth MODEL_FAMILIES_CANONICAL
+# (qwen, gemma; defined near the top of the script). Override with a
+# space-separated string to opt into the broader MODEL_FAMILIES_EXTENDED set
+# (nvidia/nemotron, glm, minimax), e.g.:
+#   MODEL_FAMILIES="${MODEL_FAMILIES_CANONICAL[*]} ${MODEL_FAMILIES_EXTENDED[*]}" model-sync.sh
+if [[ -n "${MODEL_FAMILIES:-}" ]]; then
+	read -ra MODEL_FAMILIES <<<"$MODEL_FAMILIES"
+else
+	MODEL_FAMILIES=("${MODEL_FAMILIES_CANONICAL[@]}")
+fi
 
-MODEL_SMALL=(
-	google/gemma-4-e4b     # 7.5B, 6.33 GB
-	google/gemma-4-12b-qat # 12B, 7.15 GB (qat quant keeps this in the small tier by footprint)
-)
-MODEL_SMALL_CONTEXT=16384
-
-MODEL_MEDIUM=(
-	google/gemma-4-26b-a4b-qat # 26B-A4B, 15.64 GB
-)
-MODEL_MEDIUM_CONTEXT=32768
-
-MODEL_LARGE=(
-	google/gemma-4-26b-a4b      # 26B-A4B, 17.99 GB
-	qwen/qwen3.6-27b            # 27B, 17.48 GB
-	nvidia/nemotron-3-nano      # 30B, 17.79 GB
-	zai-org/glm-4.7-flash       # 30B, 24.36 GB
-	qwen/qwen3.6-35b-a3b        # 35B-A3B, 22.07 GB
-	google/gemma-4-31b          # 31B, 19.89 GB
-	nvidia/nemotron-3-nano-omni # 30B-A3B, 26.10 GB
-)
-MODEL_LARGE_CONTEXT=32768
-
-MODEL_XLARGE=(
-	qwen/qwen3-coder-next # 80B, 44.86 GB
-)
-MODEL_XLARGE_CONTEXT=65536
-
-MODEL_MEGA=()
-MODEL_MEGA_CONTEXT=65536
-
-# baseline models always installed regardless of tier flags
+# baseline models always installed regardless of INCLUDE_LOCAL_LMS
 MODEL_BASELINE=(
-	text-embedding-nomic-embed-text-v1.5 # embedding, 84.11 MB
+	text-embedding-nomic-embed-text-v1.5 # embedding, 84.11 MB — exact key, embeddings aren't tiered
 )
 MODEL_CONTEXT_DEFAULT=8192
+# Desired context length (tokens) used as the -c argument to `lms load
+# --estimate-only` when checking a family-resolved download's fit. One
+# default for all families (rather than per-tier) since we don't know a
+# family's resolved size ahead of the download; it's a target, not a
+# guarantee — the estimate call is the actual gate.
+MODEL_FAMILY_CONTEXT_DEFAULT="${MODEL_FAMILY_CONTEXT_DEFAULT:-32768}"
 
 # models known to be obsolete/superseded; unloaded (not deleted, lms has no
 # disk-delete CLI verb — see _download_local_lms note) when -r is set
@@ -942,6 +971,17 @@ _lms_downloaded() {
 	lms ls --json 2>/dev/null | jq -e --arg m "$1" '.[] | select(.modelKey == $m or .path == $m)' >/dev/null 2>&1
 }
 
+# usage: _lms_disk_free_gb — free space in GB on the filesystem holding
+# LMS_MODELS_DIR (falls back to $HOME if the dir doesn't exist yet, e.g. on
+# a machine where LM Studio hasn't downloaded anything). Distinct from
+# util_disk_used (percent-used of PWD's filesystem, gated by DISK_MAX) — this
+# is an absolute free-space floor (DISK_FREE_MIN_GB).
+_lms_disk_free_gb() {
+	local target="$LMS_MODELS_DIR"
+	[[ -d "$target" ]] || target="$HOME"
+	df -k "$target" 2>/dev/null | awk 'NR==2 {print int($4/1024/1024)}'
+}
+
 # usage: _lms_action [ get | rm ] models...
 _lms_action() {
 	local action="$1"
@@ -971,11 +1011,16 @@ _lms_action() {
 		fi
 
 		# action == get
-		local disk_used
+		local disk_used disk_free_gb
 		disk_used="$(util_disk_used)"
-		log_verbose "_lms_action: DOWNLOAD_FORCE=$DOWNLOAD_FORCE action=$action disk_used=$disk_used DISK_MAX=$DISK_MAX"
+		disk_free_gb="$(_lms_disk_free_gb)"
+		log_verbose "_lms_action: DOWNLOAD_FORCE=$DOWNLOAD_FORCE action=$action disk_used=$disk_used DISK_MAX=$DISK_MAX disk_free_gb=$disk_free_gb DISK_FREE_MIN_GB=$DISK_FREE_MIN_GB"
 		if ! $DOWNLOAD || { ((disk_used > DISK_MAX)) && ! $DOWNLOAD_FORCE; }; then
 			log_verbose "skipping download of $model: DOWNLOAD=$DOWNLOAD disk_used=${disk_used}% (max ${DISK_MAX}%, -F to override)"
+			continue
+		fi
+		if [[ -n "$disk_free_gb" ]] && ((disk_free_gb < DISK_FREE_MIN_GB)) && ! $DOWNLOAD_FORCE; then
+			log_warning "skipping download of $model: only ${disk_free_gb}GB free (min DISK_FREE_MIN_GB=${DISK_FREE_MIN_GB}GB, -F to override)"
 			continue
 		fi
 
@@ -1000,10 +1045,113 @@ _lms_action() {
 	done
 }
 
+# usage: _lms_resolve_family family-search-term
+# Runs `lms get <term> -y` (MLX preferred, GGUF fallback) and prints the
+# exact model key that `-y` resolved and downloaded, so the caller can run
+# the existing _lms_fits check against it. We can't know the resolved key
+# ahead of time (that's the whole point of family autodiscovery), so we diff
+# `lms ls --json` before/after the download to find what's new; if nothing
+# is new (the family resolved to something already on disk), fall back to a
+# best-effort grep of the current disk listing for the term.
+_lms_resolve_family() {
+	local term="$1" before after new_key
+	before="$(lms ls --json 2>/dev/null | jq -r '.[].modelKey' 2>/dev/null | sort -u)"
+
+	log_verbose "resolving+downloading family '$term' (PREFER_MLX=$PREFER_MLX)"
+	if $PREFER_MLX && lms get "$term" --mlx -y >/dev/null 2>&1; then
+		: # MLX build downloaded, Apple Silicon native, ~30% faster than GGUF
+	elif ! lms get "$term" -y >/dev/null 2>&1; then
+		log_warning "failed to resolve/download family '$term' via lms get -y"
+		return 1
+	fi
+
+	after="$(lms ls --json 2>/dev/null | jq -r '.[].modelKey' 2>/dev/null | sort -u)"
+	new_key="$(comm -13 <(echo "$before") <(echo "$after") | head -n1)"
+	if [[ -z "$new_key" ]]; then
+		# nothing newly appeared on disk: either already downloaded from a
+		# prior run, or the term itself matched an existing exact key.
+		new_key="$(echo "$after" | grep -i -m1 -- "$term" || true)"
+	fi
+	if [[ -z "$new_key" ]]; then
+		log_warning "could not determine resolved model key for family '$term' after lms get -y"
+		return 1
+	fi
+	echo "$new_key"
+}
+
+# usage: _lms_download_families family-term...
+# For each family search term: resolve+download via _lms_resolve_family, then
+# run the same authoritative _lms_fits check the exact-key path uses (at
+# MODEL_FAMILY_CONTEXT_DEFAULT tokens), unloading (not deleting — lms has no
+# disk-delete verb) resolved models that don't fit. This is the family-term
+# analogue of _lms_action's "get" branch; it exists separately because the
+# model key isn't known until after the download resolves.
+_lms_download_families() {
+	local term
+	for term in "$@"; do
+		local disk_used disk_free_gb
+		disk_used="$(util_disk_used)"
+		disk_free_gb="$(_lms_disk_free_gb)"
+		log_verbose "_lms_download_families: DOWNLOAD_FORCE=$DOWNLOAD_FORCE disk_used=$disk_used DISK_MAX=$DISK_MAX disk_free_gb=$disk_free_gb DISK_FREE_MIN_GB=$DISK_FREE_MIN_GB"
+		if ! $DOWNLOAD || { ((disk_used > DISK_MAX)) && ! $DOWNLOAD_FORCE; }; then
+			log_verbose "skipping family '$term': DOWNLOAD=$DOWNLOAD disk_used=${disk_used}% (max ${DISK_MAX}%, -F to override)"
+			continue
+		fi
+		if [[ -n "$disk_free_gb" ]] && ((disk_free_gb < DISK_FREE_MIN_GB)) && ! $DOWNLOAD_FORCE; then
+			log_warning "stopping family autodiscovery at '$term': only ${disk_free_gb}GB free (min DISK_FREE_MIN_GB=${DISK_FREE_MIN_GB}GB, -F to override)"
+			break
+		fi
+
+		local resolved
+		if ! resolved="$(_lms_resolve_family "$term")"; then
+			continue
+		fi
+		log_verbose "family '$term' resolved to $resolved"
+
+		if _lms_fits "$resolved" "$MODEL_FAMILY_CONTEXT_DEFAULT"; then
+			log_verbose "$resolved (family '$term') fits at context=$MODEL_FAMILY_CONTEXT_DEFAULT"
+			if $KEEP_OLD_VERSIONS; then
+				log_verbose "KEEP_OLD_VERSIONS=true (-k) — not evicting any superseded '$term' versions"
+			else
+				_lms_evict_superseded "$term" "$resolved"
+			fi
+		else
+			log_warning "$resolved (family '$term') does not fit at context=$MODEL_FAMILY_CONTEXT_DEFAULT on this machine (see 'lms load $resolved -c $MODEL_FAMILY_CONTEXT_DEFAULT --estimate-only -y'); leaving it downloaded but not loading it"
+			lms unload "$resolved" >/dev/null 2>&1 || true
+		fi
+	done
+}
+
+# usage: _lms_evict_superseded family-term newly-resolved-model-key
+# After a family term resolves to a (confirmed-fitting) model, sweep the disk
+# for other on-disk models matching the same family term and evict them —
+# they are superseded by the just-downloaded resolution. "Evict" means
+# unload, the same as _lms_action's rm branch: lms has no CLI verb to delete
+# a downloaded model from disk (confirmed via `lms --help`/`lms get --help`),
+# so this is the best-effort eviction the CLI supports; remove fully via the
+# LM Studio app or under $LMS_MODELS_DIR if disk space must be reclaimed.
+# Opt out with KEEP_OLD_VERSIONS=true / -k.
+_lms_evict_superseded() {
+	local term="$1" keep="$2" old
+	command -v jq >/dev/null 2>&1 || return 0
+	while IFS= read -r old; do
+		[[ -z "$old" || "$old" == "$keep" ]] && continue
+		log_verbose "family '$term': evicting superseded $old (kept $keep)"
+		_lms_action rm "$old"
+	done < <(lms ls --json 2>/dev/null | jq -r --arg t "$term" '.[].modelKey | select(test($t; "i"))' 2>/dev/null)
+}
+
 # _download_local_lms — download step for the LM Studio local provider.
-# Builds the tier-selected model list (auto-by-memory unless overridden by
-# -0..-5), unloads obsolete models if -r is set, downloads/verifies fit for
-# the rest, then optionally prints `lms ls` sizes (-z).
+# Downloads the always-on baseline (embedding model, exact key) plus one
+# resolved model per configured family search term (MODEL_FAMILIES, live
+# catalog autodiscovery via `lms get <term> -y`) unless INCLUDE_LOCAL_LMS is
+# off. Unloads obsolete models if -r is set, then optionally prints `lms ls`
+# sizes (-z). AUTOMATIC_BY_MEMORY no longer pre-filters WHICH families run
+# (family size isn't known pre-download) — it's kept only as a coarse
+# skip-everything guard for machines too small to run any local model at all;
+# the real per-model gate is always the post-download `lms load
+# --estimate-only` fit check (_lms_fits), consistent with how this script
+# already treats that check as authoritative.
 _download_local_lms() {
 	if ! command -v lms >/dev/null 2>&1; then
 		log_verbose "model-sync: lms CLI not found — skipping LM Studio download step"
@@ -1011,60 +1159,18 @@ _download_local_lms() {
 	fi
 
 	if $AUTOMATIC_BY_MEMORY; then
-		log_verbose "Automatic model tier selection by memory"
 		local memory
 		memory="$(util_gpu_memory)"
 		log_verbose "MEMORY=${memory}GB MEMORY_RESERVED=$MEMORY_RESERVED"
-		# cascading tiers, same shape as install-lmstudio-model.sh's original logic
-		if ((memory >= 8)); then
-			INCLUDE_XSMALL=true
-			if ((memory >= 16)); then
-				INCLUDE_SMALL=true
-				if ((memory >= 32)); then
-					INCLUDE_MEDIUM=true
-					if ((memory >= 64)); then
-						INCLUDE_LARGE=true
-						if ((memory >= 128)); then
-							INCLUDE_XLARGE=true
-							if ((memory >= 256)); then
-								INCLUDE_MEGA=true
-							fi
-						fi
-					fi
-				fi
-			fi
+		if ((memory < 8)); then
+			log_verbose "AUTOMATIC_BY_MEMORY: ${memory}GB < 8GB minimum — skipping all local LM Studio families"
+			INCLUDE_LOCAL_LMS=false
 		fi
-		log_verbose "automatic sets INCLUDE_XSMALL=$INCLUDE_XSMALL INCLUDE_SMALL=$INCLUDE_SMALL INCLUDE_MEDIUM=$INCLUDE_MEDIUM INCLUDE_LARGE=$INCLUDE_LARGE INCLUDE_XLARGE=$INCLUDE_XLARGE INCLUDE_MEGA=$INCLUDE_MEGA"
 	fi
 
-	local MODEL_LIST=("${MODEL_BASELINE[@]}")
-	declare -A MODEL_CONTEXT_WANT=()
 	local m
+	declare -A MODEL_CONTEXT_WANT=()
 	for m in "${MODEL_BASELINE[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_CONTEXT_DEFAULT; done
-	if $INCLUDE_XSMALL; then
-		MODEL_LIST+=("${MODEL_XSMALL[@]}")
-		for m in "${MODEL_XSMALL[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_XSMALL_CONTEXT; done
-	fi
-	if $INCLUDE_SMALL; then
-		MODEL_LIST+=("${MODEL_SMALL[@]}")
-		for m in "${MODEL_SMALL[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_SMALL_CONTEXT; done
-	fi
-	if $INCLUDE_MEDIUM; then
-		MODEL_LIST+=("${MODEL_MEDIUM[@]}")
-		for m in "${MODEL_MEDIUM[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_MEDIUM_CONTEXT; done
-	fi
-	if $INCLUDE_LARGE; then
-		MODEL_LIST+=("${MODEL_LARGE[@]}")
-		for m in "${MODEL_LARGE[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_LARGE_CONTEXT; done
-	fi
-	if $INCLUDE_XLARGE; then
-		MODEL_LIST+=("${MODEL_XLARGE[@]}")
-		for m in "${MODEL_XLARGE[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_XLARGE_CONTEXT; done
-	fi
-	if $INCLUDE_MEGA; then
-		MODEL_LIST+=("${MODEL_MEGA[@]}")
-		for m in "${MODEL_MEGA[@]}"; do MODEL_CONTEXT_WANT["$m"]=$MODEL_MEGA_CONTEXT; done
-	fi
 
 	if [[ ! -d $LMS_MODELS_DIR ]]; then
 		log_warning "LM Studio models directory $LMS_MODELS_DIR not found, is LM Studio installed?"
@@ -1078,8 +1184,16 @@ _download_local_lms() {
 		_lms_action rm "${MODEL_REMOVE[@]}"
 	fi
 
-	log_verbose "$ACTION on ${MODEL_LIST[*]}"
-	_lms_action "$ACTION" "${MODEL_LIST[@]}"
+	# baseline (exact key) always runs through the unchanged exact-key path
+	log_verbose "$ACTION on baseline ${MODEL_BASELINE[*]}"
+	_lms_action "$ACTION" "${MODEL_BASELINE[@]}"
+
+	if $INCLUDE_LOCAL_LMS && [[ "$ACTION" == get ]]; then
+		log_verbose "resolving+downloading families: ${MODEL_FAMILIES[*]}"
+		_lms_download_families "${MODEL_FAMILIES[@]}"
+	elif ! $INCLUDE_LOCAL_LMS; then
+		log_verbose "INCLUDE_LOCAL_LMS=false (-0) — skipping family autodiscovery"
+	fi
 
 	if $SHOW_SIZE; then
 		log_verbose "Show local LM Studio models and sizes"
