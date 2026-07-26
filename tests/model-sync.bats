@@ -115,6 +115,14 @@ teardown() {
 	[[ "$output" == *"-n"* ]]
 }
 
+# bats test_tags=unit
+@test "-h documents -e evict-to-free-space flag next to DISK_FREE_MIN_GB/-k" {
+	run "$MODEL_SYNC" -h
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"-e"* ]]
+	[[ "$output" == *"evict"* ]]
+}
+
 # ── sanity: sources cleanly against a fully-mocked environment ────────────────
 
 # bats test_tags=unit
@@ -231,35 +239,92 @@ _run_with_verdict() {
 }
 
 # ── tier selection via util_gpu_memory (-a automatic-by-memory, default on) ───
+# NOTE: per-tier INCLUDE_XSMALL/SMALL/MEDIUM/LARGE/XLARGE pre-filtering was
+# removed in 1e8a7e6 (replaced hardcoded LM Studio model tiers with live
+# catalog autodiscovery). AUTOMATIC_BY_MEMORY is now only a coarse
+# skip-everything guard for machines under 8GB — see the guard test below.
 
 # bats test_tags=unit
-@test "tier selection: 15GB stays below the 16GB SMALL threshold" {
+@test "tier selection: machines with >=8GB do not trigger the skip-everything guard" {
 	MOCK_GPU_MEMORY=15 run "$MODEL_SYNC" -L -v
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"INCLUDE_XSMALL=true"* ]]
-	[[ "$output" == *"INCLUDE_SMALL=false"* ]]
+	[[ "$output" != *"skipping all local LM Studio families"* ]]
 }
 
 # bats test_tags=unit
-@test "tier selection: 16GB crosses the SMALL threshold" {
-	MOCK_GPU_MEMORY=16 run "$MODEL_SYNC" -L -v
+@test "tier selection: machines under 8GB trigger the skip-everything guard" {
+	MOCK_GPU_MEMORY=7 run "$MODEL_SYNC" -L -v
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"INCLUDE_SMALL=true"* ]]
-	[[ "$output" == *"INCLUDE_MEDIUM=false"* ]]
+	[[ "$output" == *"skipping all local LM Studio families"* ]]
 }
 
-# bats test_tags=unit
-@test "tier selection: 63GB stays below the 64GB LARGE threshold" {
-	MOCK_GPU_MEMORY=63 run "$MODEL_SYNC" -L -v
+# ── evict-to-free-space (_lms_free_space_for_download) ────────────────────────
+# MOCK_DISK_USED is a static env var read by the fixture's util_disk_used
+# stub, so it never reflects the mock `lms unload` calls below — these tests
+# assert on *what gets evicted and in what order* (via the unload-call log),
+# not on the cap actually clearing, since that would require a stateful disk
+# mock. The "still over cap after one pass -> falls back to skip" behavior is
+# exactly what a static MOCK_DISK_USED exercises for free.
+
+@test "over cap: evicts non-canonical family model before skipping (default EVICT_TO_FREE_SPACE=true)" {
+	UNLOAD_LOG="$TEST_TMP/unload-calls"
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls)
+			if [[ "\$2" == "--json" ]]; then
+				cat <<-JSON
+					[
+					  {"modelKey":"nvidia/nemotron-legacy","path":"nvidia/nemotron-legacy","sizeBytes":5000000000},
+					  {"modelKey":"qwen/qwen2.5","path":"qwen/qwen2.5","sizeBytes":3000000000}
+					]
+				JSON
+			else
+				printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'
+			fi
+			;;
+		get) exit 0 ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) echo "unload \$2" >>"$UNLOAD_LOG"; exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	MOCK_DISK_USED=95 MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -v
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"INCLUDE_MEDIUM=true"* ]]
-	[[ "$output" == *"INCLUDE_LARGE=false"* ]]
+	[[ "$output" == *"attempting proactive eviction"* ]]
+	[[ "$output" == *"evicting non-canonical model nvidia/nemotron-legacy"* ]]
+	[ -e "$UNLOAD_LOG" ]
+	grep -q "nvidia/nemotron-legacy" "$UNLOAD_LOG"
+	# still over cap after the (static-mock) pass -> falls back to skip, no loop
+	[[ "$output" == *"still over cap"* ]]
+	[[ "$output" == *"falling back to skip"* ]]
 }
 
-# bats test_tags=unit
-@test "tier selection: 64GB crosses the LARGE threshold" {
-	MOCK_GPU_MEMORY=64 run "$MODEL_SYNC" -L -v
+@test "over cap with -e: eviction is skipped entirely, old skip-only behavior preserved" {
+	UNLOAD_LOG="$TEST_TMP/unload-calls"
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls)
+			if [[ "\$2" == "--json" ]]; then
+				echo '[{"modelKey":"nvidia/nemotron-legacy","path":"nvidia/nemotron-legacy","sizeBytes":5000000000}]'
+			else
+				printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'
+			fi
+			;;
+		get) exit 0 ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) echo "unload \$2" >>"$UNLOAD_LOG"; exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	MOCK_DISK_USED=95 MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -v -e
 	[ "$status" -eq 0 ]
-	[[ "$output" == *"INCLUDE_LARGE=true"* ]]
-	[[ "$output" == *"INCLUDE_XLARGE=false"* ]]
+	[[ "$output" != *"attempting proactive eviction"* ]]
+	[ ! -e "$UNLOAD_LOG" ]
+	[[ "$output" == *"skipping"* ]]
 }

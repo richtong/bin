@@ -66,7 +66,8 @@ LOCAL_ONLY="${LOCAL_ONLY:-false}"         # -L: skip cloud sync, run local provi
 DOWNLOAD="${DOWNLOAD:-true}"              # -n: register already-downloaded local models only
 DOWNLOAD_FORCE="${DOWNLOAD_FORCE:-false}" # -F: force local download even over DISK_MAX/DISK_FREE_MIN_GB (was install-lmstudio-model.sh's -f)
 DISK_MAX="${DISK_MAX:-80}"
-DISK_FREE_MIN_GB="${DISK_FREE_MIN_GB:-20}" # minimum free disk space (GB) to always leave free; local downloads stop once free space would drop below this (separate from the DISK_MAX %-used ceiling above), -F overrides
+DISK_FREE_MIN_GB="${DISK_FREE_MIN_GB:-20}"         # minimum free disk space (GB) to always leave free; local downloads stop once free space would drop below this (separate from the DISK_MAX %-used ceiling above), -F overrides
+EVICT_TO_FREE_SPACE="${EVICT_TO_FREE_SPACE:-true}" # -e: proactively evict (unload) models to try to clear DISK_MAX/DISK_FREE_MIN_GB before skipping a download outright (default on; see _lms_free_space_for_download)
 SHOW_SIZE="${SHOW_SIZE:-true}"
 REMOVE_OBSOLETE_AND_OLD="${REMOVE_OBSOLETE_AND_OLD:-true}"
 AUTOMATIC_BY_MEMORY="${AUTOMATIC_BY_MEMORY:-true}"
@@ -115,7 +116,7 @@ MODEL_FAMILIES_EXTENDED=(
 INCLUDE_LOCAL_LMS="${INCLUDE_LOCAL_LMS:-true}"
 
 OPTIND=1
-while getopts "hdvfFlLs:nagzrxu0k" opt; do
+while getopts "hdvfFlLs:nagzrxu0ke" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -152,6 +153,9 @@ while getopts "hdvfFlLs:nagzrxu0k" opt; do
 			       DISK_FREE_MIN_GB=$DISK_FREE_MIN_GB minimum free disk space (GB) always left free; the
 			          autodiscovery download loop checks this before each download and skips/stops once
 			          crossed (separate from the DISK_MAX=$DISK_MAX% used-ceiling above)
+			       -e $($EVICT_TO_FREE_SPACE && echo "do not " || echo "")proactively evict models to try to
+			          clear DISK_MAX/DISK_FREE_MIN_GB before skipping a download (default: evict; -e disables,
+			          restoring old skip-only behavior — see _lms_free_space_for_download)
 		EOF
 		exit 0
 		;;
@@ -210,6 +214,9 @@ while getopts "hdvfFlLs:nagzrxu0k" opt; do
 		;;
 	k)
 		KEEP_OLD_VERSIONS="$($KEEP_OLD_VERSIONS && echo false || echo true)"
+		;;
+	e)
+		EVICT_TO_FREE_SPACE="$($EVICT_TO_FREE_SPACE && echo false || echo true)"
 		;;
 	*)
 		echo "no flag -$opt"
@@ -982,6 +989,115 @@ _lms_disk_free_gb() {
 	df -k "$target" 2>/dev/null | awk 'NR==2 {print int($4/1024/1024)}'
 }
 
+# usage: _lms_under_cap disk_used disk_free_gb — true if disk_used%/disk_free_gb
+# are within DISK_MAX/DISK_FREE_MIN_GB (empty disk_free_gb is treated as
+# "unknown, don't gate on it", same tolerance the existing skip checks use).
+_lms_under_cap() {
+	local disk_used="$1" disk_free_gb="$2"
+	((disk_used <= DISK_MAX)) || return 1
+	[[ -z "$disk_free_gb" ]] && return 0
+	((disk_free_gb >= DISK_FREE_MIN_GB))
+}
+
+# usage: _lms_free_space_for_download
+# Proactive eviction pass, run BEFORE a download is skipped for being over
+# DISK_MAX/DISK_FREE_MIN_GB (opt out with EVICT_TO_FREE_SPACE=false / -e).
+# Without this, "always get latest" stalls forever once disk fills up:
+# eviction of a family's OLD version only happens after a NEW version for
+# that family downloads successfully (see _lms_evict_superseded), but a
+# download never even starts once over the cap — so the two guards
+# deadlock. This breaks the deadlock by evicting *before* attempting the
+# download.
+#
+# "Evict" means the same thing it means everywhere else in this script
+# (_lms_evict_superseded, _lms_action's rm branch): `lms unload` — lms has
+# no CLI verb to delete a downloaded model from disk (confirmed via `lms
+# --help`), so this reclaims disk space only insofar as LM Studio itself
+# prunes unloaded weights; it is otherwise advisory, and every eviction here
+# logs lms's own "unloaded but not deleted from disk" caveat via
+# _lms_action rm.
+#
+# Ordering (largest sizeBytes freed first within each tier, per
+# `lms ls --json`):
+#   (a) local models whose family is NOT in MODEL_FAMILIES_CANONICAL — the
+#       old hardcoded-tier extras (nemotron/glm/minimax/...) that fell out
+#       of the curated qwen+gemma default. Most clearly "no longer wanted"
+#       under the new curation policy, so evicted first.
+#   (b) if still over the cap, redundant duplicate variants *within* a
+#       canonical family: for each MODEL_FAMILIES_CANONICAL term, the
+#       on-disk variant with the newest mtime (heuristic for "most recently
+#       installed") is kept, every other on-disk variant matching that term
+#       is an eviction candidate. A family is never fully emptied — if only
+#       one variant is on disk it is always kept.
+# Stops as soon as the projected disk_used%/disk_free_gb clears the
+# threshold. Runs exactly one pass — never loops — so callers that are
+# still over the cap afterward fall back to the pre-existing skip-with-warning
+# behavior.
+_lms_free_space_for_download() {
+	command -v jq >/dev/null 2>&1 || return 1
+	command -v lms >/dev/null 2>&1 || return 1
+
+	local disk_used disk_free_gb
+	disk_used="$(util_disk_used)"
+	disk_free_gb="$(_lms_disk_free_gb)"
+	_lms_under_cap "$disk_used" "$disk_free_gb" && return 0
+
+	log_verbose "_lms_free_space_for_download: over cap (disk_used=${disk_used}% max=${DISK_MAX}%, disk_free_gb=${disk_free_gb}GB min=${DISK_FREE_MIN_GB}GB) — attempting proactive eviction (EVICT_TO_FREE_SPACE=true, -e to disable)"
+
+	local canonical_pattern
+	canonical_pattern="$(
+		IFS='|'
+		echo "${MODEL_FAMILIES_CANONICAL[*]}"
+	)"
+
+	# Tier (a): non-canonical families, largest sizeBytes first.
+	local size key candidates
+	candidates="$(lms ls --json 2>/dev/null | jq -r --arg p "$canonical_pattern" \
+		'.[] | select((.modelKey | test($p; "i")) | not) | "\(.sizeBytes // 0)\t\(.modelKey)"' 2>/dev/null | sort -rn)"
+	while IFS=$'\t' read -r size key; do
+		[[ -z "$key" ]] && continue
+		log_verbose "evict-to-free-space (a): evicting non-canonical model $key (~$((size / 1024 / 1024 / 1024))GB freed) — not in MODEL_FAMILIES_CANONICAL (${MODEL_FAMILIES_CANONICAL[*]})"
+		_lms_action rm "$key"
+		disk_used="$(util_disk_used)"
+		disk_free_gb="$(_lms_disk_free_gb)"
+		log_verbose "evict-to-free-space: running total after $key: disk_used=${disk_used}% (max ${DISK_MAX}%), disk_free_gb=${disk_free_gb}GB (min ${DISK_FREE_MIN_GB}GB)"
+		_lms_under_cap "$disk_used" "$disk_free_gb" && return 0
+	done <<<"$candidates"
+
+	# Tier (b): redundant duplicate variants within canonical families.
+	local term
+	for term in "${MODEL_FAMILIES_CANONICAL[@]}"; do
+		local keep_key="" keep_mtime=-1 mkey mpath mtime
+		while IFS=$'\t' read -r mkey mpath; do
+			[[ -z "$mkey" ]] && continue
+			mtime=0
+			if [[ -e "$LMS_MODELS_DIR/$mpath" ]]; then
+				mtime="$(stat -f%m "$LMS_MODELS_DIR/$mpath" 2>/dev/null || stat -c%Y "$LMS_MODELS_DIR/$mpath" 2>/dev/null || echo 0)"
+			fi
+			if ((mtime > keep_mtime)); then
+				keep_mtime=$mtime
+				keep_key=$mkey
+			fi
+		done < <(lms ls --json 2>/dev/null | jq -r --arg t "$term" '.[] | select(.modelKey | test($t; "i")) | "\(.modelKey)\t\(.path)"' 2>/dev/null)
+		[[ -z "$keep_key" ]] && continue # no on-disk variant for this family
+
+		candidates="$(lms ls --json 2>/dev/null | jq -r --arg t "$term" --arg keep "$keep_key" \
+			'.[] | select(.modelKey | test($t; "i")) | select(.modelKey != $keep) | "\(.sizeBytes // 0)\t\(.modelKey)"' 2>/dev/null | sort -rn)"
+		while IFS=$'\t' read -r size key; do
+			[[ -z "$key" ]] && continue
+			log_verbose "evict-to-free-space (b): evicting redundant '$term' variant $key (~$((size / 1024 / 1024 / 1024))GB freed), keeping newest-mtime $keep_key"
+			_lms_action rm "$key"
+			disk_used="$(util_disk_used)"
+			disk_free_gb="$(_lms_disk_free_gb)"
+			log_verbose "evict-to-free-space: running total after $key: disk_used=${disk_used}% (max ${DISK_MAX}%), disk_free_gb=${disk_free_gb}GB (min ${DISK_FREE_MIN_GB}GB)"
+			_lms_under_cap "$disk_used" "$disk_free_gb" && return 0
+		done <<<"$candidates"
+	done
+
+	log_warning "evict-to-free-space: eviction pass complete but still over cap (disk_used=${disk_used}% max=${DISK_MAX}%, disk_free_gb=${disk_free_gb}GB min=${DISK_FREE_MIN_GB}GB) — falling back to skip (single pass only, not looping)"
+	return 1
+}
+
 # usage: _lms_action [ get | rm ] models...
 _lms_action() {
 	local action="$1"
@@ -1015,6 +1131,11 @@ _lms_action() {
 		disk_used="$(util_disk_used)"
 		disk_free_gb="$(_lms_disk_free_gb)"
 		log_verbose "_lms_action: DOWNLOAD_FORCE=$DOWNLOAD_FORCE action=$action disk_used=$disk_used DISK_MAX=$DISK_MAX disk_free_gb=$disk_free_gb DISK_FREE_MIN_GB=$DISK_FREE_MIN_GB"
+		if $DOWNLOAD && ! $DOWNLOAD_FORCE && $EVICT_TO_FREE_SPACE && ! _lms_under_cap "$disk_used" "$disk_free_gb"; then
+			_lms_free_space_for_download
+			disk_used="$(util_disk_used)"
+			disk_free_gb="$(_lms_disk_free_gb)"
+		fi
 		if ! $DOWNLOAD || { ((disk_used > DISK_MAX)) && ! $DOWNLOAD_FORCE; }; then
 			log_verbose "skipping download of $model: DOWNLOAD=$DOWNLOAD disk_used=${disk_used}% (max ${DISK_MAX}%, -F to override)"
 			continue
@@ -1093,6 +1214,11 @@ _lms_download_families() {
 		disk_used="$(util_disk_used)"
 		disk_free_gb="$(_lms_disk_free_gb)"
 		log_verbose "_lms_download_families: DOWNLOAD_FORCE=$DOWNLOAD_FORCE disk_used=$disk_used DISK_MAX=$DISK_MAX disk_free_gb=$disk_free_gb DISK_FREE_MIN_GB=$DISK_FREE_MIN_GB"
+		if $DOWNLOAD && ! $DOWNLOAD_FORCE && $EVICT_TO_FREE_SPACE && ! _lms_under_cap "$disk_used" "$disk_free_gb"; then
+			_lms_free_space_for_download
+			disk_used="$(util_disk_used)"
+			disk_free_gb="$(_lms_disk_free_gb)"
+		fi
 		if ! $DOWNLOAD || { ((disk_used > DISK_MAX)) && ! $DOWNLOAD_FORCE; }; then
 			log_verbose "skipping family '$term': DOWNLOAD=$DOWNLOAD disk_used=${disk_used}% (max ${DISK_MAX}%, -F to override)"
 			continue
