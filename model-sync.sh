@@ -32,7 +32,7 @@
 ## check, just applied to picking the model, not just judging whether it fits).
 ##
 ## Default local family autodiscovery is curated to MODEL_FAMILIES_CANONICAL
-## (qwen, gemma) — see that array near the top of the script for the single
+## (qwen, gemma, nvidia/nemotron) — see that array near the top of the script for the single
 ## source of truth (also referenced/aligned with the cloud-provider PROVIDERS
 ## list where family identity overlaps, e.g. qwen). gpt-oss was removed.
 ## `lms get <term> -y` is NOT forced to --mlx by default: it already picks
@@ -90,18 +90,18 @@ LM_STUDIO_API_BASE="${LM_STUDIO_API_BASE:-"http://localhost:1234/v1"}"
 # MODEL_FAMILIES_CANONICAL/MODEL_FAMILIES_EXTENDED here for local weight
 # autodiscovery.
 MODEL_FAMILIES_CANONICAL=(
-	qwen  # qwen/qwen3.6-* / qwen3-coder-* family — also a cloud provider (PROVIDERS)
-	gemma # google/gemma-* family — confirmed live: "gemma" ranks google/gemma-4-12b-qat, -26b-a4b-qat, etc.
+	qwen            # qwen/qwen3.6-* / qwen3-coder-* family — also a cloud provider (PROVIDERS)
+	gemma           # google/gemma-* family — confirmed live: "gemma" ranks google/gemma-4-12b-qat, -26b-a4b-qat, etc.
+	nvidia/nemotron # nvidia/nemotron-* family (qualified: bare "nemotron" is more ambiguous) — confirmed live
 )
 # Extended/optional families — not downloaded by default (curated down to
-# just qwen+gemma to bound default disk usage; see DISK_FREE_MIN_GB above).
+# just qwen+gemma+nemotron to bound default disk usage; see DISK_FREE_MIN_GB above).
 # Opt back into the broader set with:
 #   MODEL_FAMILIES="${MODEL_FAMILIES_CANONICAL[*]} ${MODEL_FAMILIES_EXTENDED[*]}"
 # shellcheck disable=SC2034 # documented opt-in reference, not used directly — see MODEL_FAMILIES override above
 MODEL_FAMILIES_EXTENDED=(
-	nvidia/nemotron # nvidia/nemotron-* family (qualified: bare "nemotron" is more ambiguous)
-	glm             # zai-org/glm-* family — also a cloud provider (PROVIDERS)
-	minimax         # minimax/* family — also a cloud provider (PROVIDERS)
+	glm     # zai-org/glm-* family — also a cloud provider (PROVIDERS)
+	minimax # minimax/* family — also a cloud provider (PROVIDERS)
 )
 # NOTE: gpt-oss/openai/gpt-oss intentionally dropped — no longer autodiscovered.
 
@@ -920,7 +920,7 @@ print('  gemini: added ' + ', '.join(new) if new else '  gemini: already in sync
 # philosophy the script already uses for judging fit, extended to also decide
 # whether a family's resolved pick is worth keeping loaded at all.
 # MODEL_FAMILIES defaults to the single-source-of-truth MODEL_FAMILIES_CANONICAL
-# (qwen, gemma; defined near the top of the script). Override with a
+# (qwen, gemma, nvidia/nemotron; defined near the top of the script). Override with a
 # space-separated string to opt into the broader MODEL_FAMILIES_EXTENDED set
 # (nvidia/nemotron, glm, minimax), e.g.:
 #   MODEL_FAMILIES="${MODEL_FAMILIES_CANONICAL[*]} ${MODEL_FAMILIES_EXTENDED[*]}" model-sync.sh
@@ -1021,7 +1021,7 @@ _lms_under_cap() {
 # `lms ls --json`):
 #   (a) local models whose family is NOT in MODEL_FAMILIES_CANONICAL — the
 #       old hardcoded-tier extras (nemotron/glm/minimax/...) that fell out
-#       of the curated qwen+gemma default. Most clearly "no longer wanted"
+#       of the curated qwen+gemma+nemotron default. Most clearly "no longer wanted"
 #       under the new curation policy, so evicted first.
 #   (b) if still over the cap, redundant duplicate variants *within* a
 #       canonical family: for each MODEL_FAMILIES_CANONICAL term, the
