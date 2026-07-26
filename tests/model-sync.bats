@@ -1,4 +1,6 @@
 #!/usr/bin/env bats
+bats_require_minimum_version 1.5.0
+
 # model-sync.bats — behavioral test suite for model-sync.sh.
 # Per r-cto-dev91: static (shellcheck, in pre-commit) + behavioral (bats) coverage.
 #
@@ -266,6 +268,7 @@ _run_with_verdict() {
 # mock. The "still over cap after one pass -> falls back to skip" behavior is
 # exactly what a static MOCK_DISK_USED exercises for free.
 
+# bats test_tags=unit
 @test "over cap: evicts non-canonical family model before skipping (default EVICT_TO_FREE_SPACE=true)" {
 	UNLOAD_LOG="$TEST_TMP/unload-calls"
 	cat >"$MOCK_BIN/lms" <<-EOF
@@ -275,7 +278,7 @@ _run_with_verdict() {
 			if [[ "\$2" == "--json" ]]; then
 				cat <<-JSON
 					[
-					  {"modelKey":"nvidia/nemotron-legacy","path":"nvidia/nemotron-legacy","sizeBytes":5000000000},
+					  {"modelKey":"zai-org/glm-legacy","path":"zai-org/glm-legacy","sizeBytes":5000000000},
 					  {"modelKey":"qwen/qwen2.5","path":"qwen/qwen2.5","sizeBytes":3000000000}
 					]
 				JSON
@@ -294,14 +297,52 @@ _run_with_verdict() {
 	MOCK_DISK_USED=95 MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -v
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"attempting proactive eviction"* ]]
-	[[ "$output" == *"evicting non-canonical model nvidia/nemotron-legacy"* ]]
+	[[ "$output" == *"evicting non-canonical model zai-org/glm-legacy"* ]]
 	[ -e "$UNLOAD_LOG" ]
-	grep -q "nvidia/nemotron-legacy" "$UNLOAD_LOG"
+	grep -q "zai-org/glm-legacy" "$UNLOAD_LOG"
 	# still over cap after the (static-mock) pass -> falls back to skip, no loop
 	[[ "$output" == *"still over cap"* ]]
 	[[ "$output" == *"falling back to skip"* ]]
 }
 
+# bats test_tags=unit
+@test "over cap: tier (b) keeps the higher-value MoE/QAT/20-40B variant, not just the newest mtime" {
+	UNLOAD_LOG="$TEST_TMP/unload-calls"
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls)
+			if [[ "\$2" == "--json" ]]; then
+				cat <<-JSON
+					[
+					  {"modelKey":"qwen/qwen3.6-27b","path":"qwen/qwen3.6-27b","sizeBytes":15000000000},
+					  {"modelKey":"qwen/qwen3.6-35b-a3b","path":"qwen/qwen3.6-35b-a3b","sizeBytes":19000000000}
+					]
+				JSON
+			else
+				printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'
+			fi
+			;;
+		get) exit 0 ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) echo "unload \$2" >>"$UNLOAD_LOG"; exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	MOCK_DISK_USED=95 MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -v
+	[ "$status" -eq 0 ]
+	# 35b-a3b is MoE (+2) and in the 20-40B sweet spot (+4) = score 6, beating
+	# the plain dense 27b's score of 4 — kept even though it isn't older/newer
+	# by any mtime signal (both paths are absent in the sandbox, mtime=0 tie).
+	[[ "$output" == *"evicting redundant 'qwen' variant qwen/qwen3.6-27b"* ]]
+	[[ "$output" == *"keeping best-value qwen/qwen3.6-35b-a3b (score=6)"* ]]
+	grep -q "qwen/qwen3.6-27b" "$UNLOAD_LOG"
+	run ! grep -q "qwen/qwen3.6-35b-a3b" "$UNLOAD_LOG"
+}
+
+# bats test_tags=unit
 @test "over cap with -e: eviction is skipped entirely, old skip-only behavior preserved" {
 	UNLOAD_LOG="$TEST_TMP/unload-calls"
 	cat >"$MOCK_BIN/lms" <<-EOF
@@ -309,7 +350,7 @@ _run_with_verdict() {
 		case "\$1" in
 		ls)
 			if [[ "\$2" == "--json" ]]; then
-				echo '[{"modelKey":"nvidia/nemotron-legacy","path":"nvidia/nemotron-legacy","sizeBytes":5000000000}]'
+				echo '[{"modelKey":"zai-org/glm-legacy","path":"zai-org/glm-legacy","sizeBytes":5000000000}]'
 			else
 				printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'
 			fi
@@ -327,4 +368,98 @@ _run_with_verdict() {
 	[[ "$output" != *"attempting proactive eviction"* ]]
 	[ ! -e "$UNLOAD_LOG" ]
 	[[ "$output" == *"skipping"* ]]
+}
+
+# ── -D actually deletes evicted models from disk (not just unload) ──────────
+
+# bats test_tags=unit
+@test "over cap with default -D: evicted model's on-disk weights are actually rm -rf'd" {
+	FAKE_MODELS_DIR="$TEST_TMP/lms-models"
+	mkdir -p "$FAKE_MODELS_DIR/zai-org/glm-legacy"
+	echo "fake weight bytes" >"$FAKE_MODELS_DIR/zai-org/glm-legacy/model.gguf"
+
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls)
+			if [[ "\$2" == "--json" ]]; then
+				echo '[{"modelKey":"zai-org/glm-legacy","path":"zai-org/glm-legacy","sizeBytes":5000000000}]'
+			else
+				printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'
+			fi
+			;;
+		get) exit 0 ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	MOCK_DISK_USED=95 MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -v -x "$FAKE_MODELS_DIR"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"zai-org/glm-legacy: deleted"* ]]
+	[[ "$output" == *"/zai-org/glm-legacy from disk"* ]]
+	[ ! -e "$FAKE_MODELS_DIR/zai-org/glm-legacy" ]
+}
+
+# bats test_tags=unit
+@test "over cap with -D: evicted model is unloaded but left on disk" {
+	FAKE_MODELS_DIR="$TEST_TMP/lms-models"
+	mkdir -p "$FAKE_MODELS_DIR/zai-org/glm-legacy"
+	echo "fake weight bytes" >"$FAKE_MODELS_DIR/zai-org/glm-legacy/model.gguf"
+
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls)
+			if [[ "\$2" == "--json" ]]; then
+				echo '[{"modelKey":"zai-org/glm-legacy","path":"zai-org/glm-legacy","sizeBytes":5000000000}]'
+			else
+				printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'
+			fi
+			;;
+		get) exit 0 ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	MOCK_DISK_USED=95 MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -v -x "$FAKE_MODELS_DIR" -D
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"unloaded but not deleted from disk (-D disabled)"* ]]
+	[ -e "$FAKE_MODELS_DIR/zai-org/glm-legacy/model.gguf" ]
+}
+
+# bats test_tags=unit
+@test "_lms_delete_from_disk refuses to delete a path that escapes LMS_MODELS_DIR" {
+	FAKE_MODELS_DIR="$TEST_TMP/lms-models"
+	OUTSIDE_DIR="$TEST_TMP/outside-victim"
+	mkdir -p "$FAKE_MODELS_DIR" "$OUTSIDE_DIR"
+	echo "do not delete me" >"$OUTSIDE_DIR/precious.txt"
+
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls)
+			if [[ "\$2" == "--json" ]]; then
+				echo '[{"modelKey":"evil/traversal","path":"../outside-victim","sizeBytes":5000000000}]'
+			else
+				printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'
+			fi
+			;;
+		get) exit 0 ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	MOCK_DISK_USED=95 MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -v -x "$FAKE_MODELS_DIR"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"refusing to delete"* ]]
+	[ -e "$OUTSIDE_DIR/precious.txt" ]
 }
