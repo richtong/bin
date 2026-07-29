@@ -404,6 +404,42 @@ _run_with_verdict() {
 }
 
 # bats test_tags=unit
+@test "over cap with default -D: falls back to size-fingerprint match when .path is just a copy of modelKey (real-world lms bug)" {
+	FAKE_MODELS_DIR="$TEST_TMP/lms-models"
+	# Real on-disk layout: publisher-folder + HuggingFace-repo-style name that
+	# bears no naming relationship to modelKey — this is what real LM Studio
+	# installs actually look like, unlike the .path-matches-modelKey fixture
+	# used in the fast-path test above.
+	mkdir -p "$FAKE_MODELS_DIR/lmstudio-community/GLM-Legacy-Real-GGUF"
+	head -c 5000000000 /dev/zero >"$FAKE_MODELS_DIR/lmstudio-community/GLM-Legacy-Real-GGUF/model.gguf"
+
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls)
+			if [[ "\$2" == "--json" ]]; then
+				# .path here mirrors real-world lms behavior: identical to
+				# .modelKey, NOT a real relative directory.
+				echo '[{"modelKey":"zai-org/glm-legacy","path":"zai-org/glm-legacy","sizeBytes":5000000000}]'
+			else
+				printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'
+			fi
+			;;
+		get) exit 0 ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	MOCK_DISK_USED=95 MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L -v -x "$FAKE_MODELS_DIR"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"zai-org/glm-legacy: deleted"* ]]
+	[ ! -e "$FAKE_MODELS_DIR/lmstudio-community/GLM-Legacy-Real-GGUF" ]
+}
+
+# bats test_tags=unit
 @test "over cap with -D: evicted model is unloaded but left on disk" {
 	FAKE_MODELS_DIR="$TEST_TMP/lms-models"
 	mkdir -p "$FAKE_MODELS_DIR/zai-org/glm-legacy"

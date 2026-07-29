@@ -1149,31 +1149,85 @@ _lms_free_space_for_download() {
 # from LM Studio's active registry — lms has no CLI verb to delete a
 # downloaded model from disk (confirmed via `lms --help`) — so without this,
 # eviction is advisory only and disk usage never actually drops. This
-# resolves the model's on-disk directory via `lms ls --json`'s .path (which
-# is relative to LMS_MODELS_DIR) and rm -rf's it directly.
+# resolves the model's on-disk directory and rm -rf's it directly.
+#
+# IMPORTANT: `lms ls --json`'s .path field is NOT reliable. On some LM Studio
+# installs it is a real path relative to LMS_MODELS_DIR; on others (observed
+# in practice) it is simply a copy of .modelKey (e.g. "google/gemma-4-12b-qat")
+# which does not correspond to any real directory — real on-disk directories
+# are organized by publisher/uploader folder (lmstudio-community/, mlx-community/,
+# nightmedia/, ...) containing HuggingFace-repo-style names (e.g.
+# "lmstudio-community/gemma-4-12B-it-QAT-GGUF") that bear no simple naming
+# relationship to modelKey. So this function first tries .path as a literal
+# relative path (fast path, works when it happens to be correct), and if that
+# doesn't resolve, falls back to a size-fingerprint scan: it walks every
+# leaf model directory under LMS_MODELS_DIR, computes each one's total size,
+# and treats a directory as a match if its size is within a small tolerance of
+# .sizeBytes from `lms ls --json` (model weight files are large enough that a
+# byte-for-byte size collision between two different models is not a realistic
+# risk). If zero or more than one directory match within tolerance, it refuses
+# to delete (ambiguous/unresolvable) rather than guess.
 # Safety checks before deleting:
-#   - path must resolve (non-empty) via lms ls --json, else warn and bail
+#   - a candidate path must resolve, else warn and bail (no guessing)
 #   - resolved path must live strictly UNDER LMS_MODELS_DIR (realpath-based
 #     prefix check) and must not equal LMS_MODELS_DIR itself — never wipe the
 #     whole model cache, and don't follow a surprising/absolute .path value
 #     outside the cache dir
+#   - size-fingerprint match must be unique; ties/no-matches are left in place
 # Opt out entirely with DELETE_MODEL_FILES=false / -D, which restores the old
 # unload-only behavior (weights stay on disk, standard warning is logged).
 _lms_delete_from_disk() {
-	local model="$1" rel_path abs_root abs_path size_kb
-	rel_path="$(lms ls --json 2>/dev/null | jq -r --arg m "$model" '.[] | select(.modelKey == $m or .path == $m) | .path' 2>/dev/null | head -n1)"
-	if [[ -z "$rel_path" ]]; then
-		log_warning "$model: could not resolve on-disk path via 'lms ls --json', not deleting (unloaded only)"
+	local model="$1" info rel_path size_bytes abs_root abs_path size_kb
+	info="$(lms ls --json 2>/dev/null | jq -c --arg m "$model" '[.[] | select(.modelKey == $m or .path == $m)][0]' 2>/dev/null)"
+	if [[ -z "$info" || "$info" == "null" ]]; then
+		log_warning "$model: could not find entry via 'lms ls --json', not deleting (unloaded only)"
 		return 1
 	fi
+	rel_path="$(jq -r '.path // empty' <<<"$info")"
+	size_bytes="$(jq -r '.sizeBytes // empty' <<<"$info")"
+
 	abs_root="$(cd "$LMS_MODELS_DIR" 2>/dev/null && pwd -P)"
 	if [[ -z "$abs_root" ]]; then
 		log_warning "$model: LMS_MODELS_DIR=$LMS_MODELS_DIR does not exist, not deleting (unloaded only)"
 		return 1
 	fi
-	abs_path="$(cd "$LMS_MODELS_DIR/$rel_path" 2>/dev/null && pwd -P)"
+
+	abs_path=""
+	# fast path: .path happens to be a real relative directory (some installs)
+	if [[ -n "$rel_path" ]]; then
+		abs_path="$(cd "$LMS_MODELS_DIR/$rel_path" 2>/dev/null && pwd -P)"
+	fi
+
+	# fallback: .path is unreliable (e.g. just a copy of modelKey) — resolve
+	# by matching on-disk directory size against .sizeBytes instead
 	if [[ -z "$abs_path" ]]; then
-		log_verbose "$model: on-disk path $LMS_MODELS_DIR/$rel_path already absent, nothing to delete"
+		if [[ -z "$size_bytes" || "$size_bytes" == "0" ]]; then
+			log_warning "$model: on-disk path unresolvable (no usable .path or .sizeBytes from 'lms ls --json'), not deleting (unloaded only)"
+			return 1
+		fi
+		local candidates=() dir dir_size_kb dir_size_bytes tolerance
+		tolerance=$((size_bytes / 50 + 1048576)) # ~2% + 1MB slack for block rounding
+		while IFS= read -r dir; do
+			[[ -z "$dir" ]] && continue
+			dir_size_kb="$(du -sk "$dir" 2>/dev/null | awk '{print $1}')"
+			[[ -z "$dir_size_kb" ]] && continue
+			dir_size_bytes=$((dir_size_kb * 1024))
+			if ((dir_size_bytes > size_bytes - tolerance && dir_size_bytes < size_bytes + tolerance)); then
+				candidates+=("$dir")
+			fi
+		done < <(find "$abs_root" -mindepth 2 -maxdepth 2 -type d 2>/dev/null)
+		if ((${#candidates[@]} == 0)); then
+			log_warning "$model: no on-disk directory under $abs_root matched expected size (~$((size_bytes / 1024 / 1024 / 1024))GB), not deleting (unloaded only)"
+			return 1
+		elif ((${#candidates[@]} > 1)); then
+			log_warning "$model: ${#candidates[@]} on-disk directories matched expected size (~$((size_bytes / 1024 / 1024 / 1024))GB) — ambiguous, not deleting (unloaded only): ${candidates[*]}"
+			return 1
+		fi
+		abs_path="${candidates[0]}"
+	fi
+
+	if [[ -z "$abs_path" ]]; then
+		log_verbose "$model: on-disk path already absent, nothing to delete"
 		return 0
 	fi
 	if [[ "$abs_path" == "$abs_root" || "$abs_path" != "$abs_root"/* ]]; then
