@@ -56,7 +56,7 @@ export FLAGS="${FLAGS:-""}"
 
 MODE="${MODE:-sync}"                                                     # sync | list | force
 MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon|gemini)}" # regex — models matching this are never added via cliproxyapi (gemini: subscription ended 2026-06-18)
-PROVIDERS="${PROVIDERS:-claude,gemini,kimi,qwen,glm,deepseek,sambanova}"
+PROVIDERS="${PROVIDERS:-claude,gemini,kimi,qwen,glm,deepseek,sambanova,nemotron-flash,nemotron-pro,nemotron-ultra}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
 TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
@@ -751,6 +751,10 @@ EOF
 		[deepseek]='{"model_name":"deepseek-v3","litellm_params":{"model":"anthropic/deepseek-chat","api_base":"https://api.deepseek.com/anthropic","api_key":"os.environ/DEEPSEEK_API_KEY"}}'
 		# SambaNova: fast inference for open models — separate provider, not a DeepSeek alias
 		[sambanova]='{"model_name":"sambanova-llama","litellm_params":{"model":"sambanova/Meta-Llama-3.3-70B-Instruct","api_key":"os.environ/SAMBANOVA_API_KEY"}}'
+		# nvidia/nemotron via OpenRouter -- size tiers: nano->flash, super->pro, ultra->ultra
+		["nemotron-flash"]="{\"model_name\":\"nemotron-flash\",\"litellm_params\":{\"model\":\"openai/${_TIER_NEMOTRON_FLASH}\",\"api_base\":\"https://openrouter.ai/api/v1\",\"api_key\":\"os.environ/OPENROUTER_API_KEY\"}}"
+		["nemotron-pro"]="{\"model_name\":\"nemotron-pro\",\"litellm_params\":{\"model\":\"openai/${_TIER_NEMOTRON_PRO}\",\"api_base\":\"https://openrouter.ai/api/v1\",\"api_key\":\"os.environ/OPENROUTER_API_KEY\"}}"
+		["nemotron-ultra"]="{\"model_name\":\"nemotron-ultra\",\"litellm_params\":{\"model\":\"openai/${_TIER_NEMOTRON_ULTRA}\",\"api_base\":\"https://openrouter.ai/api/v1\",\"api_key\":\"os.environ/OPENROUTER_API_KEY\"}}"
 	)
 	# Z.ai has no flash-tier models; only add glm-flash if discovery found one
 	[[ -n "$_GLM_FLASH" ]] && _LITELLM_PROVIDERS["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"anthropic/${_GLM_FLASH}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
