@@ -56,7 +56,7 @@ export FLAGS="${FLAGS:-""}"
 
 MODE="${MODE:-sync}"                                                     # sync | list | force
 MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon|gemini)}" # regex — models matching this are never added via cliproxyapi (gemini: subscription ended 2026-06-18)
-PROVIDERS="${PROVIDERS:-claude,gemini,kimi,qwen,glm,deepseek,sambanova,nemotron-flash,nemotron-pro,nemotron-ultra}"
+PROVIDERS="${PROVIDERS:-claude-haiku,claude-sonnet,claude-opus,claude-fable,gemini,kimi,qwen,glm,deepseek,sambanova,nemotron-flash,nemotron-pro,nemotron-ultra}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
 TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
@@ -751,9 +751,14 @@ EOF
 		["gemini-3.1-flash-lite"]="{\"model_name\":\"gemini-3.1-flash-lite-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-flash-lite-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
 		["gemini-3.1-pro"]="{\"model_name\":\"gemini-3.1-pro\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-pro-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
 		["gemini-3.1-pro-preview"]="{\"model_name\":\"gemini-3.1-pro-preview\",\"litellm_params\":{\"model\":\"gemini/gemini-3.1-pro-preview\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
-		[claude]='{"model_name":"claude-sonnet-4-6","litellm_params":{"model":"anthropic/claude-sonnet-4-6","api_key":"os.environ/CLAUDE_CODE_OAUTH_TOKEN"}}'
+		# Claude Max plan via OAuth — no live /v1/models discovery available under
+		# OAuth, so tiers are static, kept in sync by hand with the
+		# ANTHROPIC_API_KEY_REAL defaults in lib/api-keys.yaml (flash/std/pro/ultra).
+		["claude-haiku"]='{"model_name":"claude-haiku","litellm_params":{"model":"anthropic/claude-haiku-4-5","api_key":"os.environ/CLAUDE_CODE_OAUTH_TOKEN"}}'
+		["claude-sonnet"]='{"model_name":"claude-sonnet","litellm_params":{"model":"anthropic/claude-sonnet-5","api_key":"os.environ/CLAUDE_CODE_OAUTH_TOKEN"}}'
+		["claude-opus"]='{"model_name":"claude-opus","litellm_params":{"model":"anthropic/claude-opus-4-8","api_key":"os.environ/CLAUDE_CODE_OAUTH_TOKEN"}}'
+		["claude-fable"]='{"model_name":"claude-fable","litellm_params":{"model":"anthropic/claude-fable-5","api_key":"os.environ/CLAUDE_CODE_OAUTH_TOKEN"}}'
 		# codex: no anchor — all models sourced from CLIProxyAPI /v1/models in step 3
-		[ollama]='{"model_name":"ollama-local","litellm_params":{"model":"ollama/devstral","api_base":"http://localhost:11434"}}'
 		# DeepSeek: native Anthropic-compat API (PAYG, api.deepseek.com/anthropic). Separate from SambaNova.
 		[deepseek]='{"model_name":"deepseek-v3","litellm_params":{"model":"anthropic/deepseek-chat","api_base":"https://api.deepseek.com/anthropic","api_key":"os.environ/DEEPSEEK_API_KEY"}}'
 		# SambaNova: fast inference for open models — separate provider, not a DeepSeek alias
