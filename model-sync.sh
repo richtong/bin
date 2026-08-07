@@ -527,6 +527,13 @@ for m in data.get('models', []):
 							candidates=$(echo "$candidates" | grep -iv "$skw" || true)
 						done
 					fi
+					# Always exclude ":<variant>" suffixed ids (":free", ":batch", etc).
+					# ":free" models are subject to provider data-retention/training
+					# policies that 404 under a restrictive account privacy setting;
+					# ":batch" is an async-only endpoint unusable for sync chat calls.
+					# `sort | tail -1` below would otherwise prefer these, since ":"
+					# sorts after the bare model id.
+					candidates=$(echo "$candidates" | grep -v ':[a-z]*$' || true)
 					local matched
 					matched=$(echo "$candidates" | sort | tail -1) || true
 					if [[ -n "$matched" ]]; then
