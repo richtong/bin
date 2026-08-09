@@ -206,8 +206,13 @@ wait_mlflow() {
 }
 
 start_litellm() {
+	# NB: match the exact `litellm --config` invocation (litellm-start.sh's
+	# own exec line), not a loose "litellm.*--port" pattern — the latter also
+	# matches llama-server's command line (.../config/litellm/llama-presets.ini
+	# --models-max 1 --port 8081), causing a false-positive skip that leaves
+	# litellm never actually started.
 	if curl -sf "http://localhost:$LITELLM_PORT/health/readiness" >/dev/null 2>&1 ||
-		pgrep -f "litellm.*--port" >/dev/null 2>&1; then
+		pgrep -f "litellm --config" >/dev/null 2>&1; then
 		log_skip "litellm"
 		return 0
 	fi

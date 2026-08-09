@@ -156,24 +156,40 @@ for _p in "${_PROVIDER_LIST[@]}"; do
 	fi
 done
 
-_ROUTELLM_ENTRY='{"model_name":"routellm","litellm_params":{"model":"openai/router-mf-claude-sonnet-5-kimi-k2.6","api_base":"http://localhost:6060/v1","api_key":"dummy"}}'
+# routellm's model-name protocol is "router-<router>-<threshold>" (exactly
+# 3 dash-separated fields — routellm/controller.py's _parse_model_name does
+# a hard `model.split("-", 2)` then float()s the 3rd field), NOT the model
+# names themselves — those are supplied separately via start-routellm.sh's
+# --strong-model/--weak-model CLI flags. Must match ROUTELLM_ROUTER/THRESHOLD
+# in start-routellm.sh. Default router is `bert` (local HuggingFace
+# classifier, no runtime OpenAI dependency) — see start-routellm.sh for why
+# `mf`/`sw_ranking` are not viable without a real OpenAI API key.
+ROUTELLM_ROUTER="bert"
+ROUTELLM_THRESHOLD="0.5"
+_ROUTELLM_ENTRY="{\"model_name\":\"routellm\",\"litellm_params\":{\"model\":\"openai/router-${ROUTELLM_ROUTER}-${ROUTELLM_THRESHOLD}\",\"api_base\":\"http://localhost:6060/v1\",\"api_key\":\"dummy\"}}"
 config_upsert_yaml "$LITELLM_CFG" .model_list model_name "$_ROUTELLM_ENTRY"
 log_verbose "litellm_config.yaml: upserted routellm"
 
 ROUTELLM_CFG="$HOME/.config/routellm/config.yaml"
 mkdir -p "$(dirname "$ROUTELLM_CFG")"
 if [[ ! -f "$ROUTELLM_CFG" ]]; then
+	# NB: routellm.Controller loads this file as a FLAT {router_name: {kwargs}}
+	# dict and passes config.get(router, {}) straight into that router class's
+	# constructor as **kwargs (see GPT_4_AUGMENTED_CONFIG in controller.py) —
+	# it must NOT be wrapped in extra "routers:"/"server:" keys, and it must
+	# only contain kwargs MatrixFactorizationRouter.__init__ actually accepts
+	# (checkpoint_path, strong_model, weak_model, hidden_size, ...). "threshold"
+	# is NOT a constructor kwarg (it's per-request, via the router-mf-<n> model
+	# name above), so it must not be included here. The mf router's own
+	# strong_model/weak_model kwargs (if set) must be names from its pretrained
+	# embedding vocabulary (routers/matrix_factorization/model.py MODEL_IDS,
+	# e.g. "gpt-4-1106-preview") — NOT our real routing targets, so leave them
+	# at their (pretrained-compatible) defaults; the ACTUAL routing targets
+	# (claude-sonnet-5 / kimi-k2.6) are supplied separately via
+	# start-routellm.sh's --strong-model/--weak-model CLI flags to Controller.
 	cat >"$ROUTELLM_CFG" <<-'ROUTELLM_EOF'
-		routers:
-		  mf:
-		    strong_model: http://localhost:4000/v1
-		    weak_model: http://localhost:4000/v1
-		    strong_model_name: claude-sonnet-5
-		    weak_model_name: kimi-k2.6
-		    threshold: 0.116
-		server:
-		  host: localhost
-		  port: 6060
+		bert:
+		  checkpoint_path: routellm/bert_gpt4_augmented
 	ROUTELLM_EOF
 	log_verbose "RouteLLM config written to $ROUTELLM_CFG"
 fi
