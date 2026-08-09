@@ -14,7 +14,7 @@
 ## Service start patterns (r-cto-ops92-brew-service):
 ##   A. Secret-free services (postgres, redis, temporal) → brew services start.
 ##      launchd-managed, auto-restart, no env-injection needed.
-##   B. Secret-requiring services (litellm) → foreground via litellm-start.sh.
+##   B. Secret-requiring services (litellm) → foreground via start-litellm.sh.
 ##      .envrc resolves op:// into shell env once; we exec the service from a
 ##      shell that already has the secrets. NO launchd plist with resolved
 ##      secrets on disk. The brew formula ships WITHOUT a service block; users
@@ -33,7 +33,7 @@
 set -uo pipefail && SCRIPTNAME="${BASH_SOURCE[0]}"
 SCRIPTNAME="$(basename "$SCRIPTNAME")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
-# Exported so child scripts (litellm-install.sh, etc.) inherit the same
+# Exported so child scripts (install-litellm.sh, etc.) inherit the same
 # verbosity/debug state — the lib-debug.sh convention is env-var based.
 export DEBUGGING="${DEBUGGING:-false}"
 export VERBOSE="${VERBOSE:-false}"
@@ -59,9 +59,9 @@ TNE_DB_DIR="${TNE_DB_DIR:-$WS_DIR/db}"
 MLFLOW_DIR="${TNE_DB_DIR}/mlflow"
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 LITELLM_DB="${LITELLM_DB:-litellm}"
-LITELLM_START="${LITELLM_START:-$SCRIPT_DIR/litellm-start.sh}"
-LITELLM_INSTALL="${LITELLM_INSTALL:-$SCRIPT_DIR/litellm-install.sh}"
-MODEL_SYNC="${MODEL_SYNC:-$SCRIPT_DIR/model-sync.sh}"
+LITELLM_START="${LITELLM_START:-$SCRIPT_DIR/start-litellm.sh}"
+LITELLM_INSTALL="${LITELLM_INSTALL:-$SCRIPT_DIR/install-litellm.sh}"
+MODEL_SYNC="${MODEL_SYNC:-$SCRIPT_DIR/sync-model.sh}"
 
 MODE="start"
 OPTIND=1
@@ -115,7 +115,7 @@ do_stop() {
 	for port in "$MLFLOW_PORT" "$LITELLM_PORT" "$CLIPROXYAPI_PORT" "$KIMI_CLAUDE_PROXY_PORT" "$LLS_PORT" "$SVC_GRAPH_PORT" "$ROUTELLM_PORT"; do
 		lsof -ti :"$port" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
 	done
-	pkill -f "litellm-start.sh" 2>/dev/null || true
+	pkill -f "start-litellm.sh" 2>/dev/null || true
 	pkill -f "claude-code-proxy serve" 2>/dev/null || true
 	log_ok "Sidecars stopped (postgres/redis/temporal-dev remain managed by brew services)"
 }
@@ -221,19 +221,19 @@ start_litellm() {
 	# artifact (r-cdao7), not persistent state. Provider endpoint/model
 	# migrations (e.g. Moonshot .cn→.ai) drift the live config until it is
 	# regenerated; doing it here means every start-ai.sh picks up the current
-	# provider table. litellm-install.sh is idempotent (skips brew when
+	# provider table. install-litellm.sh is idempotent (skips brew when
 	# installed, prisma when stamped) and catches probe failures (r-cto-dev162),
 	# so this is cheap and safe. Non-fatal: a stale config still starts.
 	if [[ -x "$LITELLM_INSTALL" ]]; then
-		log_verbose "start-ai: regenerating litellm config via litellm-install.sh"
-		# litellm-install.sh logs via the shared log_* framework; let its output
+		log_verbose "start-ai: regenerating litellm config via install-litellm.sh"
+		# install-litellm.sh logs via the shared log_* framework; let its output
 		# flow through rather than capturing a bespoke file. Non-fatal on failure.
 		"$LITELLM_INSTALL" ${VERBOSE:+-v} ||
 			log_warning "litellm config regen reported issues — starting with existing config"
 	fi
 
 	if [[ -x "$MODEL_SYNC" ]]; then
-		log_verbose "start-ai: syncing provider + local model names via model-sync.sh (-n: no downloads on start)"
+		log_verbose "start-ai: syncing provider + local model names via sync-model.sh (-n: no downloads on start)"
 		"$MODEL_SYNC" -n ${VERBOSE:+-v} ||
 			log_warning "model sync reported issues — continuing with existing names"
 	fi
@@ -247,7 +247,7 @@ start_litellm() {
 		log "Starting litellm via $LITELLM_START..."
 		setsid op run -- bash -c "$LITELLM_START </dev/null >>$TNE_LOG_DIR/litellm.log 2>&1" &>/dev/null &
 	else
-		echo "  ✗ litellm-start.sh not found at $LITELLM_START — run: litellm-install.sh" >&2
+		echo "  ✗ start-litellm.sh not found at $LITELLM_START — run: install-litellm.sh" >&2
 		return 1
 	fi
 	wait_port "$LITELLM_PORT" litellm 60

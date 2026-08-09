@@ -302,7 +302,7 @@ EOF
 		# with a formula; these have no pipx-inject plugin model, so no reason to
 		# keep them on pipx (shadow risk under mise).
 		kimi-cli # Moonshot AI Kimi Code CLI agent (command: kimi)
-		# litellm[proxy] — installed via brew (tne-ai/tne-tap) in litellm-install.sh.
+		# litellm[proxy] — installed via brew (tne-ai/tne-tap) in install-litellm.sh.
 		# r-cto-dev104 Law VII: brew owns anything with a formula; a pipx litellm on
 		# a newer Python shadowed the brew install and broke the proxy. Not pipx.
 		"routellm[serve]" # RouteLLM: learned router (query difficulty → model selection)
@@ -464,7 +464,7 @@ for package in "${PYTHON_PACKAGE[@]+"${PYTHON_PACKAGE[@]}"}"; do
 	pipx_install ${PYTHON_PACKAGE_FLAG[$package]:-} "$package"
 done
 
-# litellm + mlflow are brew-installed (tne-ai/tne-tap) by litellm-install.sh /
+# litellm + mlflow are brew-installed (tne-ai/tne-tap) by install-litellm.sh /
 # install-mlflow.sh. The tap litellm formula installs mlflow + prisma INTO its
 # own venv, so litellm's success_callback: mlflow and the prisma spend-tracking
 # DB work with no pipx inject. r-cto-dev104 Law VII.
@@ -629,9 +629,9 @@ log_verbose "AI service installs — postgres/redis/temporal/mlflow before litel
 "$SCRIPT_DIR/install-temporal.sh" ${FLAGS:+"$FLAGS"}
 "$SCRIPT_DIR/install-mlflow.sh" ${FLAGS:+"$FLAGS"}
 
-log_verbose "LiteLLM config + Prisma + LaunchAgent moved to litellm-install.sh"
+log_verbose "LiteLLM config + Prisma + LaunchAgent moved to install-litellm.sh"
 # shellcheck disable=SC1091
-"$SCRIPT_DIR/litellm-install.sh" ${FLAGS:+"$FLAGS"}
+"$SCRIPT_DIR/install-litellm.sh" ${FLAGS:+"$FLAGS"}
 
 # ── svc-graph: build Node/TypeScript graph service from sys submodule ────────
 # svc-graph lives at sys/svc-graph; start-ai.sh launches it on port 8002.
@@ -682,7 +682,7 @@ install_svc_graph
 
 # ── LM Studio API token (Private vault — per-user generated credential) ──────
 # LM Studio's localhost server accepts any API key when auth is disabled (default).
-# We generate a stable UUID and store it in 1Password so litellm-start.sh can
+# We generate a stable UUID and store it in 1Password so start-litellm.sh can
 # validate it is set without hard-coding a value in source control.
 log_verbose "Provisioning LM Studio API token in 1Password Private vault"
 if op item get "LM Studio API Token Dev" --vault Private --fields label="api token" >/dev/null 2>&1; then
@@ -978,8 +978,8 @@ fi
 
 # Model sync: resolve latest cloud provider model names + sync local (LM
 # Studio/llama-server) models into litellm config, downloading local model
-# weights as part of install (see model-sync.sh -n to skip downloads).
-"$SCRIPT_DIR/model-sync.sh" ${FLAGS:+"$FLAGS"}
+# weights as part of install (see sync-model.sh -n to skip downloads).
+"$SCRIPT_DIR/sync-model.sh" ${FLAGS:+"$FLAGS"}
 
 # Ollama local models (pull/rm based on available RAM) — needs ollama running
 # "$SCRIPT_DIR/install-ollama-models.sh" ${FLAGS:+"$FLAGS"}

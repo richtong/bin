@@ -834,7 +834,7 @@ Configures ZFS quotas for users and datasets.
 
 Installs the Zotero reference manager.
 
-### `model-sync.sh`
+### `sync-model.sh`
 
 Consolidated model-sync entry point — replaces the old `litellm-sync.sh`,
 `sync-lms.sh`, `sync-lls.sh`, and `install-lmstudio-model.sh`. In one pass it:
@@ -852,8 +852,8 @@ Consolidated model-sync entry point — replaces the old `litellm-sync.sh`,
 Called automatically by `start-ai.sh` (with `-n`, so it only refreshes model
 names — no downloads — on every stack start) and by `install-ai.sh` (without
 `-n`, so first-time install also pulls local model weights). It's also
-sourced indirectly by `litellm-install.sh`, which reads the
-`model-cache.env` file `model-sync.sh` writes on every run so its own
+sourced indirectly by `install-litellm.sh`, which reads the
+`model-cache.env` file `sync-model.sh` writes on every run so its own
 hardcoded model-name fallbacks stay fresh.
 
 Key flags:
@@ -868,14 +868,14 @@ Key flags:
 
 ```bash
 # Refresh cloud + local model names only, no local downloads (what start-ai.sh runs)
-./model-sync.sh -n
+./sync-model.sh -n
 
 # Local-only: sync/register LM Studio + llama-server models, download weights for
 # whatever tiers fit this machine's memory
-./model-sync.sh -L
+./sync-model.sh -L
 
 # See what would be synced without changing litellm's config.yaml
-./model-sync.sh -l
+./sync-model.sh -l
 ```
 
 ## Claude Code GitHub Actions Integration

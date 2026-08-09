@@ -154,8 +154,8 @@ START_AI="$SCRIPT_DIR/start-ai.sh"
 # ── install-litellm.sh regression tests ─────────────────────────────────────
 
 # bats test_tags=unit
-@test "litellm-start.sh injects ALIBABA_PLAN_KEY for Qwen Max" {
-	START="$SCRIPT_DIR/litellm-start.sh"
+@test "start-litellm.sh injects ALIBABA_PLAN_KEY for Qwen Max" {
+	START="$SCRIPT_DIR/start-litellm.sh"
 	[ -f "$START" ]
 	# ALIBABA_PLAN_KEY is the active Alibaba/Qwen key (not Kimi — Kimi uses MOONSHOT_API_KEY)
 	run grep "ALIBABA_PLAN_KEY" "$START"
@@ -163,8 +163,8 @@ START_AI="$SCRIPT_DIR/start-ai.sh"
 }
 
 # bats test_tags=unit
-@test "litellm-start.sh injects MOONSHOT_API_KEY" {
-	START="$SCRIPT_DIR/litellm-start.sh"
+@test "start-litellm.sh injects MOONSHOT_API_KEY" {
+	START="$SCRIPT_DIR/start-litellm.sh"
 	[ -f "$START" ]
 	# MOONSHOT_API_KEY is the active Kimi key since 2026-06-22
 	run grep "MOONSHOT_API_KEY" "$START"
@@ -172,8 +172,8 @@ START_AI="$SCRIPT_DIR/start-ai.sh"
 }
 
 # bats test_tags=unit
-@test "litellm-start.sh does not reference op://<vault>/Moonshot" {
-	START="$SCRIPT_DIR/litellm-start.sh"
+@test "start-litellm.sh does not reference op://<vault>/Moonshot" {
+	START="$SCRIPT_DIR/start-litellm.sh"
 	[ -f "$START" ]
 	run grep "Moonshot API Key Dev" "$START"
 	[ "$status" -ne 0 ]

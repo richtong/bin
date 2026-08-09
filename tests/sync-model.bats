@@ -1,36 +1,36 @@
 #!/usr/bin/env bats
 bats_require_minimum_version 1.5.0
 
-# model-sync.bats — behavioral test suite for model-sync.sh.
+# sync-model.bats — behavioral test suite for sync-model.sh.
 # Per r-cto-dev91: static (shellcheck, in pre-commit) + behavioral (bats) coverage.
 #
-# model-sync.sh (merged in bin#211) consolidated litellm-sync.sh, sync-lms.sh,
+# sync-model.sh (merged in bin#211) consolidated litellm-sync.sh, sync-lms.sh,
 # sync-lls.sh, and install-lmstudio-model.sh into one entry point. Only generic
 # blanket coverage existed before this file (tests/scripts-static.bats).
 #
 # These are UNIT tests — no real network, no real `lms`/`op`/live provider APIs.
 # We mock external commands via PATH-prepended fake scripts (see setup()) and
 # override SCRIPT_DIR to a fixture directory whose include.sh stubs out
-# source_lib and every lib-*.sh function model-sync.sh calls (log_verbose,
+# source_lib and every lib-*.sh function sync-model.sh calls (log_verbose,
 # util_gpu_memory, config_upsert_yaml, ai_resolve_model_names, ...). Because
-# model-sync.sh has no keys/api-keys.yaml/live services in this harness, the
+# sync-model.sh has no keys/api-keys.yaml/live services in this harness, the
 # cloud-provider-discovery code paths all take their "key not set"/"not
 # reachable" early-return branches — safe by construction, not something this
 # suite has to police test-by-test.
 #
-# Run:  bats tests/model-sync.bats --filter-tags unit
+# Run:  bats tests/sync-model.bats --filter-tags unit
 # Make: make test
 
 setup() {
 	SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
-	MODEL_SYNC="$SCRIPT_DIR/model-sync.sh"
+	MODEL_SYNC="$SCRIPT_DIR/sync-model.sh"
 
 	TEST_TMP="$(mktemp -d)"
 	FIXTURE_DIR="$TEST_TMP/fixture"
 	MOCK_BIN="$TEST_TMP/mockbin"
 	mkdir -p "$FIXTURE_DIR" "$MOCK_BIN"
 
-	# Fake LITELLM_CFG — model-sync.sh exits 1 immediately if this is missing.
+	# Fake LITELLM_CFG — sync-model.sh exits 1 immediately if this is missing.
 	LITELLM_CFG="$TEST_TMP/config.yaml"
 	cat >"$LITELLM_CFG" <<-'EOF'
 		model_list: []
@@ -39,7 +39,7 @@ setup() {
 	MODEL_CACHE="$TEST_TMP/model-cache.env"
 
 	# ── fixture include.sh: stubs source_lib + every lib-*.sh function
-	#    model-sync.sh calls, so the real ~/ws/git/src/lib libraries are never
+	#    sync-model.sh calls, so the real ~/ws/git/src/lib libraries are never
 	#    touched. util_gpu_memory/util_disk_used are overridable per-test via
 	#    MOCK_GPU_MEMORY / MOCK_DISK_USED env vars.
 	cat >"$FIXTURE_DIR/include.sh" <<-'EOF'
@@ -84,17 +84,17 @@ teardown() {
 # ── static hygiene ────────────────────────────────────────────────────────────
 
 # bats test_tags=unit
-@test "model-sync.sh is executable" {
+@test "sync-model.sh is executable" {
 	[ -x "$MODEL_SYNC" ]
 }
 
 # bats test_tags=unit
-@test "model-sync.sh has a bash shebang" {
+@test "sync-model.sh has a bash shebang" {
 	head -1 "$MODEL_SYNC" | grep -qE 'env bash|/bin/bash'
 }
 
 # bats test_tags=unit
-@test "model-sync.sh parses (bash -n)" {
+@test "sync-model.sh parses (bash -n)" {
 	run bash -n "$MODEL_SYNC"
 	[ "$status" -eq 0 ]
 }
@@ -128,7 +128,7 @@ teardown() {
 # ── sanity: sources cleanly against a fully-mocked environment ────────────────
 
 # bats test_tags=unit
-@test "model-sync.sh sources libs without error against mocked include.sh" {
+@test "sync-model.sh sources libs without error against mocked include.sh" {
 	# -L -n (local-only, no-download) is the cheapest full run that exercises
 	# the local-provider sync path end to end against a fully-mocked lms CLI.
 	run "$MODEL_SYNC" -L -n
@@ -195,9 +195,9 @@ teardown() {
 }
 
 # ── _lms_fits verdict parsing (via lms load --estimate-only) ──────────────────
-# model-sync.sh's _lms_fits parses the last non-blank line of `lms load
+# sync-model.sh's _lms_fits parses the last non-blank line of `lms load
 # --estimate-only` output into a fit/no-fit verdict. There are exactly three
-# known verdict strings (see the comment above _lms_fits in model-sync.sh);
+# known verdict strings (see the comment above _lms_fits in sync-model.sh);
 # exercise all three through the real _lms_action/_download_local_lms call
 # path and assert on the verbose trace it leaves behind.
 

@@ -8,6 +8,8 @@
 ## @author Rich Tong
 #
 set -ueo pipefail
+SCRIPTNAME="${BASH_SOURCE[0]}"
+SCRIPTNAME="$(basename "$SCRIPTNAME")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 ROUTELLM_PORT="${ROUTELLM_PORT:-6060}"
 ROUTELLM_CFG="${ROUTELLM_CFG:-$HOME/.config/routellm/config.yaml}"

@@ -6,7 +6,7 @@
 ## so pkill -f litellm would kill postgres workers. bin/litellm is CLI-only.
 ## Ported from lib/include.ai.mk litellm.stop target.
 ##
-## Usage: litellm-stop.sh
+## Usage: stop-litellm.sh
 ## @author Rich Tong
 #
 set -ueo pipefail
