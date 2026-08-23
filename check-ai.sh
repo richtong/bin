@@ -6,6 +6,8 @@
 ##
 ## Phase 1 — unit:   binaries present, config valid, provider API keys
 ## Phase 2 — system: all sidecar ports + health endpoints
+##   (Temporal health is tne-plugins' concern — checked by its own hooks,
+##    not this script; bin/ no longer starts or owns Temporal.)
 ## Phase 3 — e2e:    live model round-trips + quality probe (delegates to ai-test.sh)
 ##
 ## Usage:  check-ai.sh [--unit|--system|--e2e|--all] [-v] [-q]
@@ -25,13 +27,11 @@ POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 REDIS_PORT="${REDIS_PORT:-6379}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
-TEMPORAL_PORT="${TEMPORAL_PORT:-7233}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
 KIMI_CLAUDE_PROXY_PORT="${KIMI_CLAUDE_PROXY_PORT:-3457}"
 ROUTELLM_PORT="${ROUTELLM_PORT:-6060}"
 LLS_PORT="${LLS_PORT:-8081}"
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
-TEMPORAL_DB="${TEMPORAL_DB:-${WS_DIR:-$HOME/ws}/db/temporal/temporal.db}"
 
 # Locate ai-test.sh — try sibling lib, then absolute path
 _find_ai_test() {
@@ -127,13 +127,12 @@ run_unit() {
 	_section "Phase 1 — unit: binaries + config + keys"
 
 	echo "  binaries:"
-	for bin in litellm mlflow temporal op yq curl nc; do
+	for bin in litellm mlflow op yq curl nc; do
 		if command -v "$bin" >/dev/null 2>&1; then
 			_ok "$bin"
 		else
 			case "$bin" in
 			litellm | mlflow) _fail "$bin missing — run: make ai-install" ;;
-			temporal) _fail "temporal missing — brew install temporal" ;;
 			op) _fail "op (1Password CLI) missing — brew install 1password-cli" ;;
 			yq) _fail "yq missing — brew install yq" ;;
 			*) _warn "$bin missing" ;;
@@ -246,18 +245,6 @@ run_system() {
 		fi
 	else
 		_fail "litellm :$LITELLM_PORT stopped — run: make ai"
-	fi
-
-	if port_ready "$TEMPORAL_PORT"; then
-		local _tpid
-		_tpid=$(pgrep -f "temporal server start-dev" | head -1)
-		if [[ -n "$_tpid" ]] && lsof -p "$_tpid" 2>/dev/null | grep -q "$TEMPORAL_DB"; then
-			_ok "temporal :$TEMPORAL_PORT (persistent DB)"
-		else
-			_warn "temporal :$TEMPORAL_PORT running but DB may be in-memory"
-		fi
-	else
-		_fail "temporal :$TEMPORAL_PORT stopped — run: make ai"
 	fi
 
 	echo "  subscription bridges:"

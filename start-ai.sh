@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # vim: set noet ts=4 sw=4:
 #
-## Start the full AI stack: postgres, redis, mlflow, litellm, temporal,
+## Start the full AI stack: postgres, redis, mlflow, litellm,
 ## cliproxyapi, kimi proxy. Ported from lib/include.ai.mk `make ai`.
+## Temporal is NOT started here — it is tne-plugins' concern, auto-started
+## by its own session-start hooks (_session-start-cai-service-monitor.sh).
 ##
 ## Usage: start-ai.sh [--stop] [--status] [-v] [-q]
 ##   (no flags)  Start all services
@@ -12,7 +14,7 @@
 ## Called by: check-ai.sh --start, make ai (delegates here)
 ##
 ## Service start patterns (r-cto-ops92-brew-service):
-##   A. Secret-free services (postgres, redis, temporal) → brew services start.
+##   A. Secret-free services (postgres, redis) → brew services start.
 ##      launchd-managed, auto-restart, no env-injection needed.
 ##   B. Secret-requiring services (litellm) → foreground via start-litellm.sh.
 ##      .envrc resolves op:// into shell env once; we exec the service from a
@@ -45,8 +47,6 @@ POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 REDIS_PORT="${REDIS_PORT:-6379}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
-TEMPORAL_PORT="${TEMPORAL_PORT:-7233}"
-TEMPORAL_UI_PORT="${TEMPORAL_UI_PORT:-8233}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
 KIMI_CLAUDE_PROXY_PORT="${KIMI_CLAUDE_PROXY_PORT:-3457}"
 LLS_PORT="${LLS_PORT:-8081}"
@@ -117,7 +117,7 @@ do_stop() {
 	done
 	pkill -f "start-litellm.sh" 2>/dev/null || true
 	pkill -f "claude-code-proxy serve" 2>/dev/null || true
-	log_ok "Sidecars stopped (postgres/redis/temporal-dev remain managed by brew services)"
+	log_ok "Sidecars stopped (postgres/redis remain managed by brew services; Temporal is tne-plugins' concern)"
 }
 
 # ── Status ────────────────────────────────────────────────────────────────────
@@ -127,7 +127,6 @@ do_status() {
 		"redis:$REDIS_PORT"
 		"mlflow:$MLFLOW_PORT"
 		"litellm:$LITELLM_PORT"
-		"temporal:$TEMPORAL_PORT"
 		"cliproxyapi:$CLIPROXYAPI_PORT"
 		"kimi-proxy:$KIMI_CLAUDE_PROXY_PORT"
 		"llama-server:$LLS_PORT"
@@ -253,22 +252,6 @@ start_litellm() {
 	wait_port "$LITELLM_PORT" litellm 60
 }
 
-start_temporal() {
-	if port_ready "$TEMPORAL_PORT"; then
-		log_skip "temporal-dev"
-		return 0
-	fi
-	# Pattern A (r-cto-ops92): formula owns the launchd plist.
-	# temporal-dev (not core temporal) — see tap PR #19 for the rename rationale.
-	log "Starting temporal-dev..."
-	brew services start temporal-dev >/dev/null 2>&1 ||
-		{
-			echo "  ✗ temporal-dev: brew services failed" >&2
-			return 1
-		}
-	wait_port "$TEMPORAL_PORT" temporal-dev 30
-}
-
 start_cliproxyapi() {
 	if port_ready "$CLIPROXYAPI_PORT"; then
 		log_skip "cliproxyapi"
@@ -365,7 +348,7 @@ start_svc_graph() {
 check_brew_staleness() {
 	# Non-blocking warning — does not auto-upgrade (r-cto-ops92: install vs lifecycle separation)
 	local _outdated
-	_outdated=$(brew outdated --formula 2>/dev/null | grep -E "^(litellm|temporal-dev|postgresql|redis)" || true)
+	_outdated=$(brew outdated --formula 2>/dev/null | grep -E "^(litellm|postgresql|redis)" || true)
 	if [[ -n "$_outdated" ]]; then
 		echo "  ⚠ AI-stack formulae outdated — run: brew upgrade $(echo "$_outdated" | tr '\n' ' ')" >&2
 	fi
@@ -381,7 +364,6 @@ do_start() {
 	start_redis
 	wait_mlflow
 	start_litellm
-	start_temporal
 	start_cliproxyapi
 	start_kimi_proxy
 	start_routellm
