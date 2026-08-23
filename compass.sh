@@ -1,0 +1,297 @@
+#!/usr/bin/env bash
+# compass.sh — switchable-backend launcher + harness entrypoint (meta-harness)
+#
+# Owns litellm + the general model-backend infra (mlflow, postgres, cliproxyapi)
+# so Claude Code (and other harnesses) can switch between model backends via
+# a single local litellm proxy. Does NOT own Temporal/svc-graph/tne-engine-worker
+# — those are tne-plugins-owned runtime dependencies and self-start via its own
+# session-start hooks (_session-start-cai-service-monitor.sh), independent of
+# this script.
+#
+# Manual:    op run --env-file ~/.config/tne/op-secrets.env -- compass.sh [-H harness] [-P provider] [-- harness-args...]
+#
+# With no flags/args: starts/verifies the stack and exits (service-only mode, e.g. LaunchAgent).
+# With -H/-P or trailing args: starts/verifies the stack, then execs the resolved
+# harness binary so `-p` and other harness flags pass through for batch or interactive use.
+#
+# Requires env vars listed in ~/.config/tne/op-secrets.env.
+# References only brew-installed binaries — no ~/ws/git/src/ paths (general dev-env
+# concern, decoupled from any specific plugin's installed location).
+#
+# Optional tne-plugins integration: if LOCAL_INFERENCE_CFG/LLM_CLI_CFG are set
+# (e.g. exported by a tne-plugins hook) these are read for provider-sync drift
+# checks and harness binary resolution; when unset/missing those steps just
+# no-op. Sets COMPASS_ACTIVE=1 so callers (including tne-plugins skills) can
+# sense whether they are running standalone or under compass.sh.
+#
+# @author Rich Tong
+
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/lib-debug.sh
+source "$SCRIPT_DIR/lib/lib-debug.sh"
+# shellcheck source=lib/lib-network.sh
+source "$SCRIPT_DIR/lib/lib-network.sh"
+
+TNE_LOG_DIR="${TNE_LOG_DIR:-$HOME/ws/logs}"
+TNE_DB_DIR="${TNE_DB_DIR:-$HOME/ws/db}"
+LITELLM_PORT="${LITELLM_PORT:-4000}"
+MLFLOW_PORT="${MLFLOW_PORT:-5001}"
+CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
+LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
+
+# Sensing contract for downstream skills/hooks (inherited by every subprocess
+# compass.sh execs into, e.g. the Claude Code harness and anything it spawns):
+# COMPASS_ACTIVE unset => treat this as a vanilla Claude Code session talking
+# directly to Anthropic's API. COMPASS_ACTIVE=1 => backend stack is up at
+# these ports; route through it instead of guessing/hardcoding ports.
+export COMPASS_ACTIVE=1
+export LITELLM_PORT MLFLOW_PORT CLIPROXYAPI_PORT
+LITELLM_DB="${LITELLM_DB:-litellm}"
+# Optional — only set by callers (e.g. a tne-plugins hook) that want compass.sh
+# to drift-check litellm config against a provider catalog / resolve a harness
+# binary by name. Unset by default: compass.sh has no hard dependency on any
+# plugin's installed config location.
+LOCAL_INFERENCE_CFG="${LOCAL_INFERENCE_CFG:-}"
+LLM_CLI_CFG="${LLM_CLI_CFG:-}"
+
+# ── Parse flags (r-cto-dev173-getopts-single-letter-flags) ────────────────────
+# -H harness  : which CLI binary to exec (default: claude). Resolved against
+#               binaries.<name>.cmd_template[0] in llm-cli.yaml if LLM_CLI_CFG is set.
+# -P provider : which model/provider to route to via the litellm proxy. Sets
+#               TNE_ACTIVE_PROVIDER and, for the claude harness, is also passed
+#               as `--model provider`.
+# Everything after the flags (or after a literal `--`) is passed verbatim to
+# the resolved harness binary — this is what lets `-p` reach claude untouched.
+HARNESS="claude"
+PROVIDER=""
+INVOKED_WITH_ARGS=0
+[[ $# -gt 0 ]] && INVOKED_WITH_ARGS=1
+
+while getopts ":H:P:" opt; do
+	case "$opt" in
+	H) HARNESS="$OPTARG" ;;
+	P) PROVIDER="$OPTARG" ;;
+	:) die "-$OPTARG requires an argument" ;;
+	\?) die "unknown option -$OPTARG (compass flags: -H harness, -P provider; use -- before harness args)" ;;
+	esac
+done
+shift $((OPTIND - 1))
+[[ "${1:-}" == "--" ]] && shift
+
+# wait_healthy URL LABEL [RETRIES] — poll a health endpoint until it returns
+# HTTP 200, or report failure. port_open only proves the TCP port accepted a
+# connection; it does not prove the app layer is serving requests — e.g.
+# litellm's process can be up with a stuck DB connection pool while /v1/models
+# 503s with no_db_connection.
+# ACCEPT_ANY=true treats any HTTP response (even 401/403) as healthy — for
+# endpoints like cliproxyapi's /v1/models that require an API key compass.sh
+# doesn't set, where any real HTTP response still proves the app is serving.
+wait_healthy() {
+	local url="$1" label="$2" retries="${3:-10}" accept_any="${4:-false}" i code
+	for ((i = 1; i <= retries; i++)); do
+		code=$(curl -s -o /dev/null -w '%{http_code}' -m 2 "$url" 2>/dev/null)
+		if [[ "$code" == "200" ]] || { [[ "$accept_any" == "true" ]] && [[ -n "$code" ]] && [[ "$code" != "000" ]]; }; then
+			log_message "$label healthy ($url -> $code)"
+			return 0
+		fi
+		sleep 1
+	done
+	log_warning "$label not healthy after ${retries}s ($url -> ${code:-no response})"
+	return 1
+}
+
+# ── Validate required secrets ──────────────────────────────────────────────────
+for _var in \
+	LITELLM_MASTER_KEY MOONSHOT_API_KEY MINIMAX_API_KEY MINIMAX_PLAN_KEY \
+	Z_AI_PLAN_KEY ALIBABA_PLAN_KEY DEEPSEEK_API_KEY OPENROUTER_API_KEY \
+	GEMINI_API_KEY SAMBANOVA_API_KEY CLIPROXYAPI_KEY OPENAI_API_KEY \
+	LM_STUDIO_API_TOKEN; do
+	[[ -z "${!_var:-}" ]] && die "$_var unset — run via: op run --env-file ~/.config/tne/op-secrets.env -- compass.sh"
+done
+
+# ── Provider-sync sanity check (non-fatal, optional) ───────────────────────────
+# Cross-check the lms/lls ports hardcoded in litellm config.yaml against the
+# canonical facts in LOCAL_INFERENCE_CFG (a tne-plugins-owned provider catalog,
+# r-cto-dev-local-inference Law VIII), if the caller has set that env var.
+# Drift here is exactly the class of bug that caused the Gemini/lms naming
+# incident — warn loudly but don't block startup on it. No-op when
+# LOCAL_INFERENCE_CFG is unset (standalone compass.sh usage).
+if [[ -n "$LOCAL_INFERENCE_CFG" && -f "$LOCAL_INFERENCE_CFG" && -f "$LITELLM_CFG" ]]; then
+	_LMS_PORT=$(awk '/^  primary:/{f=1} f&&/port:/{print $2; exit}' "$LOCAL_INFERENCE_CFG")
+	_LLS_PORT=$(awk '/^  fallback:/{f=1} f&&/port:/{print $2; exit}' "$LOCAL_INFERENCE_CFG")
+	if [[ -n "$_LMS_PORT" ]] && ! grep -q "localhost:${_LMS_PORT}" "$LITELLM_CFG"; then
+		log_warning "litellm config.yaml has no lms/* entry on port $_LMS_PORT (local-inference.yaml primary) — provider sync drift?"
+	fi
+	if [[ -n "$_LLS_PORT" ]] && ! grep -q "localhost:${_LLS_PORT}" "$LITELLM_CFG"; then
+		log_warning "litellm config.yaml has no lls/* entry on port $_LLS_PORT (local-inference.yaml fallback) — provider sync drift?"
+	fi
+fi
+
+mkdir -p "$TNE_LOG_DIR" "$TNE_DB_DIR"
+
+# ── mlflow ────────────────────────────────────────────────────────────────────
+_START_MLFLOW=0
+if ! port_open "$MLFLOW_PORT"; then
+	_START_MLFLOW=1
+	MLFLOW_DIR="$TNE_DB_DIR/mlflow"
+	mkdir -p "$MLFLOW_DIR/artifacts"
+	_mlflow=$(command -v mlflow 2>/dev/null || echo "uvx mlflow")
+	log_message "Starting mlflow..."
+	setsid bash -c "
+        $_mlflow server \
+            --host 127.0.0.1 --port $MLFLOW_PORT \
+            --backend-store-uri sqlite:///$MLFLOW_DIR/mlflow.db \
+            --default-artifact-root $MLFLOW_DIR/artifacts \
+            </dev/null >>$TNE_LOG_DIR/mlflow.log 2>&1
+    " &>/dev/null &
+fi
+
+# ── postgres (brew service — idempotent) ──────────────────────────────────────
+brew services start postgresql@17 2>/dev/null || brew services start postgresql 2>/dev/null || true
+
+# ── model sync (non-fatal, optional) ───────────────────────────────────────────
+# Resolves/refreshes litellm's model_list from provider catalogs before litellm
+# starts, so a fresh boot has current model IDs. Only runs if a MODEL_SYNC
+# script is present on this machine (e.g. bin/sync-model.sh) — no-op otherwise.
+MODEL_SYNC="${MODEL_SYNC:-$SCRIPT_DIR/sync-model.sh}"
+if [[ -x "$MODEL_SYNC" ]]; then
+	log_message "Syncing model list..."
+	"$MODEL_SYNC" -n ${VERBOSE:+-v} || log_warning "model sync reported issues — continuing with existing names"
+fi
+
+# ── litellm ───────────────────────────────────────────────────────────────────
+_START_LITELLM=0
+if ! port_open "$LITELLM_PORT"; then
+	_START_LITELLM=1
+	[[ -f "$LITELLM_CFG" ]] || die "litellm config missing at $LITELLM_CFG"
+	export DATABASE_URL="postgresql://${USER}@localhost/${LITELLM_DB}"
+	log_message "Starting litellm..."
+	# Ensure Prisma query engine is present
+	_LITELLM_CELLAR="$(brew --cellar litellm 2>/dev/null)/$(brew list --versions litellm 2>/dev/null | awk '{print $2}')"
+	_VENV="$_LITELLM_CELLAR/libexec/venv"
+	_PRISMA="$_VENV/bin/prisma"
+	_SCHEMA="$_VENV/lib/python3.12/site-packages/litellm/proxy/schema.prisma"
+	if [[ -x "$_PRISMA" && -f "$_SCHEMA" ]]; then
+		_QE=$(find "$HOME/.cache/prisma-python" -name "query-engine-darwin-arm64" 2>/dev/null | head -1)
+		if [[ -z "$_QE" || ! -x "$_QE" ]]; then
+			PATH="$_VENV/bin:$PATH" "$_PRISMA" generate --schema="$_SCHEMA" >/dev/null 2>&1 || true
+		fi
+	fi
+	setsid bash -c "
+        litellm --config $LITELLM_CFG --port $LITELLM_PORT \
+            </dev/null >>$TNE_LOG_DIR/litellm.log 2>&1
+    " &>/dev/null &
+fi
+
+# ── cliproxyapi ───────────────────────────────────────────────────────────────
+_START_CLIPROXYAPI=0
+if ! port_open "$CLIPROXYAPI_PORT" && command -v cliproxyapi >/dev/null 2>&1; then
+	_START_CLIPROXYAPI=1
+	_cfg="$HOME/.config/cliproxyapi/config.yaml"
+	if [[ ! -f "$_cfg" ]]; then
+		mkdir -p "$(dirname "$_cfg")"
+		cp /opt/homebrew/etc/cliproxyapi.conf "$_cfg" 2>/dev/null || true
+	fi
+	chmod 600 "$HOME/.cli-proxy-api"/*.json 2>/dev/null || true
+	log_message "Starting cliproxyapi..."
+	setsid bash -c "cliproxyapi -config $_cfg \
+        </dev/null >>$TNE_LOG_DIR/cliproxyapi.log 2>&1" &>/dev/null &
+fi
+
+# ── Wait for just-started services in parallel ──────────────────────────────
+# Serializing these waits would add each service's full retry budget back to
+# back even though the launches above already ran concurrently via setsid —
+# backgrounding the health probes too keeps boot latency bounded by the
+# slowest single service, not the sum of all of them.
+_HEALTH_PIDS=()
+[[ "$_START_MLFLOW" -eq 1 ]] && {
+	wait_healthy "http://localhost:$MLFLOW_PORT" mlflow &
+	_HEALTH_PIDS+=("$!")
+}
+[[ "$_START_LITELLM" -eq 1 ]] && {
+	wait_healthy "http://localhost:$LITELLM_PORT/health/liveliness" litellm &
+	_HEALTH_PIDS+=("$!")
+}
+[[ "$_START_CLIPROXYAPI" -eq 1 ]] && {
+	wait_healthy "http://localhost:$CLIPROXYAPI_PORT/v1/models" cliproxyapi 5 true &
+	_HEALTH_PIDS+=("$!")
+}
+for _pid in "${_HEALTH_PIDS[@]:-}"; do
+	if [[ -n "$_pid" ]]; then
+		wait "$_pid" 2>/dev/null || true
+	fi
+done
+
+log_message "Backend stack launched — check logs in $TNE_LOG_DIR"
+
+# ── Wait for litellm + verify secret injection ─────────────────────────────────
+# Foreground/authenticated-shell start makes secret injection observable —
+# unlike a no-TTY LaunchAgent launch, where op run has silently produced a
+# litellm process reparented to launchd with empty provider credentials.
+for _ in $(seq 1 30); do
+	port_open "$LITELLM_PORT" && break
+	sleep 2
+done
+port_open "$LITELLM_PORT" || die "litellm did not come up on :$LITELLM_PORT after 60s. Check $TNE_LOG_DIR/litellm.log"
+
+_PROBE="$(curl -s -m 15 -X POST "http://localhost:$LITELLM_PORT/v1/chat/completions" \
+	-H "Authorization: Bearer $LITELLM_MASTER_KEY" \
+	-H "Content-Type: application/json" \
+	-d '{"model":"claude-haiku","messages":[{"role":"user","content":"ping"}],"max_tokens":5}')" || {
+	log_warning "could not reach litellm to verify secret injection (network error); proceeding anyway."
+	_PROBE=""
+}
+if echo "$_PROBE" | grep -q "Missing credentials"; then
+	log_message "ERROR — litellm is up but running without injected secrets (Missing credentials)."
+	log_message "this happens when litellm was started outside an authenticated op run session."
+	die "fix — pkill -f 'litellm --config' && rerun compass.sh from an authenticated interactive shell."
+fi
+
+# ── litellm silent-degradation check (unconditional) ───────────────────────
+# Runs even when compass.sh did not start litellm this invocation (port was
+# already up), because a process can pass port_open + the secret-injection
+# probe above while its DB connection pool is stuck — /v1/models is the only
+# endpoint that actually exercises the auth DB. Discovered in production:
+# litellm stayed "up" for hours serving 503 no_db_connection on every request.
+# Runs after the secret-injection probe (not before) so a freshly-started
+# litellm has already been proven up on its port and given time to warm up
+# its DB pool — otherwise this check can fire mid-warmup and log a false
+# "possible stuck DB connection" warning on every fresh start.
+if port_open "$LITELLM_PORT" && [[ -n "${LITELLM_MASTER_KEY:-}" ]]; then
+	_models_resp=$(curl -s -m 5 "http://localhost:$LITELLM_PORT/v1/models" \
+		-H "Authorization: Bearer $LITELLM_MASTER_KEY" 2>/dev/null)
+	if ! echo "$_models_resp" | grep -q '"data"[[:space:]]*:[[:space:]]*\['; then
+		# Truncate before logging — the response body is server-controlled and
+		# could echo back header/auth context in an error payload; cap it so a
+		# malformed or unexpectedly verbose error never dumps sensitive content
+		# into TNE_LOG_DIR in full.
+		_models_resp_trunc="${_models_resp:0:200}"
+		log_warning "litellm /v1/models did not return a valid model list — possible stuck DB connection: $_models_resp_trunc"
+	fi
+fi
+
+# ── Launch harness, if invoked with any flags/args (batch -p or interactive) ──
+if [[ "$INVOKED_WITH_ARGS" -eq 1 ]]; then
+	_BINARY="$HARNESS"
+	if [[ -n "$LLM_CLI_CFG" && -f "$LLM_CLI_CFG" ]] && command -v python3 >/dev/null 2>&1; then
+		_RESOLVED=$(python3 -c "
+import yaml
+cfg = yaml.safe_load(open('$LLM_CLI_CFG'))
+b = cfg.get('binaries', {}).get('$HARNESS')
+print(b['cmd_template'][0] if b else '')
+" 2>/dev/null)
+		[[ -n "$_RESOLVED" ]] && _BINARY="$_RESOLVED"
+	fi
+	command -v "$_BINARY" >/dev/null 2>&1 || die "harness '$HARNESS' (binary '$_BINARY') not found on PATH"
+
+	export ANTHROPIC_BASE_URL="http://localhost:$LITELLM_PORT"
+	export ANTHROPIC_API_KEY="$LITELLM_MASTER_KEY"
+	[[ -n "$PROVIDER" ]] && export TNE_ACTIVE_PROVIDER="$PROVIDER"
+	if [[ -n "$PROVIDER" && "$HARNESS" == "claude" ]]; then
+		set -- --model "$PROVIDER" "$@"
+	fi
+	log_verbose "exec $_BINARY $*"
+	exec "$_BINARY" "$@"
+fi
