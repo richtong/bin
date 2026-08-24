@@ -121,10 +121,11 @@ done
 if [[ -n "$LOCAL_INFERENCE_CFG" && -f "$LOCAL_INFERENCE_CFG" && -f "$LITELLM_CFG" ]]; then
 	_LMS_PORT=$(awk '/^  primary:/{f=1} f&&/port:/{print $2; exit}' "$LOCAL_INFERENCE_CFG")
 	_LLS_PORT=$(awk '/^  fallback:/{f=1} f&&/port:/{print $2; exit}' "$LOCAL_INFERENCE_CFG")
+	_LLS_ENABLED=$(awk '/^  fallback:/{f=1} f&&/enabled:/{print $2; exit}' "$LOCAL_INFERENCE_CFG")
 	if [[ -n "$_LMS_PORT" ]] && ! grep -q "localhost:${_LMS_PORT}" "$LITELLM_CFG"; then
 		log_warning "litellm config.yaml has no lms/* entry on port $_LMS_PORT (local-inference.yaml primary) — provider sync drift?"
 	fi
-	if [[ -n "$_LLS_PORT" ]] && ! grep -q "localhost:${_LLS_PORT}" "$LITELLM_CFG"; then
+	if [[ "$_LLS_ENABLED" != "false" ]] && [[ -n "$_LLS_PORT" ]] && ! grep -q "localhost:${_LLS_PORT}" "$LITELLM_CFG"; then
 		log_warning "litellm config.yaml has no lls/* entry on port $_LLS_PORT (local-inference.yaml fallback) — provider sync drift?"
 	fi
 fi

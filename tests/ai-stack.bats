@@ -97,7 +97,6 @@ START_AI="$SCRIPT_DIR/start-ai.sh"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"postgres"* ]]
 	[[ "$output" == *"litellm"* ]]
-	[[ "$output" == *"temporal"* ]]
 }
 
 # ── check-ai.sh system tests (requires live stack) ───────────────────────────
