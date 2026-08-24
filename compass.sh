@@ -52,9 +52,11 @@ LITELLM_DB="${LITELLM_DB:-litellm}"
 # Optional — only set by callers (e.g. a tne-plugins hook) that want compass.sh
 # to drift-check litellm config against a provider catalog / resolve a harness
 # binary by name. Unset by default: compass.sh has no hard dependency on any
-# plugin's installed config location.
+# plugin's installed config location. Exported so sync-model.sh (invoked as a
+# subprocess below) can gate lls/* registration on the same catalog.
 LOCAL_INFERENCE_CFG="${LOCAL_INFERENCE_CFG:-}"
 LLM_CLI_CFG="${LLM_CLI_CFG:-}"
+export LOCAL_INFERENCE_CFG LLM_CLI_CFG
 
 # ── Parse flags (r-cto-dev173-getopts-single-letter-flags) ────────────────────
 # -H harness  : which CLI binary to exec (default: claude). Resolved against
