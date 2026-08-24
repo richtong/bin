@@ -1562,7 +1562,7 @@ _sync_local_lls() {
 	local local_inference_cfg="${LOCAL_INFERENCE_CFG:-}"
 	if [[ -n "$local_inference_cfg" && -f "$local_inference_cfg" ]]; then
 		local fallback_enabled
-		fallback_enabled=$(awk '/^fallback:/{f=1;next} f&&/enabled:/{print $2;exit}' "$local_inference_cfg")
+		fallback_enabled=$(awk '/^  fallback:/{f=1;next} f&&/enabled:/{print $2;exit}' "$local_inference_cfg")
 		if [[ "$fallback_enabled" == "false" ]]; then
 			log_verbose "model-sync: lls/* fallback disabled via local-inference.yaml (fallback.enabled=false) — skipping registration"
 			return 0
