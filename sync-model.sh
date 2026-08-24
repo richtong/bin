@@ -1554,6 +1554,21 @@ _sync_local_lls() {
 	echo "==> Removing old lls/* entries from $LITELLM_CFG"
 	yq -i 'del(.model_list[] | select(.model_name | test("^lls/")))' "$LITELLM_CFG"
 
+	# Optional — only set by callers (e.g. a tne-plugins hook) that want
+	# lls/* registration gated against a provider catalog's fallback.enabled
+	# flag. Unset by default: sync-model.sh has no hard dependency on any
+	# plugin's installed config location. Same soft-coupling pattern as
+	# compass.sh's LOCAL_INFERENCE_CFG drift-check.
+	local local_inference_cfg="${LOCAL_INFERENCE_CFG:-}"
+	if [[ -n "$local_inference_cfg" && -f "$local_inference_cfg" ]]; then
+		local fallback_enabled
+		fallback_enabled=$(awk '/^fallback:/{f=1;next} f&&/enabled:/{print $2;exit}' "$local_inference_cfg")
+		if [[ "$fallback_enabled" == "false" ]]; then
+			log_verbose "model-sync: lls/* fallback disabled via local-inference.yaml (fallback.enabled=false) — skipping registration"
+			return 0
+		fi
+	fi
+
 	echo "==> Discovering GGUF models via lms ls --json (sorted largest → smallest)"
 	local lls_index="/tmp/lls-index-$$.tsv"
 	lms ls --json 2>/dev/null |
