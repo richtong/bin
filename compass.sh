@@ -271,7 +271,18 @@ if port_open "$LITELLM_PORT" && [[ -n "${LITELLM_MASTER_KEY:-}" ]]; then
 		# malformed or unexpectedly verbose error never dumps sensitive content
 		# into TNE_LOG_DIR in full.
 		_models_resp_trunc="${_models_resp:0:200}"
-		log_warning "litellm /v1/models did not return a valid model list — possible stuck DB connection: $_models_resp_trunc"
+		if echo "$_models_resp" | grep -qi "no_db_connection\|No connected db"; then
+			# Specific root cause seen in production: general_settings.master_key /
+			# .database_url were missing from config.yaml, so litellm never wired
+			# env DATABASE_URL/LITELLM_MASTER_KEY into its Prisma client — every
+			# request (including /v1/models) fell through to DB-backed virtual-key
+			# auth with no DB connected. Fixed by install-litellm.sh writing both
+			# keys as os.environ/ refs; this branch catches the case where an
+			# existing config.yaml predates that fix and needs re-running install.
+			log_warning "litellm DB not connected — re-run install-litellm.sh to wire general_settings.master_key/database_url (os.environ/ refs), then pkill -f 'litellm --config' && rerun compass.sh: $_models_resp_trunc"
+		else
+			log_warning "litellm /v1/models did not return a valid model list — possible stuck DB connection: $_models_resp_trunc"
+		fi
 	fi
 fi
 

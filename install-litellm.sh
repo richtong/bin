@@ -94,6 +94,14 @@ fi
 
 config_set_yaml "$LITELLM_CFG" '.general_settings' '{}'
 config_set_yaml "$LITELLM_CFG" '.general_settings.port' "${LITELLM_PORT:-4000}"
+# master_key/database_url must be wired via os.environ/ refs in the yaml itself —
+# a bare `export DATABASE_URL=...` before launch does not enable litellm's DB-backed
+# key auth. Without master_key resolved, every request (incl. /v1/models) falls
+# through to DB-backed virtual-key auth, which then fails with "No connected db"
+# once Prisma was never initialized either. Discovered in production: litellm
+# stayed "up" and serving /v1/models fine but 400'd every /v1/chat/completions call.
+config_set_yaml "$LITELLM_CFG" '.general_settings.master_key' '"os.environ/LITELLM_MASTER_KEY"'
+config_set_yaml "$LITELLM_CFG" '.general_settings.database_url' '"os.environ/DATABASE_URL"'
 config_set_yaml "$LITELLM_CFG" '.litellm_settings.forward_client_headers_to_llm_api' 'true'
 config_set_yaml "$LITELLM_CFG" '.litellm_settings.drop_params' 'true'
 config_set_yaml "$LITELLM_CFG" '.litellm_settings.success_callback[0]' '"mlflow"'
