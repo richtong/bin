@@ -1,0 +1,30 @@
+# Benchmark-informed tier hints for sync-model.sh (r-cai-fleet120-no-tech-debt
+# follow-up to the qwen3.8-vs-3.5 version-sort bug: sync-model.sh's live API
+# discovery + keyword/numeric-sort picker answers "what's available", not
+# "what's actually good" — this file is where a benchmark-driven judgment
+# call (currently: p-cto5-rank-ccr-models) can override that picker for a
+# specific provider+tier when it has fresh evidence.
+#
+# sync-model.sh reads this file FIRST for each provider/tier it resolves.
+# A hint is used only if:
+#   1. benchmarked_at is within MODEL_TIERS_HINT_TTL_DAYS (default: see
+#      sync-model.sh), AND
+#   2. `model` still appears in that provider's live /models response for
+#      this run (a hint pointing at a deprecated/removed model is ignored
+#      and logged, never silently pinned forever).
+# Otherwise sync-model.sh falls back to its existing keyword + _pick_newest
+# heuristic — this file is an optional accelerant, never a hard dependency.
+#
+# Written by p-cto5-rank-ccr-models (tne-plugins) after its normal
+# benchmark-research + human-approval flow, restricted to provider keys
+# that already appear in sync-model.sh's PROVIDERS list. Never hand-edit
+# the generated entries below this line without also updating
+# benchmarked_at + rationale — a stale entry with a fresh timestamp is
+# worse than no entry at all.
+
+# Example (remove once p-cto5 has written real entries):
+# qwen:
+#   std:
+#     model: qwen3.8-a3b-instruct
+#     benchmarked_at: 2026-08-27
+#     rationale: "SWE-bench Verified 61.2 vs qwen3.5's 54.8 (source: p-cto5 2026-08-27 run)"

@@ -60,6 +60,8 @@ PROVIDERS="${PROVIDERS:-claude-haiku,claude-sonnet,claude-opus,claude-fable,gemi
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
 TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
+MODEL_TIERS_FILE="${MODEL_TIERS_FILE:-$SCRIPT_DIR/model-tiers.yaml}" # p-cto5 benchmark hints — see file header
+MODEL_TIERS_HINT_TTL_DAYS="${MODEL_TIERS_HINT_TTL_DAYS:-45}"         # stale hints are ignored, not just deprioritized
 
 # ── local-provider scope + download flags (new in sync-model.sh) ──────────────
 LOCAL_ONLY="${LOCAL_ONLY:-false}"         # -L: skip cloud sync, run local providers only
@@ -269,6 +271,50 @@ lines = [l for l in sys.stdin.read().splitlines() if l.strip()]
 if lines:
     print(max(lines, key=version_key))
 '
+}
+
+# ── Benchmark-informed tier hint lookup (model-tiers.yaml) ────────────────────
+# Optional accelerant over the keyword/_pick_newest heuristic: if
+# p-cto5-rank-ccr-models has recently benchmarked a provider+tier and the
+# picked model is still live, prefer its judgment. Never a hard dependency —
+# callers must still fall back to the heuristic on any miss (stale hint,
+# provider/tier not covered, file absent, or the hinted model has since
+# disappeared from the provider's live list).
+_tier_hint() {
+	local key_name="$1" tier="$2" model_ids="$3"
+	[[ -f "$MODEL_TIERS_FILE" ]] || return 1
+
+	local hinted benchmarked_at
+	hinted=$(yq ".${key_name}.${tier}.model // \"\"" "$MODEL_TIERS_FILE" 2>/dev/null)
+	[[ -z "$hinted" || "$hinted" == "null" ]] && return 1
+	benchmarked_at=$(yq ".${key_name}.${tier}.benchmarked_at // \"\"" "$MODEL_TIERS_FILE" 2>/dev/null)
+
+	# TTL check — a hint older than MODEL_TIERS_HINT_TTL_DAYS is ignored so a
+	# p-cto5 run that never happens again doesn't pin a pick forever.
+	if [[ -n "$benchmarked_at" && "$benchmarked_at" != "null" ]]; then
+		local age_days
+		age_days=$(python3 -c "
+import sys
+from datetime import date
+try:
+    y, m, d = (int(x) for x in '$benchmarked_at'.split('-'))
+    print((date.today() - date(y, m, d)).days)
+except Exception:
+    print(999999)
+" 2>/dev/null) || age_days=999999
+		if ((age_days > MODEL_TIERS_HINT_TTL_DAYS)); then
+			log_verbose "model-sync: $key_name.$tier hint stale (${age_days}d old) — ignoring"
+			return 1
+		fi
+	fi
+
+	# Liveness check — never trust a hint the provider no longer serves.
+	if [[ -n "$model_ids" ]] && ! echo "$model_ids" | grep -qxF "$hinted"; then
+		log_verbose "model-sync: $key_name.$tier hint '$hinted' no longer live — ignoring"
+		return 1
+	fi
+
+	echo "$hinted"
 }
 
 # ── Cloud-provider sync (unchanged from litellm-sync.sh, wrapped in a function
@@ -541,7 +587,21 @@ for m in data.get('models', []):
 				local chosen="$def"
 				local source="default"
 
-				if [[ -n "$model_ids" ]]; then
+				# Benchmark hint (model-tiers.yaml) takes precedence over the
+				# keyword/_pick_newest heuristic when fresh and still live —
+				# only applies to canonical tiers (section="tiers.<name>"),
+				# not attributes[N] entries, since model-tiers.yaml is keyed
+				# by tier name.
+				if [[ "$section" == tiers.* ]]; then
+					local hint
+					hint=$(_tier_hint "$key_name" "${section#tiers.}" "$model_ids") || true
+					if [[ -n "$hint" ]]; then
+						chosen="$hint"
+						source="p-cto5-hint"
+					fi
+				fi
+
+				if [[ "$source" != "p-cto5-hint" && -n "$model_ids" ]]; then
 					local candidates="$model_ids"
 					if [[ -n "$keyword" && "$keyword" != "null" ]]; then
 						# keyword filter: substring match (case-insensitive)
