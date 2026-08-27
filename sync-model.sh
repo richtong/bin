@@ -246,6 +246,31 @@ if ! command -v yq >/dev/null 2>&1; then
 	exit 1
 fi
 
+# ── Newest-candidate picker (r-cai-fleet120-no-tech-debt: replaces a
+#    lexicographic `sort | tail -1`, which silently mis-picks the moment a
+#    provider ships a two-digit minor version, e.g. "qwen3.10" < "qwen3.8"
+#    as plain strings). Not using `sort -V` because macOS ships BSD sort,
+#    which has no -V flag (that's GNU-only) — assuming it would work here
+#    would break on every dev machine. Not using a semver library either:
+#    provider model IDs aren't strict MAJOR.MINOR.PATCH (e.g.
+#    "qwen3.8-a3b-instruct-2508", "gemini-2.5-flash-preview-09-2025"), so a
+#    real semver parser would just fail to parse most of them. Instead,
+#    extract every digit run per candidate and compare as a tuple of ints —
+#    correct for the actual "pick the newest" question without requiring
+#    the IDs to conform to any versioning spec.
+_pick_newest() {
+	python3 -c '
+import sys, re
+
+def version_key(line):
+    return ([int(n) for n in re.findall(r"\d+", line)], line)
+
+lines = [l for l in sys.stdin.read().splitlines() if l.strip()]
+if lines:
+    print(max(lines, key=version_key))
+'
+}
+
 # ── Cloud-provider sync (unchanged from litellm-sync.sh, wrapped in a function
 #    so -L/--local can skip it entirely) ───────────────────────────────────────
 _sync_cloud_providers() {
@@ -268,7 +293,7 @@ _sync_cloud_providers() {
 		local id
 		id=$(curl -sf --max-time 5 "$url" -H "Authorization: Bearer $key" |
 			python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null |
-			grep -E "$pattern" | sort | tail -1) || return 1
+			grep -E "$pattern" | _pick_newest) || return 1
 		[[ -n "$id" ]] && echo "$id" || return 1
 	}
 
@@ -282,7 +307,7 @@ _sync_cloud_providers() {
 			-H "x-api-key: $key" \
 			-H "anthropic-version: 2023-06-01" |
 			python3 -c "import sys,json; d=json.load(sys.stdin); [print(m['id']) for m in d.get('models', d.get('data',[]))]" 2>/dev/null |
-			grep -E "$pattern" | sort | tail -1) || return 1
+			grep -E "$pattern" | _pick_newest) || return 1
 		[[ -n "$id" ]] && echo "$id" || return 1
 	}
 
@@ -531,11 +556,11 @@ for m in data.get('models', []):
 					# ":free" models are subject to provider data-retention/training
 					# policies that 404 under a restrictive account privacy setting;
 					# ":batch" is an async-only endpoint unusable for sync chat calls.
-					# `sort | tail -1` below would otherwise prefer these, since ":"
-					# sorts after the bare model id.
+					# _pick_newest below would otherwise prefer these, since their
+					# numeric digit runs can outrank the bare model id's.
 					candidates=$(echo "$candidates" | grep -v ':[a-z]*$' || true)
 					local matched
-					matched=$(echo "$candidates" | sort | tail -1) || true
+					matched=$(echo "$candidates" | _pick_newest) || true
 					if [[ -n "$matched" ]]; then
 						chosen="$matched"
 						source="keyword"
