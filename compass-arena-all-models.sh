@@ -46,6 +46,13 @@ while IFS= read -r model; do
 		RESULTS=$(echo "$RESULTS" | jq --arg m "$model" '. + [{model:$m, verdict:"skip", reason:"image model"}]')
 		continue
 	}
+	# lls/* (local llama-server GGUF fallbacks on :8081) aren't part of the
+	# standard stack compass.sh starts — only lms/* (LM Studio) is. Skip
+	# rather than fail so this test doesn't flap when llama-server isn't up.
+	[[ "$model" == lls/* ]] && {
+		RESULTS=$(echo "$RESULTS" | jq --arg m "$model" '. + [{model:$m, verdict:"skip", reason:"lls/* not part of standard stack"}]')
+		continue
+	}
 	RESPONSE=$(curl -sS -m 20 -w '\n{"http_status":%{http_code}}' \
 		-X POST "$BASE_URL/v1/chat/completions" \
 		-H "Authorization: Bearer $LITELLM_MASTER_KEY" \
