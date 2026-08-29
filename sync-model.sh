@@ -771,6 +771,72 @@ for m in data.get('models', []):
 	_m=$(_discover_model_anthropic "$_GLM_URL" Z_AI_PLAN_KEY "^glm-[0-9]+\.[0-9]+$") && _GLM="$_m" && log_verbose "model-sync: glm=$_GLM (pattern)"
 	_m=$(_discover_model_anthropic "$_GLM_URL" Z_AI_PLAN_KEY "^glm-[0-9].*-flash$") && _GLM_FLASH="$_m" && log_verbose "model-sync: glm-flash=$_GLM_FLASH (pattern)"
 
+	# SambaNova: fast-inference platform for open-weight models — its value is
+	# speed, not a novel model. Runs last (after every other provider above has
+	# resolved) and cross-references their picks: if SambaNova happens to serve
+	# the same open-weight family another provider already selected as its
+	# strongest model this run, route that family through SambaNova's faster
+	# endpoint instead of picking from SambaNova's catalog in isolation.
+	_SAMBANOVA_URL="https://api.sambanova.ai/v1/models"
+	_SAMBANOVA="Meta-Llama-3.3-70B-Instruct" # last-resort static default
+	# SambaNova's own API returns no created/date field (confirmed: sn_metadata
+	# is always {}), and vendor version numbers aren't comparable across
+	# families (MiniMax "M3" vs DeepSeek "V3.2" use unrelated schemes, so
+	# _pick_newest's digit-tuple comparison is meaningless between them). So
+	# "latest" here is tracked by OUR OWN observation history instead: the
+	# first sync run that ever sees a given model id timestamps it in
+	# MODEL_FIRST_SEEN, and later runs treat the most-recently-first-seen
+	# candidate as the newest release.
+	_MODEL_FIRST_SEEN="${MODEL_FIRST_SEEN:-$HOME/.config/litellm/model-first-seen.json}"
+	if [[ -n "${SAMBANOVA_API_KEY:-}" ]]; then
+		_sambanova_ids=$(curl -sf --max-time 5 "$_SAMBANOVA_URL" -H "Authorization: Bearer $SAMBANOVA_API_KEY" |
+			python3 -c "import sys,json; [print(m['id']) for m in json.load(sys.stdin).get('data',[])]" 2>/dev/null) || true
+		# Always exclude ":<variant>" suffixed ids, same rationale as the
+		# keyword-tier resolver above.
+		_sambanova_ids=$(echo "$_sambanova_ids" | grep -v ':[a-z]*$' || true)
+		if [[ -n "$_sambanova_ids" ]]; then
+			mkdir -p "$(dirname "$_MODEL_FIRST_SEEN")"
+			[[ -f "$_MODEL_FIRST_SEEN" ]] || echo '{}' >"$_MODEL_FIRST_SEEN"
+			_now_iso=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+			SAMBANOVA_IDS="$_sambanova_ids" MODEL_FIRST_SEEN_PATH="$_MODEL_FIRST_SEEN" NOW_ISO="$_now_iso" python3 -c "
+import json, os
+path = os.environ['MODEL_FIRST_SEEN_PATH']
+now = os.environ['NOW_ISO']
+ids = os.environ['SAMBANOVA_IDS'].strip().splitlines()
+with open(path) as f:
+    seen = json.load(f)
+changed = False
+for mid in ids:
+    mid = mid.strip()
+    if mid and mid not in seen:
+        seen[mid] = now
+        changed = True
+if changed:
+    with open(path, 'w') as f:
+        json.dump(seen, f, indent=2, sort_keys=True)
+"
+			# Open-weight families already resolved by other providers this run.
+			_open_family_keywords=(deepseek minimax qwen kimi glm)
+			_sambanova_candidates=""
+			for _fam in "${_open_family_keywords[@]}"; do
+				_match=$(echo "$_sambanova_ids" | grep -i "$_fam" || true)
+				[[ -n "$_match" ]] && _sambanova_candidates="${_sambanova_candidates}${_sambanova_candidates:+$'\n'}${_match}"
+			done
+			if [[ -n "$_sambanova_candidates" ]]; then
+				_m=$(echo "$_sambanova_candidates" | sort -u | MODEL_FIRST_SEEN_PATH="$_MODEL_FIRST_SEEN" python3 -c "
+import json, os, sys
+path = os.environ['MODEL_FIRST_SEEN_PATH']
+with open(path) as f:
+    seen = json.load(f)
+ids = [l.strip() for l in sys.stdin if l.strip()]
+ids.sort(key=lambda i: (seen.get(i, ''), i))
+print(ids[-1] if ids else '')
+") || true
+				[[ -n "$_m" ]] && _SAMBANOVA="$_m" && log_verbose "model-sync: sambanova=$_SAMBANOVA (cross-referenced open model, latest first-seen)"
+			fi
+		fi
+	fi
+
 	if [[ "$MODE" == "list" ]]; then
 		echo "==> Provider model names (discovered or defaults)"
 		echo "  qwen-plus:  $_QWEN"
@@ -780,6 +846,7 @@ for m in data.get('models', []):
 		echo "  glm:        $_GLM"
 		echo "  glm-flash:  $_GLM_FLASH"
 		echo "  minimax:    $_MINIMAX"
+		echo "  sambanova:  $_SAMBANOVA"
 		echo "  gemini:     $_GEMINI"
 		echo ""
 
@@ -846,8 +913,9 @@ EOF
 		# codex: no anchor — all models sourced from CLIProxyAPI /v1/models in step 3
 		# DeepSeek: native Anthropic-compat API (PAYG, api.deepseek.com/anthropic). Separate from SambaNova.
 		[deepseek]='{"model_name":"deepseek-v3","litellm_params":{"model":"anthropic/deepseek-chat","api_base":"https://api.deepseek.com/anthropic","api_key":"os.environ/DEEPSEEK_API_KEY"}}'
-		# SambaNova: fast inference for open models — separate provider, not a DeepSeek alias
-		[sambanova]='{"model_name":"sambanova-llama","litellm_params":{"model":"sambanova/Meta-Llama-3.3-70B-Instruct","api_key":"os.environ/SAMBANOVA_API_KEY"}}'
+		# SambaNova: fast inference for open models — separate provider, not a DeepSeek alias.
+		# Model is dynamically discovered above (cross-referenced against other open-weight picks).
+		[sambanova]="{\"model_name\":\"sambanova-${_SAMBANOVA,,}\",\"litellm_params\":{\"model\":\"sambanova/${_SAMBANOVA}\",\"api_key\":\"os.environ/SAMBANOVA_API_KEY\"}}"
 	)
 	# Z.ai has no flash-tier models; only add glm-flash if discovery found one
 	[[ -n "$_GLM_FLASH" ]] && _LITELLM_PROVIDERS["glm-flash"]="{\"model_name\":\"glm-flash\",\"litellm_params\":{\"model\":\"anthropic/${_GLM_FLASH}\",\"api_base\":\"https://api.z.ai/api/anthropic\",\"api_key\":\"os.environ/Z_AI_PLAN_KEY\"}}"
