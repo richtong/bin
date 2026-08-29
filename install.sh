@@ -490,8 +490,8 @@ if in_os mac; then cask_install brave-browser signal wechat whatsapp; fi
 "$SCRIPT_DIR/install-ai.sh"
 
 # ── Health check: verify the full AI stack after install ──────────────────────
-log_verbose "Running AI stack health check (check-ai.sh --unit --system)"
-"$SCRIPT_DIR/check-ai.sh" --unit --system || log_warning "check-ai.sh reported issues — review output above"
+log_verbose "Running AI stack health check (compass.sh --status)"
+"$SCRIPT_DIR/compass.sh" --status || log_warning "compass.sh --status reported issues — review output above"
 
 "$SCRIPT_DIR/install-messaging.sh"
 "$SCRIPT_DIR/install-pomodoro.sh"

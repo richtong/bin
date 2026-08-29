@@ -53,6 +53,21 @@ POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 	[ "$status" -eq 0 ]
 }
 
+# bats test_tags=unit
+@test "compass.sh --status exits 0 and lists known services" {
+	run "$COMPASS" --status
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"postgres"* ]]
+	[[ "$output" == *"litellm"* ]]
+	[[ "$output" == *"redis"* ]]
+}
+
+# bats test_tags=unit
+@test "compass.sh --stop exits 0" {
+	run "$COMPASS" --stop
+	[ "$status" -eq 0 ]
+}
+
 # ── system: requires live backends already up ────────────────────────────────
 
 # Harness resolution (line ~301) only runs after the full stack-startup path

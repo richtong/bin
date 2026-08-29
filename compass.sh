@@ -38,8 +38,15 @@ TNE_LOG_DIR="${TNE_LOG_DIR:-$HOME/ws/logs}"
 TNE_DB_DIR="${TNE_DB_DIR:-$HOME/ws/db}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
+POSTGRES_PORT="${POSTGRES_PORT:-5432}"
+REDIS_PORT="${REDIS_PORT:-6379}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
+ROUTELLM_PORT="${ROUTELLM_PORT:-6060}"
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
+START_MLFLOW="${START_MLFLOW:-$SCRIPT_DIR/start-mlflow.sh}"
+START_POSTGRES="${START_POSTGRES:-$SCRIPT_DIR/start-postgres.sh}"
+START_REDIS="${START_REDIS:-$SCRIPT_DIR/start-redis.sh}"
+START_CLIPROXYAPI="${START_CLIPROXYAPI:-$SCRIPT_DIR/start-cliproxyapi.sh}"
 
 # Sensing contract for downstream skills/hooks (inherited by every subprocess
 # compass.sh execs into, e.g. the Claude Code harness and anything it spawns):
@@ -66,6 +73,48 @@ export LOCAL_INFERENCE_CFG LLM_CLI_CFG
 #               as `--model provider`.
 # Everything after the flags (or after a literal `--`) is passed verbatim to
 # the resolved harness binary — this is what lets `-p` reach claude untouched.
+# port_status LABEL PORT — one line of a --status table, ✓/✗ by TCP port.
+port_status() {
+	local label="$1" port="$2"
+	if port_open "$port"; then
+		echo "  ✓ $label :$port"
+	else
+		echo "  ✗ $label :$port"
+	fi
+}
+
+do_status() {
+	echo "compass.sh backend status:"
+	port_status mlflow "$MLFLOW_PORT"
+	port_status postgres "$POSTGRES_PORT"
+	port_status redis "$REDIS_PORT"
+	port_status litellm "$LITELLM_PORT"
+	port_status cliproxyapi "$CLIPROXYAPI_PORT"
+	port_status routellm "$ROUTELLM_PORT"
+}
+
+# do_stop — kill compass-managed sidecars by port. postgres/redis are left
+# running under brew services (same as start-ai.sh's do_stop) since they are
+# shared, launchd-managed daemons, not compass-owned processes.
+do_stop() {
+	echo "Stopping compass.sh sidecars..."
+	for port in "$MLFLOW_PORT" "$LITELLM_PORT" "$CLIPROXYAPI_PORT" "$ROUTELLM_PORT"; do
+		lsof -ti :"$port" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
+	done
+	echo "  ✓ sidecars stopped (postgres/redis remain managed by brew services)"
+}
+
+case "${1:-}" in
+--status)
+	do_status
+	exit 0
+	;;
+--stop)
+	do_stop
+	exit 0
+	;;
+esac
+
 HARNESS="claude"
 PROVIDER=""
 INVOKED_WITH_ARGS=0
@@ -138,21 +187,15 @@ mkdir -p "$TNE_LOG_DIR" "$TNE_DB_DIR"
 _START_MLFLOW=0
 if ! port_open "$MLFLOW_PORT"; then
 	_START_MLFLOW=1
-	MLFLOW_DIR="$TNE_DB_DIR/mlflow"
-	mkdir -p "$MLFLOW_DIR/artifacts"
-	_mlflow=$(command -v mlflow 2>/dev/null || echo "uvx mlflow")
 	log_message "Starting mlflow..."
-	setsid bash -c "
-        $_mlflow server \
-            --host 127.0.0.1 --port $MLFLOW_PORT \
-            --backend-store-uri sqlite:///$MLFLOW_DIR/mlflow.db \
-            --default-artifact-root $MLFLOW_DIR/artifacts \
-            </dev/null >>$TNE_LOG_DIR/mlflow.log 2>&1
-    " &>/dev/null &
+	setsid bash -c "'$START_MLFLOW' &>>'$TNE_LOG_DIR/mlflow.log'" &>/dev/null &
 fi
 
-# ── postgres (brew service — idempotent) ──────────────────────────────────────
-brew services start postgresql@17 2>/dev/null || brew services start postgresql 2>/dev/null || true
+# ── postgres (brew service — idempotent, delegated) ────────────────────────────
+"$START_POSTGRES" || log_warning "start-postgres.sh reported issues"
+
+# ── redis (brew service — idempotent, delegated) ───────────────────────────────
+"$START_REDIS" || log_warning "start-redis.sh reported issues"
 
 # ── model sync (non-fatal, optional) ───────────────────────────────────────────
 # Resolves/refreshes litellm's model_list from provider catalogs before litellm
@@ -192,15 +235,8 @@ fi
 _START_CLIPROXYAPI=0
 if ! port_open "$CLIPROXYAPI_PORT" && command -v cliproxyapi >/dev/null 2>&1; then
 	_START_CLIPROXYAPI=1
-	_cfg="$HOME/.config/cliproxyapi/config.yaml"
-	if [[ ! -f "$_cfg" ]]; then
-		mkdir -p "$(dirname "$_cfg")"
-		cp /opt/homebrew/etc/cliproxyapi.conf "$_cfg" 2>/dev/null || true
-	fi
-	chmod 600 "$HOME/.cli-proxy-api"/*.json 2>/dev/null || true
 	log_message "Starting cliproxyapi..."
-	setsid bash -c "cliproxyapi -config $_cfg \
-        </dev/null >>$TNE_LOG_DIR/cliproxyapi.log 2>&1" &>/dev/null &
+	setsid bash -c "'$START_CLIPROXYAPI' &>>'$TNE_LOG_DIR/cliproxyapi.log'" &>/dev/null &
 fi
 
 # ── Wait for just-started services in parallel ──────────────────────────────
