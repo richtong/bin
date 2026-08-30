@@ -42,6 +42,7 @@ POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 REDIS_PORT="${REDIS_PORT:-6379}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
 ROUTELLM_PORT="${ROUTELLM_PORT:-6060}"
+LMS_PORT="${LMS_PORT:-1234}"
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 START_MLFLOW="${START_MLFLOW:-$SCRIPT_DIR/start-mlflow.sh}"
 START_POSTGRES="${START_POSTGRES:-$SCRIPT_DIR/start-postgres.sh}"
@@ -54,7 +55,7 @@ START_CLIPROXYAPI="${START_CLIPROXYAPI:-$SCRIPT_DIR/start-cliproxyapi.sh}"
 # directly to Anthropic's API. COMPASS_ACTIVE=1 => backend stack is up at
 # these ports; route through it instead of guessing/hardcoding ports.
 export COMPASS_ACTIVE=1
-export LITELLM_PORT MLFLOW_PORT CLIPROXYAPI_PORT
+export LITELLM_PORT MLFLOW_PORT CLIPROXYAPI_PORT LMS_PORT
 LITELLM_DB="${LITELLM_DB:-litellm}"
 # Optional — only set by callers (e.g. a tne-plugins hook) that want compass.sh
 # to drift-check litellm config against a provider catalog / resolve a harness
@@ -91,6 +92,7 @@ do_status() {
 	port_status litellm "$LITELLM_PORT"
 	port_status cliproxyapi "$CLIPROXYAPI_PORT"
 	port_status routellm "$ROUTELLM_PORT"
+	port_status lms-server "$LMS_PORT"
 }
 
 # do_stop — kill compass-managed sidecars by port. postgres/redis are left
@@ -101,6 +103,9 @@ do_stop() {
 	for port in "$MLFLOW_PORT" "$LITELLM_PORT" "$CLIPROXYAPI_PORT" "$ROUTELLM_PORT"; do
 		lsof -ti :"$port" -sTCP:LISTEN 2>/dev/null | xargs kill 2>/dev/null || true
 	done
+	if command -v lms >/dev/null 2>&1; then
+		lms server stop &>/dev/null || true
+	fi
 	echo "  ✓ sidecars stopped (postgres/redis remain managed by brew services)"
 }
 
@@ -191,6 +196,14 @@ if ! port_open "$MLFLOW_PORT"; then
 	setsid bash -c "'$START_MLFLOW' &>>'$TNE_LOG_DIR/mlflow.log'" &>/dev/null &
 fi
 
+# ── lms-server (LM Studio local inference server) ──────────────────────────────
+_START_LMS=0
+if ! port_open "$LMS_PORT" && command -v lms >/dev/null 2>&1; then
+	_START_LMS=1
+	log_message "Starting lms-server..."
+	"$SCRIPT_DIR/start-lms-server.sh" &>/dev/null &
+fi
+
 # ── postgres (brew service — idempotent, delegated) ────────────────────────────
 "$START_POSTGRES" || log_warning "start-postgres.sh reported issues"
 
@@ -247,6 +260,10 @@ fi
 _HEALTH_PIDS=()
 [[ "$_START_MLFLOW" -eq 1 ]] && {
 	wait_healthy "http://localhost:$MLFLOW_PORT" mlflow &
+	_HEALTH_PIDS+=("$!")
+}
+[[ "$_START_LMS" -eq 1 ]] && {
+	wait_healthy "http://localhost:$LMS_PORT/v1/models" lms-server 10 true &
 	_HEALTH_PIDS+=("$!")
 }
 [[ "$_START_LITELLM" -eq 1 ]] && {
