@@ -62,6 +62,10 @@ SCRIPT_DIR=${SCRIPT_DIR:=$_REAL_SCRIPT_DIR}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
+# LM Studio's server requires a Bearer token (any non-empty string — not
+# validated); default it here so discover_all's bearer-auth curl succeeds
+# even when this script runs standalone, outside start-litellm.sh's export.
+export LM_STUDIO_API_TOKEN="${LM_STUDIO_API_TOKEN:-lm-studio}"
 export FLAGS="${FLAGS:-""}"
 
 MODE="${MODE:-sync}"                                                     # sync | list | force
