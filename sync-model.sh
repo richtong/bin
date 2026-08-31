@@ -1870,4 +1870,4 @@ fi
 _sync_local_providers
 
 log_verbose "model-sync: sync complete"
-echo "→ Restart LiteLLM to activate new entries: launchctl kickstart -k gui/\$(id -u)/ai.tne.litellm"
+echo "→ Restart LiteLLM to activate new entries: pkill -f 'litellm --config' && \"\$(dirname \"\${BASH_SOURCE[0]}\")/compass.sh\""
