@@ -48,6 +48,10 @@
 ## @returns 0 on success
 #
 set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
+if ((BASH_VERSINFO[0] < 5)); then
+	echo "$SCRIPTNAME: requires bash 5.0+ (found ${BASH_VERSION}) — macOS system /bin/bash is 3.2; install via 'brew install bash'" >&2
+	exit 1
+fi
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
