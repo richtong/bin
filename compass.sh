@@ -43,6 +43,14 @@ REDIS_PORT="${REDIS_PORT:-6379}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
 ROUTELLM_PORT="${ROUTELLM_PORT:-6060}"
 LMS_PORT="${LMS_PORT:-1234}"
+ROUTELLM_CFG="${ROUTELLM_CFG:-$HOME/.config/routellm/config.yaml}"
+ROUTELLM_ROUTER="${ROUTELLM_ROUTER:-bert}"
+# routellm's strong/weak model names need an explicit provider prefix (openai/)
+# since they're proxied through LiteLLM's own OpenAI-compatible /v1 endpoint —
+# without a prefix LiteLLM's get_llm_provider() can't infer a provider for
+# arbitrary aliases like "kimi-k2.6" and raises BadRequestError.
+ROUTELLM_STRONG_MODEL="${ROUTELLM_STRONG_MODEL:-openai/claude-sonnet-5}"
+ROUTELLM_WEAK_MODEL="${ROUTELLM_WEAK_MODEL:-openai/kimi-k2.6}"
 LITELLM_CFG="${LITELLM_CFG:-$HOME/.config/litellm/config.yaml}"
 START_MLFLOW="${START_MLFLOW:-$SCRIPT_DIR/start-mlflow.sh}"
 START_POSTGRES="${START_POSTGRES:-$SCRIPT_DIR/start-postgres.sh}"
@@ -55,7 +63,7 @@ START_CLIPROXYAPI="${START_CLIPROXYAPI:-$SCRIPT_DIR/start-cliproxyapi.sh}"
 # directly to Anthropic's API. COMPASS_ACTIVE=1 => backend stack is up at
 # these ports; route through it instead of guessing/hardcoding ports.
 export COMPASS_ACTIVE=1
-export LITELLM_PORT MLFLOW_PORT CLIPROXYAPI_PORT LMS_PORT
+export LITELLM_PORT MLFLOW_PORT CLIPROXYAPI_PORT LMS_PORT ROUTELLM_PORT
 LITELLM_DB="${LITELLM_DB:-litellm}"
 # Optional — only set by callers (e.g. a tne-plugins hook) that want compass.sh
 # to drift-check litellm config against a provider catalog / resolve a harness
@@ -252,6 +260,22 @@ if ! port_open "$CLIPROXYAPI_PORT" && command -v cliproxyapi >/dev/null 2>&1; th
 	setsid bash -c "'$START_CLIPROXYAPI' &>>'$TNE_LOG_DIR/cliproxyapi.log'" &>/dev/null &
 fi
 
+# ── routellm (difficulty-routing server; optional) ─────────────────────────────
+# Modular, like model-sync above: delegate to start-routellm.sh rather than
+# inlining its startup command here, so the routellm launch logic has exactly
+# one owner regardless of which entrypoint (compass.sh or start-ai.sh) runs it.
+_START_ROUTELLM=0
+ROUTELLM_START="${ROUTELLM_START:-$SCRIPT_DIR/start-routellm.sh}"
+if ! port_open "$ROUTELLM_PORT" && [[ -x "$ROUTELLM_START" ]]; then
+	_START_ROUTELLM=1
+	log_message "Starting routellm..."
+	# Backgrounded like mlflow/litellm/cliproxyapi above — start-routellm.sh
+	# blocks internally until healthy (up to 180s for a cold HF weights
+	# download), so run it out-of-line and let the health-wait section below
+	# poll the port instead of stalling compass.sh behind it.
+	setsid bash -c "$ROUTELLM_START ${VERBOSE:+-v} >>$TNE_LOG_DIR/routellm.log 2>&1" &>/dev/null &
+fi
+
 # ── Wait for just-started services in parallel ──────────────────────────────
 # Serializing these waits would add each service's full retry budget back to
 # back even though the launches above already ran concurrently via setsid —
@@ -272,6 +296,12 @@ _HEALTH_PIDS=()
 }
 [[ "$_START_CLIPROXYAPI" -eq 1 ]] && {
 	wait_healthy "http://localhost:$CLIPROXYAPI_PORT/v1/models" cliproxyapi 5 true &
+	_HEALTH_PIDS+=("$!")
+}
+[[ "$_START_ROUTELLM" -eq 1 ]] && {
+	# start-routellm.sh's own internal wait already covers the up-to-180s cold
+	# HF-weights-download case; this just confirms the port before proceeding.
+	wait_healthy "http://localhost:$ROUTELLM_PORT/health" routellm 180 true &
 	_HEALTH_PIDS+=("$!")
 }
 for _pid in "${_HEALTH_PIDS[@]:-}"; do
