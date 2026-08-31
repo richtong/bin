@@ -598,3 +598,89 @@ _run_with_verdict() {
 	[ "$status" -eq 0 ]
 	[ "$output" = "openai" ]
 }
+
+# ── self-start local backends ──────────────────────────────────────────────
+
+# bats test_tags=unit
+@test "cliproxyapi self-start: sync-model.sh invokes start-cliproxyapi.sh when the port is closed" {
+	# shellcheck disable=SC2030,SC2031  # each @test runs in its own bats subshell
+	export CLIPROXYAPI_KEY="mock-cliproxy-key"
+
+	MARKER="$TEST_TMP/cliproxyapi-started"
+	cat >"$MOCK_BIN/start-cliproxyapi.sh" <<-EOF
+		#!/usr/bin/env bash
+		touch "$MARKER"
+	EOF
+	chmod +x "$MOCK_BIN/start-cliproxyapi.sh"
+	export START_CLIPROXYAPI="$MOCK_BIN/start-cliproxyapi.sh"
+
+	cat >"$MOCK_BIN/nc" <<-'EOF'
+		#!/usr/bin/env bash
+		# Always report the port closed — proves sync-model.sh doesn't just
+		# skip cliproxyapi sync when it isn't already running.
+		exit 1
+	EOF
+	chmod +x "$MOCK_BIN/nc"
+
+	# Avoid a real 15s wait: the port never opens in this test (mock start
+	# script is a no-op), so the poll loop always runs to its cap.
+	cat >"$MOCK_BIN/sleep" <<-'EOF'
+		#!/usr/bin/env bash
+		exit 0
+	EOF
+	chmod +x "$MOCK_BIN/sleep"
+
+	run "$MODEL_SYNC" -n -v
+	[ "$status" -eq 0 ]
+	[ -e "$MARKER" ]
+}
+
+# bats test_tags=unit
+@test "Ollama discovery is skipped by default (OLLAMA_ENABLED unset)" {
+	LIB_DIR="$TEST_TMP/lib"
+	mkdir -p "$LIB_DIR"
+	cat >"$LIB_DIR/api-keys.yaml" <<-'EOF'
+		OLLAMA_BASE_URL:
+		  models_url: http://localhost:11434/v1/models
+		  models_auth: none
+		  litellm_model_prefix: "ollama/"
+		  litellm_name_prefix: "lls/"
+		  litellm_base: http://localhost:11434
+		  optional: true
+		  discover_all: true
+	EOF
+	export LIB_DIR
+
+	run "$MODEL_SYNC" -n -v
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"Ollama disabled by default"* ]]
+	[[ "$output" != *"OLLAMA_BASE_URL — not reachable, skipping"* ]]
+}
+
+# bats test_tags=unit
+@test "Ollama discovery runs when OLLAMA_ENABLED=true" {
+	LIB_DIR="$TEST_TMP/lib"
+	mkdir -p "$LIB_DIR"
+	cat >"$LIB_DIR/api-keys.yaml" <<-'EOF'
+		OLLAMA_BASE_URL:
+		  models_url: http://localhost:11434/v1/models
+		  models_auth: none
+		  litellm_model_prefix: "ollama/"
+		  litellm_name_prefix: "lls/"
+		  litellm_base: http://localhost:11434
+		  optional: true
+		  discover_all: true
+	EOF
+	export LIB_DIR
+	export OLLAMA_ENABLED=true
+
+	cat >"$MOCK_BIN/curl" <<-'EOF'
+		#!/usr/bin/env bash
+		exit 1
+	EOF
+	chmod +x "$MOCK_BIN/curl"
+
+	run "$MODEL_SYNC" -n -v
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"OLLAMA_BASE_URL — not reachable, skipping"* ]]
+}

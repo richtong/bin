@@ -52,7 +52,13 @@ if ((BASH_VERSINFO[0] < 5)); then
 	echo "$SCRIPTNAME: requires bash 5.0+ (found ${BASH_VERSION}) — macOS system /bin/bash is 3.2; install via 'brew install bash'" >&2
 	exit 1
 fi
-SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
+# Real script location — deliberately NOT $SCRIPT_DIR below: tests override
+# SCRIPT_DIR to a fixture dir with a stub include.sh, but lib/lib-network.sh
+# always ships alongside this file, so resolve it from BASH_SOURCE directly.
+_REAL_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/lib-network.sh
+source "$_REAL_SCRIPT_DIR/lib/lib-network.sh"
+SCRIPT_DIR=${SCRIPT_DIR:=$_REAL_SCRIPT_DIR}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
@@ -63,6 +69,15 @@ MODELS_EXCLUDE="${MODELS_EXCLUDE:-(?i)(llama|meta-llama|falcon|gemini)}" # regex
 PROVIDERS="${PROVIDERS:-claude-haiku,claude-sonnet,claude-opus,claude-fable,gemini,kimi,qwen,glm,deepseek,sambanova,nemotron-flash,nemotron-pro,nemotron-ultra}"
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
+LMS_PORT="${LMS_PORT:-1234}"
+TNE_LOG_DIR="${TNE_LOG_DIR:-${WS_DIR:-$HOME/ws}/logs}"
+START_CLIPROXYAPI="${START_CLIPROXYAPI:-$SCRIPT_DIR/start-cliproxyapi.sh}"
+START_LMS_SERVER="${START_LMS_SERVER:-$SCRIPT_DIR/start-lms-server.sh}"
+# Ollama discovery is opt-in: unlike LM Studio/CLIProxyAPI, sync-model.sh has
+# no start-ollama.sh to self-start it, and it's not part of the default
+# backend set — probing it every run just adds a dead "not reachable" log
+# line for anyone who doesn't run it. Set OLLAMA_ENABLED=true to opt back in.
+OLLAMA_ENABLED="${OLLAMA_ENABLED:-false}"
 TNE_REPO="${TNE_REPO:-${WS_DIR:-$HOME/ws}/git/src/sys/tne-plugins}"
 MODEL_TIERS_FILE="${MODEL_TIERS_FILE:-$SCRIPT_DIR/model-tiers.yaml}" # p-cto5 benchmark hints — see file header
 MODEL_TIERS_HINT_TTL_DAYS="${MODEL_TIERS_HINT_TTL_DAYS:-45}"         # stale hints are ignored, not just deprioritized
@@ -252,6 +267,26 @@ if ! command -v yq >/dev/null 2>&1; then
 	exit 1
 fi
 
+# ── self-start local backends ──────────────────────────────────────────────
+# sync-model.sh is runnable standalone (not only as a compass.sh sub-step),
+# so it can't just assume cliproxyapi/lms-server are already up — it starts
+# them itself, mirroring compass.sh's port_open-then-start-*.sh pattern, then
+# gives each a few seconds to come up before the reachability probes below.
+_ensure_backend_started() {
+	local port="$1" start_script="$2" name="$3"
+	port_open "$port" && return 0
+	[[ -x "$start_script" ]] || return 1
+	mkdir -p "$TNE_LOG_DIR"
+	log_verbose "model-sync: $name not running — starting via $start_script"
+	setsid bash -c "'$start_script' &>>'$TNE_LOG_DIR/$name.log'" &>/dev/null &
+	local waited=0
+	while ! port_open "$port" && ((waited < 15)); do
+		sleep 1
+		((waited++))
+	done
+	port_open "$port"
+}
+
 # ── Newest-candidate picker (r-cai-fleet120-no-tech-debt: replaces a
 #    lexicographic `sort | tail -1`, which silently mis-picks the moment a
 #    provider ships a two-digit minor version, e.g. "qwen3.10" < "qwen3.8"
@@ -371,6 +406,11 @@ _sync_cloud_providers() {
 		local key_name
 		while IFS= read -r key_name; do
 			[[ -z "$key_name" || "$key_name" == "null" ]] && continue
+
+			if [[ "$key_name" == "OLLAMA_BASE_URL" && "$OLLAMA_ENABLED" != "true" ]]; then
+				log_verbose "model-sync: OLLAMA_BASE_URL — Ollama disabled by default, skipping (set OLLAMA_ENABLED=true to opt in)"
+				continue
+			fi
 
 			local discover_all
 			discover_all=$(yq ".${key_name}.discover_all // false" "$api_keys" 2>/dev/null)
@@ -1012,6 +1052,9 @@ if before != after:
 PYEOF
 
 	# ── 3. Sync CLIProxyAPI models (gemini/codex subscription plans) ──────────────
+	if [[ -n "${CLIPROXYAPI_KEY:-}" ]]; then
+		_ensure_backend_started "$CLIPROXYAPI_PORT" "$START_CLIPROXYAPI" cliproxyapi || true
+	fi
 	if nc -z localhost "$CLIPROXYAPI_PORT" 2>/dev/null && [[ -n "${CLIPROXYAPI_KEY:-}" ]]; then
 		log_verbose "model-sync: syncing CLIProxyAPI :$CLIPROXYAPI_PORT"
 		_resp=$(curl -s -w "\n%{http_code}" "http://localhost:$CLIPROXYAPI_PORT/v1/models" \
@@ -1805,6 +1848,10 @@ _sync_local_providers() {
 		yq '.model_list[].model_name' "$LITELLM_CFG" 2>/dev/null |
 			grep -E '^(lms|lls)/' | sed 's/^/  /'
 		return 0
+	fi
+
+	if command -v lms >/dev/null 2>&1; then
+		_ensure_backend_started "$LMS_PORT" "$START_LMS_SERVER" lms-server || true
 	fi
 
 	if $DOWNLOAD; then
