@@ -1026,7 +1026,8 @@ new = [m['id'] for m in sorted(data['data'], key=lambda x: x['id'])
        if m['id'] not in existing and not (exclude_pat and re.search(exclude_pat, m['id']))]
 for mid in new:
     entry = json.dumps({'model_name': mid, 'litellm_params': {'model': 'openai/' + mid,
-        'api_base': 'http://localhost:' + port, 'api_key': 'os.environ/CLIPROXYAPI_KEY'}})
+        'api_base': 'http://localhost:' + port, 'api_key': 'os.environ/CLIPROXYAPI_KEY',
+        'custom_llm_provider': 'openai'}})
     subprocess.run(['yq', '-i', '.model_list += [' + entry + ']', cfg])
 print('  cliproxyapi: added ' + ', '.join(new) if new else '  cliproxyapi: already in sync')
 " 2>/dev/null || log_warning "CLIProxyAPI sync python step failed"

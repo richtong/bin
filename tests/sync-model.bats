@@ -499,3 +499,60 @@ _run_with_verdict() {
 	[[ "$output" == *"refusing to delete"* ]]
 	[ -e "$OUTSIDE_DIR/precious.txt" ]
 }
+
+# ── CLIProxyAPI sync: custom_llm_provider pin ──────────────────────────────────
+# Regression coverage for the litellm reroute-to-real-OpenAI bug: without
+# custom_llm_provider: openai pinned in litellm_params, litellm silently
+# ignores our api_base for model names it recognises (e.g. gpt-5.x) and
+# 404s against the real OpenAI endpoint instead of cliproxyapi.
+
+# bats test_tags=unit
+@test "CLIProxyAPI sync pins custom_llm_provider: openai on new model entries" {
+	export CLIPROXYAPI_KEY="mock-cliproxy-key"
+
+	cat >"$MOCK_BIN/nc" <<-'EOF'
+		#!/usr/bin/env bash
+		# -z localhost <port>: report the CLIProxyAPI port as open.
+		exit 0
+	EOF
+	chmod +x "$MOCK_BIN/nc"
+
+	cat >"$MOCK_BIN/curl" <<-'EOF'
+		#!/usr/bin/env bash
+		for a in "$@"; do
+			if [[ "$a" == *"/v1/models" ]]; then
+				printf '%s\n' '{"data":[{"id":"gpt-5.5"}]}'
+				echo "200"
+				exit 0
+			fi
+		done
+		exit 1
+	EOF
+	chmod +x "$MOCK_BIN/curl"
+
+	run "$MODEL_SYNC" -n
+	[ "$status" -eq 0 ]
+
+	run yq -r '.model_list[] | select(.model_name == "gpt-5.5") | .litellm_params.custom_llm_provider' "$LITELLM_CFG"
+	[ "$status" -eq 0 ]
+	[ "$output" = "openai" ]
+}
+
+# bats test_tags=unit
+@test "CLIProxyAPI sync is skipped when CLIPROXYAPI_KEY is unset" {
+	unset CLIPROXYAPI_KEY
+
+	cat >"$MOCK_BIN/nc" <<-'EOF'
+		#!/usr/bin/env bash
+		exit 0
+	EOF
+	chmod +x "$MOCK_BIN/nc"
+
+	run "$MODEL_SYNC" -n -v
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"CLIProxyAPI not running or key not set"* ]]
+
+	run yq -r '[.model_list[].litellm_params.api_base | select(. == "http://localhost:8317")] | length' "$LITELLM_CFG"
+	[ "$status" -eq 0 ]
+	[ "$output" = "0" ]
+}

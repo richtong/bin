@@ -30,6 +30,59 @@ POSTGRES_PORT="${POSTGRES_PORT:-5432}"
 }
 
 # bats test_tags=unit
+@test "compass-arena-all-models.sh skips models matched by arena-exclusions.yaml" {
+	MOCK_BIN="$BATS_TEST_TMPDIR/mockbin"
+	mkdir -p "$MOCK_BIN"
+	cat >"$MOCK_BIN/curl" <<-'EOF'
+		#!/usr/bin/env bash
+		# /v1/models list vs a chat-completions round-trip.
+		for a in "$@"; do
+			if [[ "$a" == *"/v1/models" ]]; then
+				printf '{"data":[{"id":"gemini-omni-pro"},{"id":"claude-haiku"}]}'
+				exit 0
+			fi
+		done
+		printf '{"choices":[{"message":{"content":"pong"}}]}\n{"http_status":200}'
+	EOF
+	chmod +x "$MOCK_BIN/curl"
+
+	OUT="$BATS_TEST_TMPDIR/results.json"
+	run env PATH="$MOCK_BIN:$PATH" LITELLM_MASTER_KEY="mock-key" OUTPUT="$OUT" \
+		"$SCRIPT_DIR/compass-arena-all-models.sh"
+	[ "$status" -eq 0 ]
+
+	run jq -r '.[] | select(.model == "gemini-omni-pro") | .verdict' "$OUT"
+	[ "$output" = "skip" ]
+	run jq -r '.[] | select(.model == "claude-haiku") | .verdict' "$OUT"
+	[ "$output" = "pass" ]
+}
+
+# bats test_tags=unit
+@test "compass-arena-all-models.sh runs cleanly when EXCLUSIONS_FILE is absent" {
+	MOCK_BIN="$BATS_TEST_TMPDIR/mockbin"
+	mkdir -p "$MOCK_BIN"
+	cat >"$MOCK_BIN/curl" <<-'EOF'
+		#!/usr/bin/env bash
+		for a in "$@"; do
+			if [[ "$a" == *"/v1/models" ]]; then
+				printf '{"data":[{"id":"claude-haiku"}]}'
+				exit 0
+			fi
+		done
+		printf '{"choices":[{"message":{"content":"pong"}}]}\n{"http_status":200}'
+	EOF
+	chmod +x "$MOCK_BIN/curl"
+
+	OUT="$BATS_TEST_TMPDIR/results.json"
+	run env PATH="$MOCK_BIN:$PATH" LITELLM_MASTER_KEY="mock-key" OUTPUT="$OUT" \
+		EXCLUSIONS_FILE="$BATS_TEST_TMPDIR/does-not-exist.yaml" \
+		"$SCRIPT_DIR/compass-arena-all-models.sh"
+	[ "$status" -eq 0 ]
+	run jq -r '.[0].verdict' "$OUT"
+	[ "$output" = "pass" ]
+}
+
+# bats test_tags=unit
 @test "compass.sh has bash shebang" {
 	head -1 "$COMPASS" | grep -q "env bash\|/bin/bash"
 }

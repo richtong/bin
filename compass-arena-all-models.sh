@@ -6,8 +6,10 @@
 # Usage: compass-arena-all-models.sh [--base-url URL] [--output PATH]
 set -euo pipefail
 
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 BASE_URL="${LITELLM_BASE_URL:-http://127.0.0.1:4000}"
 OUTPUT="${OUTPUT:-/dev/stdout}"
+EXCLUSIONS_FILE="${EXCLUSIONS_FILE:-$SCRIPT_DIR/arena-exclusions.yaml}"
 # Individual models flap for reasons unrelated to compass.sh/litellm health
 # (LM Studio not running locally, a provider's quota exhausted, an upstream
 # alias deprecated) — a systemic break (litellm itself down, auth broken)
@@ -38,22 +40,32 @@ done
 
 MODELS=$(curl -s -m 10 "$BASE_URL/v1/models" -H "Authorization: Bearer $LITELLM_MASTER_KEY" | jq -r '.data[].id')
 
+# Load exclusion patterns as "pattern<TAB>reason" lines (empty if file absent).
+EXCLUSIONS=""
+[[ -f "$EXCLUSIONS_FILE" ]] && EXCLUSIONS=$(yq -r '.[] | .pattern + "\t" + .reason' "$EXCLUSIONS_FILE")
+
 RESULTS="[]"
 while IFS= read -r model; do
 	[[ -z "$model" ]] && continue
-	# Image-generation aliases don't speak the chat-completions contract.
-	[[ "$model" == *image* ]] && {
-		RESULTS=$(echo "$RESULTS" | jq --arg m "$model" '. + [{model:$m, verdict:"skip", reason:"image model"}]')
-		continue
-	}
-	# lls/* (local llama-server GGUF fallbacks on :8081) aren't part of the
-	# standard stack compass.sh starts — only lms/* (LM Studio) is. Skip
-	# rather than fail so this test doesn't flap when llama-server isn't up.
-	[[ "$model" == lls/* ]] && {
-		RESULTS=$(echo "$RESULTS" | jq --arg m "$model" '. + [{model:$m, verdict:"skip", reason:"lls/* not part of standard stack"}]')
-		continue
-	}
-	RESPONSE=$(curl -sS -m 20 -w '\n{"http_status":%{http_code}}' \
+	excluded=false
+	if [[ -n "$EXCLUSIONS" ]]; then
+		while IFS=$'\t' read -r pattern reason; do
+			[[ -z "$pattern" ]] && continue
+			# shellcheck disable=SC2053  # intentional glob match, not literal
+			if [[ "$model" == $pattern ]]; then
+				RESULTS=$(echo "$RESULTS" | jq --arg m "$model" --arg r "$reason" '. + [{model:$m, verdict:"skip", reason:$r}]')
+				excluded=true
+				break
+			fi
+		done <<<"$EXCLUSIONS"
+	fi
+	[[ "$excluded" == true ]] && continue
+	# lms/* models rely on LM Studio's JIT autoload — a cold model can take well
+	# over 20s to load into memory before it serves the first token, so give
+	# those requests a much longer budget than the default round-trip timeout.
+	_timeout=20
+	[[ "$model" == lms/* ]] && _timeout="${LMS_JIT_TIMEOUT:-90}"
+	RESPONSE=$(curl -sS -m "$_timeout" -w '\n{"http_status":%{http_code}}' \
 		-X POST "$BASE_URL/v1/chat/completions" \
 		-H "Authorization: Bearer $LITELLM_MASTER_KEY" \
 		-H "Content-Type: application/json" \

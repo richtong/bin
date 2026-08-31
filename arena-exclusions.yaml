@@ -1,0 +1,9 @@
+# arena-exclusions.yaml — models to skip (not fail) in compass-arena-all-models.sh.
+# Each entry's `pattern` is a bash glob matched against the litellm model id.
+# Add new exclusions here rather than editing the script.
+- pattern: "*image*"
+  reason: "image model — does not speak the chat-completions contract"
+- pattern: "gemini-omni*"
+  reason: "gemini-omni models are not used (Interactions API only)"
+- pattern: "lls/*"
+  reason: "lls/* not active — llama-server port is randomized, not the pinned config port"
