@@ -1386,7 +1386,11 @@ _lms_delete_from_disk() {
 	rel_path="$(jq -r '.path // empty' <<<"$info")"
 	size_bytes="$(jq -r '.sizeBytes // empty' <<<"$info")"
 
-	abs_root="$(cd "$LMS_MODELS_DIR" 2>/dev/null && pwd -P)"
+	# `|| true` on each: under `set -e`, a failed `cd` inside `$(...)` fails
+	# the whole assignment statement and kills the script here instead of
+	# falling through to the not-found/fallback handling below — hit live
+	# when a model's .path is a stale/copied modelKey with no matching dir.
+	abs_root="$(cd "$LMS_MODELS_DIR" 2>/dev/null && pwd -P)" || true
 	if [[ -z "$abs_root" ]]; then
 		log_warning "$model: LMS_MODELS_DIR=$LMS_MODELS_DIR does not exist, not deleting (unloaded only)"
 		return 1
@@ -1395,7 +1399,7 @@ _lms_delete_from_disk() {
 	abs_path=""
 	# fast path: .path happens to be a real relative directory (some installs)
 	if [[ -n "$rel_path" ]]; then
-		abs_path="$(cd "$LMS_MODELS_DIR/$rel_path" 2>/dev/null && pwd -P)"
+		abs_path="$(cd "$LMS_MODELS_DIR/$rel_path" 2>/dev/null && pwd -P)" || true
 	fi
 
 	# fallback: .path is unreliable (e.g. just a copy of modelKey) — resolve
