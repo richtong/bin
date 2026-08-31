@@ -508,6 +508,7 @@ _run_with_verdict() {
 
 # bats test_tags=unit
 @test "CLIProxyAPI sync pins custom_llm_provider: openai on new model entries" {
+	# shellcheck disable=SC2030,SC2031  # each @test runs in its own bats subshell
 	export CLIPROXYAPI_KEY="mock-cliproxy-key"
 
 	cat >"$MOCK_BIN/nc" <<-'EOF'
@@ -555,4 +556,45 @@ _run_with_verdict() {
 	run yq -r '[.model_list[].litellm_params.api_base | select(. == "http://localhost:8317")] | length' "$LITELLM_CFG"
 	[ "$status" -eq 0 ]
 	[ "$output" = "0" ]
+}
+
+# bats test_tags=unit
+@test "CLIProxyAPI sync prunes entries no longer in the live catalog" {
+	# shellcheck disable=SC2030,SC2031  # each @test runs in its own bats subshell
+	export CLIPROXYAPI_KEY="mock-cliproxy-key"
+
+	# Seed a stale entry (gpt-5.5) that the live /v1/models below no longer
+	# reports — the add-only upsert loop never removed it, so before this fix
+	# it would survive syncs forever.
+	yq -i '.model_list += [{"model_name":"gpt-5.5","litellm_params":{"model":"openai/gpt-5.5","api_base":"http://localhost:8317","api_key":"os.environ/CLIPROXYAPI_KEY","custom_llm_provider":"openai"}}]' "$LITELLM_CFG"
+
+	cat >"$MOCK_BIN/nc" <<-'EOF'
+		#!/usr/bin/env bash
+		exit 0
+	EOF
+	chmod +x "$MOCK_BIN/nc"
+
+	cat >"$MOCK_BIN/curl" <<-'EOF'
+		#!/usr/bin/env bash
+		for a in "$@"; do
+			if [[ "$a" == *"/v1/models" ]]; then
+				printf '%s\n' '{"data":[{"id":"gpt-5.6-sol"}]}'
+				echo "200"
+				exit 0
+			fi
+		done
+		exit 1
+	EOF
+	chmod +x "$MOCK_BIN/curl"
+
+	run "$MODEL_SYNC" -n
+	[ "$status" -eq 0 ]
+
+	run yq -r '[.model_list[] | select(.model_name == "gpt-5.5")] | length' "$LITELLM_CFG"
+	[ "$status" -eq 0 ]
+	[ "$output" = "0" ]
+
+	run yq -r '.model_list[] | select(.model_name == "gpt-5.6-sol") | .litellm_params.custom_llm_provider' "$LITELLM_CFG"
+	[ "$status" -eq 0 ]
+	[ "$output" = "openai" ]
 }

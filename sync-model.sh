@@ -1016,20 +1016,40 @@ PYEOF
 		_body=$(echo "$_resp" | sed '$d')
 		if [[ "$_code" == "200" ]]; then
 			echo "$_body" | python3 -c "
-import sys, json, subprocess, re
+import sys, json, subprocess, re, yaml, pathlib
 data = json.load(sys.stdin)
-cfg = '${LITELLM_CFG}'
-port = '${CLIPROXYAPI_PORT}'
+cfg_path = '${LITELLM_CFG}'
+api_base = 'http://localhost:${CLIPROXYAPI_PORT}'
 exclude_pat = r'${MODELS_EXCLUDE}'
-existing = set(subprocess.check_output(['yq', '.model_list[].model_name', cfg], text=True).split())
+existing = set(subprocess.check_output(['yq', '.model_list[].model_name', cfg_path], text=True).split())
+live = set(m['id'] for m in data['data'])
 new = [m['id'] for m in sorted(data['data'], key=lambda x: x['id'])
        if m['id'] not in existing and not (exclude_pat and re.search(exclude_pat, m['id']))]
 for mid in new:
     entry = json.dumps({'model_name': mid, 'litellm_params': {'model': 'openai/' + mid,
-        'api_base': 'http://localhost:' + port, 'api_key': 'os.environ/CLIPROXYAPI_KEY',
+        'api_base': api_base, 'api_key': 'os.environ/CLIPROXYAPI_KEY',
         'custom_llm_provider': 'openai'}})
-    subprocess.run(['yq', '-i', '.model_list += [' + entry + ']', cfg])
+    subprocess.run(['yq', '-i', '.model_list += [' + entry + ']', cfg_path])
 print('  cliproxyapi: added ' + ', '.join(new) if new else '  cliproxyapi: already in sync')
+
+# Prune stale CLIProxyAPI entries — the add-only loop above never removes
+# entries whose upstream model has been renamed/retired (e.g. gpt-5.5
+# superseded by gpt-5.6-*), so an entry can outlive its own backend forever.
+# Scope the prune to entries actually routed through this CLIProxyAPI port
+# (api_base match) so this never touches cloud/local entries owned by other
+# sync steps below.
+cfg = yaml.safe_load(pathlib.Path(cfg_path).read_text()) or {}
+before = len(cfg.get('model_list', []))
+def should_keep(m):
+    lp = m.get('litellm_params', {}) or {}
+    if lp.get('api_base') != api_base:
+        return True
+    return m.get('model_name') in live
+cfg['model_list'] = [m for m in cfg.get('model_list', []) if should_keep(m)]
+after = len(cfg['model_list'])
+if before != after:
+    pathlib.Path(cfg_path).write_text(yaml.dump(cfg, default_flow_style=False, allow_unicode=True))
+    print(f'  cliproxyapi: pruned {before - after} stale entries', file=sys.stderr)
 " 2>/dev/null || log_warning "CLIProxyAPI sync python step failed"
 		else
 			log_warning "CLIProxyAPI returned HTTP $_code — skipping"
