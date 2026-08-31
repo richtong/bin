@@ -1120,8 +1120,10 @@ MODEL_CONTEXT_DEFAULT=8192
 # --estimate-only` when checking a family-resolved download's fit. One
 # default for all families (rather than per-tier) since we don't know a
 # family's resolved size ahead of the download; it's a target, not a
-# guarantee — the estimate call is the actual gate.
-MODEL_FAMILY_CONTEXT_DEFAULT="${MODEL_FAMILY_CONTEXT_DEFAULT:-32768}"
+# guarantee — the estimate call is the actual gate. 51200 (50K) is the floor
+# we want local coding models usable at — below that, agentic coding
+# sessions blow the context window too fast to be worth the disk/RAM.
+MODEL_FAMILY_CONTEXT_DEFAULT="${MODEL_FAMILY_CONTEXT_DEFAULT:-51200}"
 
 # models known to be obsolete/superseded; unloaded (not deleted, lms has no
 # disk-delete CLI verb — see _download_local_lms note) when -r is set
