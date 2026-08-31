@@ -291,7 +291,11 @@ _HEALTH_PIDS=()
 	_HEALTH_PIDS+=("$!")
 }
 [[ "$_START_LITELLM" -eq 1 ]] && {
-	wait_healthy "http://localhost:$LITELLM_PORT/health/liveliness" litellm &
+	# litellm's cold start (DB connect + provider registration) can exceed the
+	# default 10s budget; the real correctness gate is the foreground probe
+	# below, so this just needs to avoid false-negative log warnings on a
+	# clean boot.
+	wait_healthy "http://localhost:$LITELLM_PORT/health/liveliness" litellm 30 true &
 	_HEALTH_PIDS+=("$!")
 }
 [[ "$_START_CLIPROXYAPI" -eq 1 ]] && {

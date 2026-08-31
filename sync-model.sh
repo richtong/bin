@@ -1799,8 +1799,17 @@ _sync_local_lls() {
 	echo "==> Discovering GGUF models via lms ls --json (sorted largest → smallest)"
 	local lls_index="/tmp/lls-index-$$.tsv"
 	lms ls --json 2>/dev/null |
-		jq -r '[.[] | select(.type=="llm" and .format=="gguf")] | .[] | [.modelKey, .quantization.name] | @tsv' |
-		while IFS=$'\t' read -r model_key quant; do
+		jq -r '[.[] | select(.type=="llm" and .format=="gguf")] | .[] | [.modelKey, .quantization.name, .architecture] | @tsv' |
+		while IFS=$'\t' read -r model_key quant arch; do
+			# dflash (e.g. poolside Laguna speculative-draft models) has no
+			# architecture case in llama.cpp's llama-server — the process
+			# exits immediately (exitCode=1) before opening a health port.
+			# LM Studio's MLX backend supports dflash via lms/*; only the
+			# GGUF/llama-server path (lls/*) needs this exclusion.
+			[[ "$arch" == "dflash" ]] && {
+				echo "  skip $model_key (architecture=dflash unsupported by llama-server)" >&2
+				continue
+			}
 			model_leaf=$(basename "$model_key")
 			gguf=$(find "$HOME/.cache/lm-studio/models" -name "*${quant}*.gguf" \
 				! -name "mmproj*" -ipath "*${model_leaf}*" 2>/dev/null | head -1)
