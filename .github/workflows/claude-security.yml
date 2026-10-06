@@ -1,14 +1,14 @@
 name: Claude Security Review
 
+# No `paths:` filter here on purpose: branch protection requires the `security`
+# context on every PR. A path filter means the job (and its status) never posts
+# for non-matching PRs, so the required check can never be satisfied and merges
+# stall forever without an --admin override (r-cai-fleet120-no-tech-debt — this
+# gap forced an admin override to merge PR #257, a Python dependency bump).
+# Instead the job always runs and decides internally whether to do real work.
 on:
   pull_request:
     types: [opened, synchronize]
-    paths:
-      - "**/*.sh"
-      - "**/*secret*"
-      - "**/*credential*"
-      - "**/.env*"
-      - "**/install-1password*"
 
 jobs:
   security:
@@ -23,7 +23,18 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Detect relevant files
+        id: filter
+        run: |
+          relevant='^(.*\.sh|.*secret.*|.*credential.*|.*\.env.*|.*install-1password.*)$'
+          if git diff --name-only "origin/${GITHUB_BASE_REF}...HEAD" | grep -Eiq "$relevant"; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Claude Security Analysis
+        if: steps.filter.outputs.run == 'true'
         continue-on-error: true  # Bun tsconfig fd-4 flake (anthropics/claude-code-action#1205)
         uses: anthropics/claude-code-action@v1
         with:
