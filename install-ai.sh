@@ -233,7 +233,10 @@ if in_os mac; then
 	# Only needed when routing Gemini via OAuth plan (not API key); set GEMINI_SUB=true to install
 	GEMINI_SUB="${GEMINI_SUB:-false}"
 	# LiteLLM sidecar deps — postgres for spend tracking, redis for caching
-	# temporal CLI — required for tne-engine workflow orchestration (r-cto-dev129)
+	# temporal CLI — required for tne-engine workflow orchestration (r-cto-dev129).
+	# Formula install only (CLI binary) — the service itself is NOT started here;
+	# tne-plugins owns its own Temporal server lifecycle (session-start hook,
+	# ~/.tne-plugins/temporal/temporal.db). bin/ must not run a competing instance.
 	PACKAGE+=(
 		postgresql@17               # LiteLLM spend logs + budget guardrails
 		redis                       # LiteLLM response cache (TTL 3600s)
@@ -623,10 +626,13 @@ log_verbose "OpenClaw setup moved to install-openclaw.sh"
 log_verbose "Claude code router config moved to install-claude.sh"
 
 # ── AI stack services (install order: dependencies first) ────────────────────
-log_verbose "AI service installs — postgres/redis/temporal/mlflow before litellm"
+# Temporal is NOT installed as a service here — tne-plugins owns its own
+# Temporal lifecycle. install-temporal.sh (launchd plist + persistent service)
+# is intentionally not called; the temporal-dev formula above provides only
+# the CLI binary the plugin invokes directly.
+log_verbose "AI service installs — postgres/redis/mlflow before litellm"
 "$SCRIPT_DIR/install-postgres.sh" ${FLAGS:+"$FLAGS"}
 "$SCRIPT_DIR/install-redis.sh" ${FLAGS:+"$FLAGS"}
-"$SCRIPT_DIR/install-temporal.sh" ${FLAGS:+"$FLAGS"}
 "$SCRIPT_DIR/install-mlflow.sh" ${FLAGS:+"$FLAGS"}
 
 log_verbose "LiteLLM config + Prisma + LaunchAgent moved to install-litellm.sh"
