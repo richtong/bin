@@ -145,6 +145,7 @@ PACKAGE+=(
 	huggingface-cli # hf.co model/dataset downloads
 	mlx             # Apple-silicon-optimized ML runtime
 	mlx-lm          # mlx_lm.server to serve mlx models
+	dotnet-sdk@8    # .NET 8 SDK — build/test C# projects (e.g. BondRV library)
 	# zed                     # yet another ai editor
 
 )
@@ -212,6 +213,7 @@ if in_os mac; then
 	# LiteLLM sidecar deps — postgres for spend tracking, redis for caching
 	# temporal CLI — required for tne-engine workflow orchestration (r-cto-dev129)
 	PACKAGE+=(
+		playwright                  # browser automation (web; built-in video recording for demos)
 		postgresql@17               # LiteLLM spend logs + budget guardrails
 		redis                       # LiteLLM response cache (TTL 3600s)
 		tne-ai/tne-tap/temporal-dev # Renamed from `temporal` to avoid homebrew-core shadow (r-cto-ops92 Pattern A; tap PR #19)
@@ -367,7 +369,6 @@ EOF
 		# @musistudio/claude-code-router   # moved to install-claude.sh
 		# @dashscope-js/claude-code-config # moved to install-claude.sh
 		ccusage            # AI CLI token usage parser — Claude Code + Codex log aggregator
-		playwright         # browser automation (web; built-in video recording for demos)
 		"@nut-tree/nut-js" # cross-platform desktop automation CLI (macOS/Linux/Windows)
 		pptxgenjs          # Claude Code pptx skill uses this to generate PowerPoint decks
 		mulmocast          # graphAI based multimedia presentation, podcast and video tool
