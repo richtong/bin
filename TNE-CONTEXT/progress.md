@@ -642,3 +642,24 @@
   litellm-start.sh now executes the litellm proxy server with configurable database and observability endpoints
 - _(change | 2026-07-10)_ **Added gam to AI toolchain installation**
   Google Workspace Admin CLI added to install-ai.sh package list
+
+<!-- delta merge @ 2026-10-06 14:26 UTC -->
+
+- _(change | 2026-10-06)_ **Pruned 7 merged worktrees and their local/remote branches**
+  Removed worktrees and branches for merged PRs to clean up repository state
+- _(change | 2026-10-06)_ **Merged PR #259: dotnet-sdk@8 and playwright brew migration**
+  Admin-merged install-ai.sh changes adding dotnet-sdk@8 and moving playwright to homebrew
+- _(change | 2026-10-06)_ **Security check fix deployed in PR #261 with self-testing proof**
+  PR #261 serves as live test case: no .sh files touched, but security status check now posts
+- _(bugfix | 2026-10-06)_ **Fix required security check blocking unrelated PRs**
+  Security workflow now always posts status; skips expensive analysis when no relevant files changed
+- _(feature | 2026-10-06)_ **PR #257 merged: mkdocs-material 9.7.7 XSS security fix deployed**
+  Admin override merged Dependabot security update after required status check could not trigger on dependency-only changes
+- _(change | 2026-10-06)_ **Main branch updated: install-ai.sh cleanup merged**
+  Fast-forwarded main from c70dcce to 652f4a2, removing 24 lines from install-ai.sh
+- _(feature | 2026-10-06)_ **PR #259 created for install-ai.sh package updates**
+  Pushed chore/install-ai-dotnet-playwright branch and created pull request for dotnet-sdk@8 and playwright migration
+- _(change | 2026-10-06)_ **Committed install-ai.sh changes to chore/install-ai-dotnet-playwright branch**
+  Successfully committed package updates with all pre-commit hooks passing, shfmt auto-formatted the file
+- _(change | 2026-10-06)_ **install-ai.sh: Add .NET SDK and migrate playwright to brew**
+  Added dotnet-sdk@8 for C# project support and moved playwright from npm to brew package manager

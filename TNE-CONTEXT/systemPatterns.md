@@ -803,3 +803,26 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   User initiated testing of litellm.sh service start script and p-cto merge functionality
 - _(discovery | 2026-07-10)_ **litellm-start.sh missing exec command after staged changes**
   Staged changes removed the final exec litellm command line from litellm-start.sh
+
+<!-- delta merge @ 2026-10-06 14:26 UTC -->
+
+- _(discovery | 2026-10-06)_ **Worktree cleanup command timed out after 2 minutes with unknown outcome**
+  5 superseded worktree removal operation backgrounded and exceeded 120s timeout without visible result
+- _(discovery | 2026-10-06)_ **shared-skill-plugin-system: 8-week-old Claude-to-Hermes adapter awaiting merge**
+  Clean feature branch adds sync-claude-plugin-to-hermes.sh converter script in parent repo worktree
+- _(discovery | 2026-10-06)_ **Worktree cleanup command timed out after 2 minutes with unknown outcome**
+  5 superseded worktree removal operation backgrounded and exceeded 120s timeout without visible result
+- _(discovery | 2026-10-06)_ **shared-skill-plugin-system: 8-week-old Claude-to-Hermes adapter awaiting merge**
+  Clean feature branch adds sync-claude-plugin-to-hermes.sh converter script in parent repo worktree
+- _(discovery | 2026-10-06)_ **5 closed-PR worktrees contain stale changes against deleted/renamed files**
+  CLOSED PR branches work on files no longer in main after single-stack-entrypoint merge
+- _(discovery | 2026-10-06)_ **GitHub Dependabot reports 15 vulnerabilities on default branch**
+  Repository has 8 high, 6 moderate, and 1 low severity vulnerabilities requiring attention
+- _(discovery | 2026-10-06)_ **Repository state survey shows 40+ local branches and 16 worktrees**
+  Post-merge survey revealed extensive branch and worktree accumulation requiring cleanup
+- _(discovery | 2026-10-06)_ **All CI checks pass on PR #261, security check completes in 6 seconds**
+  Security check passed quickly, proving conditional analysis logic works; PR ready to merge without admin override
+- _(discovery | 2026-10-06)_ **Security check now posts status on PR #261 (proof the fix works)**
+  PR without shell/credential file changes now shows security check as pending, confirming the required status check gap is closed
+- _(discovery | 2026-10-06)_ **Branch protection misconfiguration blocks safe dependency updates**
+  Required security check only triggers on shell scripts but blocks all PRs including pure Python dependency updates
