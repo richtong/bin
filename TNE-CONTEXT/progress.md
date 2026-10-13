@@ -663,3 +663,6 @@
   Successfully committed package updates with all pre-commit hooks passing, shfmt auto-formatted the file
 - _(change | 2026-10-06)_ **install-ai.sh: Add .NET SDK and migrate playwright to brew**
   Added dotnet-sdk@8 for C# project support and moved playwright from npm to brew package manager
+- _(bugfix | 2026-10-13)_ **Fixed required 'security' status check gap blocking merges on unrelated PRs** (PR #261)
+- _(chore | 2026-10-13)_ **Audited and pruned 15 worktrees/branches**: 7 merged-deleted, 5 superseded-deleted, 1 landed (#262), 1 closed-redundant (#263)
+- _(chore | 2026-10-13)_ **Merged PR #260 (dependabot urllib3 bump) and PR #264 (UMB sync + uv.lock regen)**

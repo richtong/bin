@@ -144,3 +144,11 @@
   Established r-cto-dev170 rule prioritizing CLI over API over MDM over UI-scripting for host automation.
 - _(decision | 2026-07-13)_ **p-cio skill creation approach decided**
   Confirmed that new skill should be created as p-cio skill in tne-plugins using p-cai tool
+
+## [2026-10-13] — Make 'security' required check always post
+
+**Decision**: Removed the `paths:` filter on claude-security.yml's pull_request trigger; job always runs and internally gates the expensive Claude Security Analysis step behind a file-detection check.
+**Context**: The required 'security' branch-protection check never posted for PRs not touching .sh/secret/credential/.env/install-1password files, permanently blocking merge without --admin (forced override on PR #257).
+**Rationale**: Required checks must be postable on every PR; gating the expensive work internally preserves the cost-saving intent of the original paths filter without breaking branch protection.
+**Alternatives rejected**: Removing 'security' from required checks (weakens protection); keeping paths filter and always admin-merging (tech debt, violates r-cai-fleet120-no-tech-debt).
+**Implications**: Any future required check in this repo must avoid paths:/paths-ignore: filters on its trigger; gate expensive work inside the job instead.

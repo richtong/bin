@@ -169,3 +169,16 @@
   Critical security update for mkdocs-material addressing XSS in search suggestions, all CI checks pass except auto-merge
 - _(security_note | 2026-10-06)_ **GitHub Dependabot reports 11 vulnerabilities in bin repository**
   Default branch has 4 high, 6 moderate, and 1 low severity vulnerabilities requiring attention
+
+## Current Session (2026-10-13)
+
+<!-- session: claude-sonnet-5:DE976793 -->
+
+Focus: Repo sync, PR merges, branch-protection gap fix, worktree/branch audit and cleanup.
+Completed:
+
+- Fixed required `security` status-check gap that forced admin-merge overrides (PR #261, merged).
+- Audited all 15 worktrees: 7 deleted (fully merged), 5 deleted (superseded by later refactors), 1 landed as new PR #262 (merged), 1 closed as redundant PR #263 (superseded by #232 + #247), 1 left alone (umb/session-6d703a5f, session bookkeeping).
+- Merged PR #260 (dependabot urllib3 bump) and PR #264 (TNE-CONTEXT UMB sync + uv.lock regen).
+  Blockers: none outstanding.
+  Next steps: none pending from this session; repo main is clean and in sync with origin.
