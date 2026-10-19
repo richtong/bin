@@ -804,8 +804,12 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
 - _(discovery | 2026-07-10)_ **litellm-start.sh missing exec command after staged changes**
   Staged changes removed the final exec litellm command line from litellm-start.sh
 
-<!-- delta merge @ 2026-10-06 14:26 UTC -->
+<!-- delta merge @ 2026-10-13 07:35 UTC -->
 
+- _(discovery | 2026-10-06)_ **Remote branch deletion also timed out after 120 seconds**
+  Dedicated git push --delete for 5 superseded branches backgrounded as task b6kyet34n without result
+- _(discovery | 2026-10-06)_ **Remote branches for 5 superseded worktrees still exist on origin**
+  Background task deleted local branches but remote deletion failed or was skipped
 - _(discovery | 2026-10-06)_ **Worktree cleanup command timed out after 2 minutes with unknown outcome**
   5 superseded worktree removal operation backgrounded and exceeded 120s timeout without visible result
 - _(discovery | 2026-10-06)_ **shared-skill-plugin-system: 8-week-old Claude-to-Hermes adapter awaiting merge**
@@ -826,3 +830,8 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   PR without shell/credential file changes now shows security check as pending, confirming the required status check gap is closed
 - _(discovery | 2026-10-06)_ **Branch protection misconfiguration blocks safe dependency updates**
   Required security check only triggers on shell scripts but blocks all PRs including pure Python dependency updates
+
+- _(discovery | 2026-10-06)_ **Remote branch deletion also timed out after 120 seconds**
+  Dedicated git push --delete for 5 superseded branches backgrounded as task b6kyet34n without result
+- _(discovery | 2026-10-06)_ **Remote branches for 5 superseded worktrees still exist on origin**
+  Background task deleted local branches but remote deletion failed or was skipped

@@ -643,8 +643,14 @@
 - _(change | 2026-07-10)_ **Added gam to AI toolchain installation**
   Google Workspace Admin CLI added to install-ai.sh package list
 
-<!-- delta merge @ 2026-10-06 14:26 UTC -->
+<!-- delta merge @ 2026-10-13 07:35 UTC -->
 
+- _(bugfix | 2026-10-06)_ **Fixed competing Temporal instances between bin/ and tne-plugins**
+  Removed temporal-dev installation and startup from bin/ scripts; tne-plugins owns Temporal lifecycle
+- _(feature | 2026-10-06)_ **Claude plugin to Hermes adapter ready for review**
+  8-week-old sync-claude-plugin-to-hermes.sh converter pushed and PR #262 opened
+- _(change | 2026-10-06)_ **Pruned 12 total worktrees: 7 merged, 5 superseded branches cleaned**
+  Repository reduced from 16 to 4 worktrees; all local branches deleted successfully
 - _(change | 2026-10-06)_ **Pruned 7 merged worktrees and their local/remote branches**
   Removed worktrees and branches for merged PRs to clean up repository state
 - _(change | 2026-10-06)_ **Merged PR #259: dotnet-sdk@8 and playwright brew migration**
@@ -663,6 +669,7 @@
   Successfully committed package updates with all pre-commit hooks passing, shfmt auto-formatted the file
 - _(change | 2026-10-06)_ **install-ai.sh: Add .NET SDK and migrate playwright to brew**
   Added dotnet-sdk@8 for C# project support and moved playwright from npm to brew package manager
+
 - _(bugfix | 2026-10-13)_ **Fixed required 'security' status check gap blocking merges on unrelated PRs** (PR #261)
 - _(chore | 2026-10-13)_ **Audited and pruned 15 worktrees/branches**: 7 merged-deleted, 5 superseded-deleted, 1 landed (#262), 1 closed-redundant (#263)
 - _(chore | 2026-10-13)_ **Merged PR #260 (dependabot urllib3 bump) and PR #264 (UMB sync + uv.lock regen)**

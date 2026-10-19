@@ -163,7 +163,7 @@
 - _(refactor | 2026-07-14)_ **Refined iOS app removal script with DRY_RUN pattern**
   Renamed script to purge-ios-apps with conventional DRY_RUN parameter replacing --yes flag for safer defaults
 
-<!-- delta merge @ 2026-10-06 14:26 UTC -->
+<!-- delta merge @ 2026-10-13 07:35 UTC -->
 
 - _(security_alert | 2026-10-06)_ **Dependabot PR #257: mkdocs-material 9.7.7 fixes DOM-based XSS vulnerability**
   Critical security update for mkdocs-material addressing XSS in search suggestions, all CI checks pass except auto-merge
