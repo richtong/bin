@@ -544,6 +544,7 @@ done
 # $new_env is the base; existing .env values win (preserves user overrides)
 ENV_JQ='{
 	"CLAUDE_CODE_DISABLE_1M_CONTEXT": "1",
+	"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
 	"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
 	"CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS": "30000",
 	"CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE": "1",
