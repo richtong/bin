@@ -30,7 +30,7 @@ bin/
 ├── *.sh                  # Top-level utility scripts
 ├── *.py                  # Python utilities (checkaws, install-vim, yaml-to-json, sshd)
 ├── *.ps1                 # Windows (Chocolatey, Scoop, SSH, Vim)
-├── ccr-code              # Shim (no extension) for claude-squad + ccr
+├── ccr-code              # DEPRECATED: shim (no extension) for claude-squad + ccr (claude-squad disabled)
 ├── docs/                 # Supplementary documentation (MkDocs source)
 ├── .github/workflows/    # GitHub Actions (Claude Code review, triage, security)
 ├── TNE-CONTEXT/          # AI session memory (TNE Compass context files)
@@ -147,20 +147,20 @@ git-submodule-sync.sh           ← daily: pull, rebase upstream, push, commit p
 These scripts are actively maintained for the TNE Compass / Claude Code
 workflow:
 
-| Script                | Purpose                                                |
-| --------------------- | ------------------------------------------------------ |
-| `install-claude.sh`   | Install Claude Code, plugins, MCP servers, and config  |
-| `claude.sh`           | Launch Claude Code with configurable backend providers |
-| `claude-clean.sh`     | Kill orphaned Claude Code processes                    |
-| `ccr-code`            | Shim for `claude-squad` → `ccr code` (alt models)      |
-| `install-tinyclaw.sh` | Deploy TinyClaw (WhatsApp/Telegram/Discord bridge)     |
-| `install-openclaw.sh` | Install OpenClaw MCP bridge for local tool access      |
-| `install-exo.sh`      | Install `exo` distributed AI inference                 |
-| `install-comfyui.sh`  | Install ComfyUI image-generation UI + models           |
-| `install-models.sh`   | Install Ollama AI models                               |
-| `install-whisper.sh`  | Install Whisper CLI + speech models                    |
-| `run-whisper.sh`      | Run Whisper transcription                              |
-| `qwen.sh`             | Run Qwen model via Ollama                              |
+| Script                | Purpose                                                                       |
+| --------------------- | ----------------------------------------------------------------------------- |
+| `install-claude.sh`   | Install Claude Code, plugins, MCP servers, and config                         |
+| `claude.sh`           | Launch Claude Code with configurable backend providers                        |
+| `claude-clean.sh`     | Kill orphaned Claude Code processes                                           |
+| `ccr-code`            | DEPRECATED — shim for `claude-squad` → `ccr code` (squad disabled 2026-10-19) |
+| `install-tinyclaw.sh` | Deploy TinyClaw (WhatsApp/Telegram/Discord bridge)                            |
+| `install-openclaw.sh` | Install OpenClaw MCP bridge for local tool access                             |
+| `install-exo.sh`      | Install `exo` distributed AI inference                                        |
+| `install-comfyui.sh`  | Install ComfyUI image-generation UI + models                                  |
+| `install-models.sh`   | Install Ollama AI models                                                      |
+| `install-whisper.sh`  | Install Whisper CLI + speech models                                           |
+| `run-whisper.sh`      | Run Whisper transcription                                                     |
+| `qwen.sh`             | Run Qwen model via Ollama                                                     |
 
 ## GitHub Actions Workflows
 

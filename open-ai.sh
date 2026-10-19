@@ -14,7 +14,8 @@ SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
 TEMPORAL_UI_PORT="${TEMPORAL_UI_PORT:-8233}"
-CCR_PORT="${CCR_PORT:-3000}"
+# CCR_PORT="${CCR_PORT:-3000}" # DEPRECATED 2026-10-19 — CCR only has a live consumer via
+# claude-squad's ccr-code shim, which is itself disabled. Re-enable together if claude-squad returns.
 KTAP_PORT="${KTAP_PORT:-8888}"
 LLS_PORT="${LLS_PORT:-8081}"
 AI_OPEN_STAMP="${AI_OPEN_STAMP:-/tmp/.make-ai-open-$(id -u)}"
@@ -45,7 +46,7 @@ open_if_up() { nc -z localhost "$1" 2>/dev/null && open -a "Google Chrome" "$2" 
 open_if_up "$LITELLM_PORT" "http://localhost:$LITELLM_PORT/ui"
 open_if_up "$MLFLOW_PORT" "http://localhost:$MLFLOW_PORT"
 open_if_up "$TEMPORAL_UI_PORT" "http://localhost:$TEMPORAL_UI_PORT"
-open_if_up "$CCR_PORT" "http://localhost:$CCR_PORT"
+# open_if_up "$CCR_PORT" "http://localhost:$CCR_PORT" # DEPRECATED 2026-10-19 — see CCR_PORT decl above
 open_if_up "$KTAP_PORT" "http://localhost:$KTAP_PORT"
 open_if_up "$LLS_PORT" "http://localhost:$LLS_PORT/"
 

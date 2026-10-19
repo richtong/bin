@@ -61,10 +61,12 @@ CLAUDE_DIR="${CLAUDE_DIR:-$HOME/.claude}"
 # Step 1: Install Claude packages via brew
 # ───────────────────────────────────────────────────────────────────
 CLAUDE_PACKAGE=(
-	auto-claude  # autonomous multi-session AI coding GUI
-	claude       # Anthropic's Claude AI desktop app
-	claude-code  # Claude Code CLI — terminal-based AI coding assistant
-	claude-squad # manage multiple AI agents in separate worktrees (cs)
+	auto-claude # autonomous multi-session AI coding GUI
+	claude      # Anthropic's Claude AI desktop app
+	claude-code # Claude Code CLI — terminal-based AI coding assistant
+	# claude-squad # DEPRECATED 2026-10-19 — manage multiple AI agents in separate worktrees (cs).
+	# Disabled, not removed (r-cai-fleet145-disable-dont-delete): was the only live consumer of
+	# the CCR config below via the ccr-code shim. Re-enable both together if claude-squad returns.
 )
 log_verbose "Installing Claude packages: ${CLAUDE_PACKAGE[*]}"
 package_install "${CLAUDE_PACKAGE[@]}"
@@ -197,10 +199,16 @@ fi
 # ───────────────────────────────────────────────────────────────────
 # Step 5: Claude Code Router config
 # ───────────────────────────────────────────────────────────────────
-log_verbose "Install Claude Code Router config (assumes API keys set in environment)"
+# DEPRECATED 2026-10-19 — CCR's only live consumer in this repo was claude-squad's
+# ccr-code shim, and claude-squad is disabled above. Disabled, not removed
+# (r-cai-fleet145-disable-dont-delete): set INSTALL_CCR=1 to re-enable, e.g. if
+# claude-squad comes back or CCR is wired to something new.
+if [[ "${INSTALL_CCR:-0}" == "1" ]]; then
 
-mkdir -p "$HOME/.claude-code-router/plugins"
-cat >"$HOME/.claude-code-router/plugins/dashscope-transformer.js" <<'TRANSFORMER'
+	log_verbose "Install Claude Code Router config (assumes API keys set in environment)"
+
+	mkdir -p "$HOME/.claude-code-router/plugins"
+	cat >"$HOME/.claude-code-router/plugins/dashscope-transformer.js" <<'TRANSFORMER'
 class DashScopeTransformer {
   name = "dashscope";
 
@@ -219,73 +227,75 @@ class DashScopeTransformer {
 module.exports = DashScopeTransformer;
 TRANSFORMER
 
-CCR_CONFIG="$HOME/.claude-code-router/config.json"
-if $FORCE; then
-	log_verbose "Force flag set — resetting $CCR_CONFIG"
-	rm -f "$CCR_CONFIG"
-fi
-log_verbose "Merging CCR config into $CCR_CONFIG"
+	CCR_CONFIG="$HOME/.claude-code-router/config.json"
+	if $FORCE; then
+		log_verbose "Force flag set — resetting $CCR_CONFIG"
+		rm -f "$CCR_CONFIG"
+	fi
+	log_verbose "Merging CCR config into $CCR_CONFIG"
 
-# Scalar defaults (set only if key is absent)
-config_edit_json "$CCR_CONFIG" '.LOG //= true'
+	# Scalar defaults (set only if key is absent)
+	config_edit_json "$CCR_CONFIG" '.LOG //= true'
 
-# $ signs in JSON strings below are intentional literals — ccr expands them at runtime
+	# $ signs in JSON strings below are intentional literals — ccr expands them at runtime
 
-# Transformer: upsert by .path
-# shellcheck disable=SC2016
-config_upsert_json "$CCR_CONFIG" '.transformers' 'path' \
-	'{"path":"$HOME/.claude-code-router/plugins/dashscope-transformer.js","options":{"enable_thinking":false,"stream":true}}'
+	# Transformer: upsert by .path
+	# shellcheck disable=SC2016
+	config_upsert_json "$CCR_CONFIG" '.transformers' 'path' \
+		'{"path":"$HOME/.claude-code-router/plugins/dashscope-transformer.js","options":{"enable_thinking":false,"stream":true}}'
 
-# Providers: upsert by .name (add if absent, preserve user edits if present)
+	# Providers: upsert by .name (add if absent, preserve user edits if present)
 
-# GLM (Zhipu / Z.ai) — glm-5.1 released 2026-04-08 (~745B MoE), uses Anthropic-compat endpoint
-# shellcheck disable=SC2016
-config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"z.ai","api_base_url":"https://api.z.ai/api/anthropic/v1/messages","api_key":"$Z_AI_API_KEY","models":["glm-5.1","glm-5","glm-5-turbo","glm-4.7-flash"],"transformer":{"use":["Anthropic"]}}'
+	# GLM (Zhipu / Z.ai) — glm-5.1 released 2026-04-08 (~745B MoE), uses Anthropic-compat endpoint
+	# shellcheck disable=SC2016
+	config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+		'{"name":"z.ai","api_base_url":"https://api.z.ai/api/anthropic/v1/messages","api_key":"$Z_AI_API_KEY","models":["glm-5.1","glm-5","glm-5-turbo","glm-4.7-flash"],"transformer":{"use":["Anthropic"]}}'
 
-# Qwen (Alibaba DashScope) — qwen3-coder-next is mid-tier; plus=quality, flash=cheap
-# shellcheck disable=SC2016
-config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"dashscope","api_base_url":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions","api_key":"$DASHSCOPE_API_KEY","models":["qwen3-coder-plus","qwen3-coder-next","qwen3-coder-flash"],"transformer":{"use":["dashscope"]}}'
+	# Qwen (Alibaba DashScope) — qwen3-coder-next is mid-tier; plus=quality, flash=cheap
+	# shellcheck disable=SC2016
+	config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+		'{"name":"dashscope","api_base_url":"https://dashscope-intl.aliyuncs.com/compatible-mode/v1/chat/completions","api_key":"$DASHSCOPE_API_KEY","models":["qwen3-coder-plus","qwen3-coder-next","qwen3-coder-flash"],"transformer":{"use":["dashscope"]}}'
 
-# Kimi (Moonshot AI) — kimi-k2.5 latest flagship (256K ctx); turbo-preview for low-cost
-# shellcheck disable=SC2016
-config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"kimi","api_base_url":"https://api.moonshot.ai/v1/chat/completions","api_key":"$MOONSHOT_API_KEY","models":["kimi-k2.5","kimi-k2-turbo-preview"],"transformer":{"use":["cleancache"]}}'
+	# Kimi (Moonshot AI) — kimi-k2.5 latest flagship (256K ctx); turbo-preview for low-cost
+	# shellcheck disable=SC2016
+	config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+		'{"name":"kimi","api_base_url":"https://api.moonshot.ai/v1/chat/completions","api_key":"$MOONSHOT_API_KEY","models":["kimi-k2.5","kimi-k2-turbo-preview"],"transformer":{"use":["cleancache"]}}'
 
-# MiniMax — M2.7 latest (released 2026-03-18, 204K ctx); highspeed for background tasks
-# shellcheck disable=SC2016
-config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"minimax","api_base_url":"https://api.minimax.io/v1/text/chatcompletion_v2","api_key":"$MINIMAX_API_KEY","models":["MiniMax-M2.7","MiniMax-M2.7-highspeed"]}'
+	# MiniMax — M2.7 latest (released 2026-03-18, 204K ctx); highspeed for background tasks
+	# shellcheck disable=SC2016
+	config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+		'{"name":"minimax","api_base_url":"https://api.minimax.io/v1/text/chatcompletion_v2","api_key":"$MINIMAX_API_KEY","models":["MiniMax-M2.7","MiniMax-M2.7-highspeed"]}'
 
-# OpenRouter — fallback aggregator; covers kimi/qwen/deepseek with :free tiers
-# shellcheck disable=SC2016
-config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"openrouter","api_base_url":"https://openrouter.ai/api/v1/chat/completions","api_key":"$OPENROUTER_API_KEY","models":["moonshotai/kimi-k2.5","qwen/qwen3-coder-next","deepseek/deepseek-v3.2","qwen/qwen3-coder-next:free","deepseek/deepseek-v3.2:free"],"transformer":{"use":["openrouter"]}}'
+	# OpenRouter — fallback aggregator; covers kimi/qwen/deepseek with :free tiers
+	# shellcheck disable=SC2016
+	config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+		'{"name":"openrouter","api_base_url":"https://openrouter.ai/api/v1/chat/completions","api_key":"$OPENROUTER_API_KEY","models":["moonshotai/kimi-k2.5","qwen/qwen3-coder-next","deepseek/deepseek-v3.2","qwen/qwen3-coder-next:free","deepseek/deepseek-v3.2:free"],"transformer":{"use":["openrouter"]}}'
 
-# shellcheck disable=SC2016
-config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"deepseek","api_base_url":"https://api.deepseek.com/chat/completions","api_key":"$DEEPSEEK_API_KEY","models":["deepseek-chat","deepseek-reasoner"],"transformer":{"use":["deepseek"],"deepseek-chat":{"use":["tooluse"]}}}'
+	# shellcheck disable=SC2016
+	config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+		'{"name":"deepseek","api_base_url":"https://api.deepseek.com/chat/completions","api_key":"$DEEPSEEK_API_KEY","models":["deepseek-chat","deepseek-reasoner"],"transformer":{"use":["deepseek"],"deepseek-chat":{"use":["tooluse"]}}}'
 
-config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"ollama","api_base_url":"http://localhost:11434/v1/chat/completions","api_key":"ollama","models":["devstral","qwen3-coder-next","glm-5.1","cogito:32b"]}'
+	config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+		'{"name":"ollama","api_base_url":"http://localhost:11434/v1/chat/completions","api_key":"ollama","models":["devstral","qwen3-coder-next","glm-5.1","cogito:32b"]}'
 
-# shellcheck disable=SC2016
-config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
-	'{"name":"gemini","api_base_url":"https://generativelanguage.googleapis.com/v1beta/models/","api_key":"$GEMINI_API_KEY","models":["gemini-3-flash-preview","gemini-3-pro-preview"],"transformer":{"use":["gemini"]}}'
+	# shellcheck disable=SC2016
+	config_upsert_json "$CCR_CONFIG" '.Providers' 'name' \
+		'{"name":"gemini","api_base_url":"https://generativelanguage.googleapis.com/v1beta/models/","api_key":"$GEMINI_API_KEY","models":["gemini-3-flash-preview","gemini-3-pro-preview"],"transformer":{"use":["gemini"]}}'
 
-# Router: script defaults merged under existing keys (existing user overrides win)
-# default/think/longContext → glm-5.1 (latest flagship); background → glm-4.7-flash (cheap)
-# shellcheck disable=SC2016
-config_edit_json "$CCR_CONFIG" --argjson defaults \
-	'{"default":"z.ai,glm-5.1","background":"z.ai,glm-4.7-flash","think":"kimi,kimi-k2.5","longContext":"kimi,kimi-k2.5","longContextThreshold":262000,"webSearch":"z.ai,glm-5.1","image":"gemini,gemini-3-pro-preview"}' \
-	'.Router = ($defaults + (.Router // {}))'
+	# Router: script defaults merged under existing keys (existing user overrides win)
+	# default/think/longContext → glm-5.1 (latest flagship); background → glm-4.7-flash (cheap)
+	# shellcheck disable=SC2016
+	config_edit_json "$CCR_CONFIG" --argjson defaults \
+		'{"default":"z.ai,glm-5.1","background":"z.ai,glm-4.7-flash","think":"kimi,kimi-k2.5","longContext":"kimi,kimi-k2.5","longContextThreshold":262000,"webSearch":"z.ai,glm-5.1","image":"gemini,gemini-3-pro-preview"}' \
+		'.Router = ($defaults + (.Router // {}))'
 
-if ! jq . "$CCR_CONFIG" >/dev/null 2>&1; then
-	log_error "$CCR_CONFIG failed JSON validation — check for syntax errors"
-	exit 1
-fi
-log_verbose "$CCR_CONFIG written and validated OK"
+	if ! jq . "$CCR_CONFIG" >/dev/null 2>&1; then
+		log_error "$CCR_CONFIG failed JSON validation — check for syntax errors"
+		exit 1
+	fi
+	log_verbose "$CCR_CONFIG written and validated OK"
+
+fi # INSTALL_CCR
 
 # ───────────────────────────────────────────────────────────────────
 # Step 6: Install required binaries

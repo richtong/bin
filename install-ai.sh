@@ -1086,6 +1086,8 @@ cat <<-'EOF'
 	     /tne:p-cai5-install-process
 
 	   This installs Claude plugins (claude-mem, pyright-lsp, tne),
-	   bootstraps auth, wires memory, and configures LiteLLM/CCR/MLflow.
+	   bootstraps auth, wires memory, and configures LiteLLM/MLflow.
+	   (CCR config, when enabled, lives in install-claude.sh, not here —
+	   it's deprecated by default as of 2026-10-19; see INSTALL_CCR there.)
 
 EOF

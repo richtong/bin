@@ -11,6 +11,9 @@
 ## Usage: start-ccr.sh [-v]
 ## @author Rich Tong
 #
+## DEPRECATED 2026-10-19 — CCR's only live consumer (claude-squad's ccr-code
+## shim) is disabled. Kept, not removed (r-cai-fleet145-disable-dont-delete).
+echo "start-ccr.sh: DEPRECATED — claude-squad is disabled; CCR has no active caller." >&2
 set -ueo pipefail
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 CCR_PORT="${CCR_PORT:-3000}"
