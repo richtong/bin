@@ -53,7 +53,7 @@ export FLAGS="${FLAGS:-""}"
 # 	plugin: localstack
 # 	field: api key
 
-while getopts "hdvfr:e:oc:nsk:x" opt; do
+while getopts "hdvfr:eoc:nsk:x" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -159,7 +159,7 @@ while getopts "hdvfr:e:oc:nsk:x" opt; do
 		VERSION="$OPTARG"
 		;;
 	e)
-		DIRENV_PATH="$OPTARG"
+		DIRENV_PROFILE=true
 		;;
 	c)
 		OP_API_VAULT_DEFAULT="$OPTARG"
