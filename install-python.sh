@@ -272,7 +272,10 @@ for profile in "$(config_profile_nonexportable_zsh)" "$(config_profile_nonexport
 	if ! config_mark "$profile"; then
 		config_add "$profile" <<-EOF
 			# register argcomplete for pipx
-			if command -v pipx >/dev/null; then eval "\$(register-python-argcomplete pipx)"; fi
+			# ~/.local/bin may not be on PATH yet when .bash_profile chains here, so check the tool itself
+			_argc="\$(command -v register-python-argcomplete || ls "\$HOME/.local/bin/register-python-argcomplete" 2>/dev/null)"
+			if command -v pipx >/dev/null && [[ -n "\$_argc" ]]; then eval "\$("\$_argc" pipx)"; fi
+			unset _argc
 		EOF
 	fi
 done

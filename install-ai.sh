@@ -1004,8 +1004,8 @@ log_verbose "verify Claude Max login (handled by install-claude.sh)"
 log_verbose "install OpenClaw bridge with Claude Code"
 "$BIN_DIR/install-openclaw.sh"
 
-log_verbose "install Jupyter so open-webui can run code there"
-"$BIN_DIR/install-jupyter.sh"
+# log_verbose "install Jupyter so open-webui can run code there (deprecated 2026-06-16)"
+# "$BIN_DIR/install-jupyter.sh"
 
 # log_verbose "install tailscale for exo networking"
 # "$BIN_DIR/install-tailscale.sh"

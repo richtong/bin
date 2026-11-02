@@ -17,13 +17,26 @@ export FLAGS="${FLAGS:-""}"
 # note INSTALL_CHEZMOI has lots of globals that start like this, so we do not use those
 # but INSTALL_CHEZMOI_MOI
 INIT_NEW_REPO="${INIT_NEW_REPO:-false}"
-REPO_PREFIX="${REPO_PREFIX:-richtong/dotfiles}"
+# Detect GitHub user for default repo name; falls back to richtong if gh/git not configured
+_gh_user=""
+if command -v gh >/dev/null 2>&1; then
+	_gh_user="$(gh api user --jq .login 2>/dev/null || true)"
+fi
+if [[ -z $_gh_user ]]; then
+	_gh_user="$(git config github.user 2>/dev/null || true)"
+fi
+if [[ -z $_gh_user ]]; then
+	_gh_user="richtong"
+fi
+REPO_PREFIX="${REPO_PREFIX:-$_gh_user/dotfiles}"
 REPO_OS_SUFFIX="${REPO_OS_SUFFIX:-}"
 REPO_DEST="${REPO_DEST:-$HOME}"
 BRANCH="${BRANCH:-}"
+# HAS_EXISTING_REPO: "yes" = clone existing repo, "no" = create new, "" = prompt
+HAS_EXISTING_REPO="${HAS_EXISTING_REPO:-}"
 
 OPTIND=1
-while getopts "hdvfo:ir:g:b:" opt; do
+while getopts "hdvfo:ir:g:b:e:" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -111,6 +124,9 @@ while getopts "hdvfo:ir:g:b:" opt; do
 		;;
 	g)
 		REPO_DEST="$OPTARG"
+		;;
+	e)
+		HAS_EXISTING_REPO="$OPTARG"
 		;;
 	*)
 		echo "no flag -$opt"

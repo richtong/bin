@@ -2,6 +2,9 @@
 ## vim: set noet ts=4 sw=4:
 ##
 ## Install Jupyter
+## @deprecated 2026-06-16 JupyterLab is no longer part of the AI stack.
+##   Use VS Code notebooks or open-webui code execution instead.
+##   Removed from install-ai.sh call chain.
 ##
 ##@author Rich Tong
 ##@returns 0 on success

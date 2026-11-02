@@ -556,7 +556,7 @@ fi
 		# inject below IS the readiness signal; 'timeout 60' bounds any daemon hang and
 		# the trailing '|| echo' handles the not-signed-in case. One inject, one unlock.
 		# r-cto-dev145 daemon-dedup: kill stale duplicate op daemons before any op call.
-		if command -v op >/dev/null 2>&1 && [[ "\$(pgrep -c 'op daemon')" -gt 1 ]]; then
+		if command -v op >/dev/null 2>&1 && [[ "\$(pgrep -f 'op daemon' | wc -l)" -gt 1 ]]; then
 		  echo "[1Password] multiple op daemons detected — killing duplicates" >&2
 		  pkill -9 -f 'op daemon' 2>/dev/null
 		fi
