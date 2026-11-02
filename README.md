@@ -184,6 +184,61 @@ kill all Claude-related processes, `-n` for a dry run, and `-9` for SIGKILL.
 
 A script for cleaning up Homebrew packages on macOS.
 
+### `compass-arena-all-models.sh`
+
+Round-trips every model `litellm` currently reports via the `compass.sh`-started
+proxy and classifies each as pass/skip/fail, writing a JSON summary
+(`--base-url`, `--output`, `--min-pass-rate` flags; defaults to
+`http://127.0.0.1:4000`, stdout, and an 80% pass-rate threshold). Skips models
+matched against `arena-exclusions.yaml` (e.g. image-only or local-inference
+models that don't speak the chat-completions contract) and classifies a 401/429
+or a "no credentials configured" response body as a skip rather than a fail, so
+one missing provider key doesn't sink the whole run. Requires
+`LITELLM_MASTER_KEY` in the environment — run via
+`op run --env-file ~/.config/tne/op-secrets.env -- compass-arena-all-models.sh`
+against a `compass.sh`-started proxy that was itself started under `op run` (see
+`compass.sh` below — a litellm process already running without secrets will not
+be restarted or re-injected, and every model behind it reports "no credentials
+configured"). Used by `tests/compass.bats` (e2e-full tier) and standalone.
+
+As of 2026-10-24, against the full configured model list (81 entries): 44 pass,
+20 skip (local/image/omni models with no credentials or an unsupported
+contract), 17 fail — 72% pass rate, just under the 80% default threshold.
+Remaining failures are per-provider, not systemic: four OpenRouter `or-*`
+models and three `nemotron-*` models return 401 (stale/rotated OpenRouter key),
+four OpenAI `gpt-5.4*`/`gpt-5.3-codex-spark`/`routellm` entries return 400
+(request-shape or model-ID mismatch), four `gpt-6-*` entries and
+`gemini-robotics-er-1.6-preview` return 404 (deprecated/renamed upstream model
+IDs), and `gemini-nano-banana-2.1` returns 500. None of these point to a
+`compass.sh`/litellm infrastructure problem — each is an individual
+provider-key or model-catalog drift issue to track separately.
+
+### `compass.sh`
+
+Switchable-backend launcher and harness entrypoint (meta-harness) that owns
+`litellm` and the general model-backend infra (mlflow, postgres, redis,
+cliproxyapi, routellm, lms-server) so Claude Code and other harnesses can
+switch between model backends via a single local litellm proxy. Flags are
+`-H harness` (which CLI binary to exec, default `claude`) and `-P provider`
+(which model/provider to route to via the proxy); everything after the flags,
+or after a literal `--`, is passed verbatim to the resolved harness binary.
+`--status` prints a port-by-port health table and exits; `--stop` kills
+compass-owned sidecars (postgres/redis are left running under brew services).
+With no flags/args, starts/verifies the stack and exits (service-only mode,
+e.g. a LaunchAgent).
+
+Requires every provider key in its validation list
+(`LITELLM_MASTER_KEY`, `MOONSHOT_API_KEY`, `MINIMAX_API_KEY`,
+`MINIMAX_PLAN_KEY`, `Z_AI_PLAN_KEY`, `ALIBABA_PLAN_KEY`, `DEEPSEEK_API_KEY`,
+`OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `SAMBANOVA_API_KEY`,
+`CLIPROXYAPI_KEY`, `OPENAI_API_KEY`, `LM_STUDIO_API_TOKEN`) to be set in the
+environment — canonical invocation is
+`op run --env-file ~/.config/tne/op-secrets.env -- compass.sh`. It only starts
+litellm `if ! port_open "$LITELLM_PORT"` — if a litellm process is already
+listening on that port (e.g. from a previous, differently-sourced invocation)
+`compass.sh` leaves it running as-is and does not re-inject secrets into it;
+to pick up corrected secrets, `compass.sh --stop` then restart under `op run`.
+
 ### `conda-activate.sh`
 
 A simple script to activate the `restart` conda environment.
