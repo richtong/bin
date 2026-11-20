@@ -172,11 +172,11 @@ PLUGIN+=(
 	git               # git -  ga git add, gca git commit -av, gd - git diff, gfa - git fetch --all --prune
 	git-commit        # git-commit - alias for git commit like git build docs, style, wip
 	git-escape-magic  # git-escape-magic - do not need to single quote complex expressions like [<>]
-	git-lfs           # git-lfs - completions and alias like glfsi git lfs install glfsls
-	gitignore         # gitignore - gi list shows all the .gitignore templates
-	globalias         # globalias - touch {1..10}<space>
-	gnu-utils         # gnu-utils - use gnu without the g prefix
-	golang            # golang - alias like gob for go build
+	# git-lfs omz plugin removed: git LFS is no longer used (r-cai-arch183-no-git-lfs)
+	gitignore # gitignore - gi list shows all the .gitignore templates
+	globalias # globalias - touch {1..10}<space>
+	gnu-utils # gnu-utils - use gnu without the g prefix
+	golang    # golang - alias like gob for go build
 	helm
 	history   # history - h for history and hs for history | grep but CTRL-R from fzf is
 	iterm2    # iterm2 - iterm2_profile <profile> to change it

@@ -3,6 +3,10 @@
 ##
 ## Install git lfs from package cloud
 ## Note we are trusting them as we are doing a sudo bash!
+##
+## DEPRECATED 2026-11-20 - git LFS is no longer used (r-cai-arch183-no-git-lfs).
+## Install is disabled unless INSTALL_GIT_LFS=1; kept, not removed
+## (r-cai-fleet145-disable-dont-delete). The -r flag still removes LFS from a repo.
 set -u && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
@@ -53,6 +57,12 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 DOWNLOAD_DIR=${DOWNLOAD_DIR:-"$HOME/Downloads/git-lfs-$VERSION"}
 DOWNLOAD_URL=${DOWNLOAD_URL:-"https://github.com/github/git-lfs/releases/download/v$VERSION/git-lfs-darwin-amd64-$VERSION.tar.gz"}
 source_lib lib-install.sh lib-mac.sh lib-util.sh
+
+INSTALL_GIT_LFS="${INSTALL_GIT_LFS:-0}"
+if ! $REMOVE && [[ $INSTALL_GIT_LFS != 1 ]]; then
+	log_warning "$SCRIPTNAME: DEPRECATED - git LFS is disabled (r-cai-arch183-no-git-lfs); set INSTALL_GIT_LFS=1 to install"
+	exit 0
+fi
 
 if ! $REMOVE; then
 	log_verbose "try to install git lfs"
