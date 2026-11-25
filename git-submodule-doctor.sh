@@ -71,9 +71,11 @@ while getopts "hdvnil:p:" opt; do
 
 			Auto-fix (requires gh CLI + admin access):
 			  ARCHIVED  → unarchive if fork with live parent
+			  AUTODELETE → turn on delete_branch_on_merge (non-fork, admin)
 
 			Reported (manual action needed):
 			  ARCHIVED  → non-fork or parent also dead
+			  AUTODELETE → no admin rights to turn it on
 			  NOREMOTE  → submodule has no configured remotes
 			  CONFLICT  → submodule has unmerged files
 
@@ -183,6 +185,12 @@ unset git_dir
 #               a live parent we can unarchive it via the API;
 #               otherwise it needs human judgement.
 #
+#   AUTODELETE — The GitHub repo does not delete a PR's branch
+#               after merge (delete_branch_on_merge is off), so
+#               every squash-merged PR leaves a stale branch
+#               behind.  Auto-fix: turn the setting on via the
+#               API (non-forks with admin access only).
+#
 #   DETACHED  — The submodule's HEAD is a raw commit SHA
 #               instead of a branch name — like being in a car
 #               with no steering wheel.  Auto-fix: git switch
@@ -228,12 +236,12 @@ try_fix() {
 # .git/config, the index, and .git/modules/.
 # usage: remove_submodule_entry <dir> <gitmodules> <sm_section> <sm_path>
 # =========================================================
-# shellcheck disable=SC2329
+# shellcheck disable=SC2329,SC2317
 remove_submodule_entry() {
 	local dir="$1" gitmodules="$2" sm_section="$3" sm_path="$4"
 	git config -f "$gitmodules" --remove-section "$sm_section" 2>/dev/null || true
-	(cd "$dir" && git config --remove-section "$sm_section" 2>/dev/null || true)
-	(cd "$dir" && git rm --cached "$sm_path" 2>/dev/null || true)
+	git -C "$dir" config --remove-section "$sm_section" 2>/dev/null || true
+	git -C "$dir" rm --cached "$sm_path" 2>/dev/null || true
 	local git_dir
 	git_dir=$(cd "$dir" && git rev-parse --git-dir 2>/dev/null)
 	if [[ -n "$git_dir" && -d "$dir/$git_dir/modules/$sm_path" ]]; then
@@ -419,18 +427,35 @@ scan_repo() {
 		# ---------------------------------------------------------
 		if $HAS_GH; then
 			local remote_url
-			remote_url=$(cd "$full_path" && git remote get-url "$ORIGIN_REMOTE" 2>/dev/null || true)
-			if [[ "$remote_url" =~ github\.com[:/]([^/]+/[^/.]+) ]]; then
-				local gh_repo="${BASH_REMATCH[1]%.git}"
-				# Single API call, tab-separated: archived\tfork\tparent_name\tparent_archived
-				local gh_info is_archived is_fork parent_name parent_archived
+			remote_url=$(git -C "$full_path" remote get-url "$ORIGIN_REMOTE" 2>/dev/null || true)
+			# owner/repo from the URL. Take the whole last path segment (repo names can
+			# contain dots, e.g. my.app) and strip one trailing .git. gh_repo goes into
+			# an API path (and an eval'd PATCH), so reject '.'/'..' and anything outside
+			# GitHub's name alphabet.
+			local gh_owner="" gh_name=""
+			if [[ "$remote_url" =~ github\.com[:/]([^/]+)/([^/]+)/?$ ]]; then
+				gh_owner="${BASH_REMATCH[1]}"
+				gh_name="${BASH_REMATCH[2]%.git}"
+			fi
+			if [[ "$gh_owner" =~ ^[A-Za-z0-9_.-]+$ && "$gh_name" =~ ^[A-Za-z0-9_.-]+$ &&
+				"$gh_owner" != "." && "$gh_owner" != ".." && "$gh_name" != "." && "$gh_name" != ".." ]]; then
+				local gh_repo="$gh_owner/$gh_name"
+				# Single API call, '|'-separated:
+				#   archived fork auto_delete admin parent_name parent_archived
+				# '|' is not IFS whitespace, so an empty parent_name stays an empty field
+				# (tab would collapse it and shift every later column). GitHub omits
+				# delete_branch_on_merge for callers without push access, so it defaults
+				# to "unknown" and is never acted on.
+				local gh_info is_archived is_fork auto_delete is_admin parent_name parent_archived
 				gh_info=$(gh api "repos/$gh_repo" --jq '[
 					.archived,
 					.fork,
+					(.delete_branch_on_merge // "unknown"),
+					(.permissions.admin // false),
 					(.parent.full_name // ""),
 					(.parent.archived // false)
-				] | @tsv' 2>/dev/null || echo "unknown	false		false")
-				IFS=$'\t' read -r is_archived is_fork parent_name parent_archived <<<"$gh_info"
+				] | map(tostring) | join("|")' 2>/dev/null || echo "unknown|false|unknown|false||false")
+				IFS='|' read -r is_archived is_fork auto_delete is_admin parent_name parent_archived <<<"$gh_info"
 				if [[ "$is_archived" == "true" ]]; then
 					if [[ "$is_fork" == "true" && -n "$parent_name" && "$parent_archived" != "true" ]]; then
 						# Auto-fix: fork with a live parent → unarchive
@@ -445,6 +470,27 @@ scan_repo() {
 						[[ "$is_fork" == "true" && -z "$parent_name" ]] && extra=" (fork, parent deleted)"
 						echo "${indent}ARCHIVED: $display_path ($gh_repo is archived${extra})"
 						PROBLEMS+=("ARCHIVED: $display_path")
+					fi
+				fi
+
+				# ---------------------------------------------------------
+				# Check 3c — AUTODELETE: does GitHub delete the PR branch on merge?
+				# With delete_branch_on_merge off, every squash-merged PR leaves
+				# its head branch behind (tne-ai/bin had 37 merged leftovers).
+				# Only act when the value is exactly "false": archived repos are
+				# read-only, forks (upstream mirrors) are not ours to configure, and
+				# "unknown" means the API call failed or we lack push access (GitHub
+				# omits the field), so there is nothing we could change anyway.
+				# ---------------------------------------------------------
+				if [[ "$auto_delete" == "false" && "$is_archived" != "true" && "$is_fork" != "true" ]]; then
+					if [[ "$is_admin" == "true" ]]; then
+						try_fix AUTODELETE "$display_path" "$indent" \
+							"enabling delete_branch_on_merge on $gh_repo" \
+							"gh api $(printf '%q' "repos/$gh_repo") -X PATCH -F delete_branch_on_merge=true --silent 2>/dev/null" \
+							"may lack admin permissions"
+					else
+						echo "${indent}AUTODELETE: $display_path ($gh_repo has delete_branch_on_merge off; no admin rights to enable it)"
+						PROBLEMS+=("AUTODELETE: $display_path")
 					fi
 				fi
 			fi
@@ -467,7 +513,7 @@ scan_repo() {
 		branch=$(cd "$full_path" && git branch --show-current 2>/dev/null)
 		if [[ -z "$branch" ]]; then
 			local head_sha def_branch
-			head_sha=$(cd "$full_path" && git rev-parse --short HEAD 2>/dev/null || echo "???")
+			head_sha=$(git -C "$full_path" rev-parse --short HEAD 2>/dev/null || echo "???")
 			def_branch=$(cd "$full_path" && git_default_branch "$ORIGIN_REMOTE")
 			try_fix DETACHED "$display_path" "$indent" \
 				"git switch $def_branch (currently at $head_sha)" \
@@ -486,7 +532,7 @@ scan_repo() {
 		# will work.  We report the submodule path and move on.
 		# ---------------------------------------------------------
 		local conflicts
-		conflicts=$(cd "$full_path" && git diff --name-only --diff-filter=U 2>/dev/null || true)
+		conflicts=$(git -C "$full_path" diff --name-only --diff-filter=U 2>/dev/null || true)
 		if [[ -n "$conflicts" ]]; then
 			echo "${indent}CONFLICT: $display_path (unmerged files)"
 			PROBLEMS+=("CONFLICT: $display_path")
@@ -516,7 +562,7 @@ if ((fixed_total > 0)); then
 fi
 
 # Summarize remaining problems by category
-nomapping=0 nourl=0 stale=0 empty=0 noremote=0 archived=0 detached=0 conflict=0
+nomapping=0 nourl=0 stale=0 empty=0 noremote=0 archived=0 autodelete=0 detached=0 conflict=0
 for p in "${PROBLEMS[@]+"${PROBLEMS[@]}"}"; do
 	case "$p" in
 	NOMAPPING:*) ((nomapping++)) || true ;;
@@ -525,6 +571,7 @@ for p in "${PROBLEMS[@]+"${PROBLEMS[@]}"}"; do
 	EMPTY:*) ((empty++)) || true ;;
 	NOREMOTE:*) ((noremote++)) || true ;;
 	ARCHIVED:*) ((archived++)) || true ;;
+	AUTODELETE:*) ((autodelete++)) || true ;;
 	DETACHED:*) ((detached++)) || true ;;
 	CONFLICT:*) ((conflict++)) || true ;;
 	esac
@@ -550,6 +597,7 @@ echo "Remaining problems: $total"
 ((empty > 0)) && echo "  EMPTY (not initialized):     $empty"
 ((noremote > 0)) && echo "  NOREMOTE (no remotes):       $noremote"
 ((archived > 0)) && echo "  ARCHIVED (read-only repo):   $archived"
+((autodelete > 0)) && echo "  AUTODELETE (branches kept):  $autodelete"
 ((detached > 0)) && echo "  DETACHED (detached HEAD):    $detached"
 ((conflict > 0)) && echo "  CONFLICT (merge conflict):   $conflict"
 echo ""
@@ -574,6 +622,10 @@ echo "Manual fixes needed:"
 	echo "  ARCHIVED: These repos are archived on GitHub (not forks, or parent also dead)."
 	echo "    Consider removing: git rm <path> && edit .gitmodules"
 	echo "    Or unarchive manually: gh api repos/<owner>/<repo> -X PATCH -f archived=false"
+}
+((autodelete > 0)) && {
+	echo "  AUTODELETE: delete_branch_on_merge is off and was not enabled (needs repo admin, or the API call failed). As an admin run:"
+	echo "    gh api repos/<owner>/<repo> -X PATCH -F delete_branch_on_merge=true"
 }
 ((detached > 0)) && {
 	echo "  DETACHED: Switch failed. Create the branch or fetch first:"
