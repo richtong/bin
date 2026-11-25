@@ -316,8 +316,17 @@ elif $INIT_NEW_REPO; then
 			if command -v gh >/dev/null &&
 				! gh repo view "$REPO_PREFIX$REPO_OS_SUFFIX" >/dev/null 2>&1; then
 				log_verbose "creating private GitHub repo $REPO_PREFIX$REPO_OS_SUFFIX"
-				gh repo create "$REPO_PREFIX$REPO_OS_SUFFIX" --private \
-					--source=. --remote=origin --push
+				# git-create-repo.sh also turns on delete_branch_on_merge. Exit 3 means
+				# the repo was created and pushed but only that setting failed (for
+				# example no admin rights): warn, do not abort the whole install.
+				"$SCRIPT_DIR/git-create-repo.sh" -s . "$REPO_PREFIX$REPO_OS_SUFFIX" || {
+					create_rc=$?
+					if [[ "$create_rc" -eq 3 ]]; then
+						log_warning "delete_branch_on_merge not set on $REPO_PREFIX$REPO_OS_SUFFIX"
+					else
+						exit "$create_rc"
+					fi
+				}
 			else
 				git remote add origin "git@github.com:$REPO_PREFIX$REPO_OS_SUFFIX"
 				git push -u origin main

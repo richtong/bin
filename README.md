@@ -311,6 +311,10 @@ Creates a Google Cloud service account.
 
 Gets the IP address of a host.
 
+### `git-create-repo.sh`
+
+Creates a GitHub repo (private by default) and turns on delete_branch_on_merge, or applies that setting to an existing repo.
+
 ### `git-ls-large.sh`
 
 Lists large files in a git repository.
