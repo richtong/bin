@@ -42,6 +42,25 @@ export DATABASE_URL="postgresql://${USER}@localhost/${LITELLM_DB}"
 export MLFLOW_TRACKING_URI="http://localhost:${MLFLOW_PORT}"
 export MLFLOW_EXPERIMENT_NAME="ai-usage"
 
+# CLAUDE_CODE_OAUTH_TOKEN is automation-only: interactive profiles no longer export it
+# (a global export overrides claude /login). Resolve it here, scoped to this process,
+# so LiteLLM's claude-* routes (sync-model.sh api_key os.environ/CLAUDE_CODE_OAUTH_TOKEN) keep working.
+# op read, not the op inject pass below: the item name contains spaces, which op inject
+# cannot parse in an unquoted env value. Never echo the value.
+# Override the item with CLAUDE_TOKEN_OP_REF (items are named by install-ai-auth.sh as
+# "Claude Max Token - <email local part>").
+_CLAUDE_TOKEN_REF="${CLAUDE_TOKEN_OP_REF:-op://<vault>/Claude Max Token - ops/credential}"
+if [[ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" || "${CLAUDE_CODE_OAUTH_TOKEN}" == op://* ]]; then
+	_ref="${CLAUDE_CODE_OAUTH_TOKEN:-$_CLAUDE_TOKEN_REF}"
+	CLAUDE_CODE_OAUTH_TOKEN=$(op read "$_ref" 2>/dev/null) || {
+		echo "ERROR: could not read CLAUDE_CODE_OAUTH_TOKEN from 1Password ($_ref) — run: eval \$(op signin)" >&2
+		exit 1
+	}
+	export CLAUDE_CODE_OAUTH_TOKEN
+	unset _ref
+fi
+unset _CLAUDE_TOKEN_REF
+
 # Required secrets — must be pre-resolved by .envrc/launchd, never by this script.
 # r-coo92 Principle VIII: non-interactive launchers self-resolve op:// literals via op inject.
 # r-coo92 Principle IX: op inject preferred — one round trip resolves all secrets.

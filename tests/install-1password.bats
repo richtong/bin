@@ -86,3 +86,17 @@ refute_secretish() {
 	grep -q 'config_profile_exportable_bash' "$INSTALLER"
 	grep -q 'config_profile_exportable_zsh' "$INSTALLER"
 }
+
+# ── CLAUDE_CODE_OAUTH_TOKEN is automation-only, never in interactive profiles ─
+# A global export silently overrides claude /login in every new shell.
+
+# bats test_tags=unit
+@test "profile template does not export CLAUDE_CODE_OAUTH_TOKEN" {
+	run grep -E 'export[[:space:]]+CLAUDE_CODE_OAUTH_TOKEN=' "$INSTALLER"
+	[ "$status" -ne 0 ]
+}
+
+# bats test_tags=unit
+@test "profile template still sets ANTHROPIC_MAX=true (claude /login plan flag)" {
+	grep -q 'export ANTHROPIC_MAX=true' "$INSTALLER"
+}

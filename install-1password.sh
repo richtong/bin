@@ -568,7 +568,8 @@ fi
 		export ANTHROPIC_MAX=true     # claude /login — Claude Max plan covers Claude Code
 		export GEMINI_OAUTH=true      # gemini auth login — Google account / Gemini plan
 		export CODEX_CHATGPT=true     # codex login — ChatGPT plan covers Codex CLI
-		[[ -v CLAUDE_CODE_OAUTH_TOKEN ]] || export CLAUDE_CODE_OAUTH_TOKEN="op://<vault>/Claude Max Token - ops/credential"
+		# CLAUDE_CODE_OAUTH_TOKEN is deliberately NOT exported here: a global export overrides claude /login
+		# in every shell. Automation resolves it itself (start-litellm.sh uses op read; CI uses secrets).
 	EOF
 
 	# Write op:// references for all keys defined in api-keys.yaml

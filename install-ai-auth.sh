@@ -8,7 +8,7 @@
 ##
 ## Providers:
 ##   claude       — claude /login
-##   claude-token — claude setup-token → 1Password "Claude Max Token — {ACCOUNT}"
+##   claude-token — claude setup-token → 1Password "Claude Max Token - {ACCOUNT}"
 ##                  (subscription token for automation; r-cto-dev120-no-payg-automation)
 ##                  Loops over a collection of accounts (-a, comma-separated;
 ##                  default: user@example.com,user@example.com,user@example.com,user@example.com,
@@ -53,7 +53,7 @@ while getopts "hdvfp:a:" opt; do
 			       -a ACCOUNTS  comma-separated account labels for claude-token
 			                    (default: $DEFAULT_ACCOUNTS)
 			                    each becomes its own 1Password item:
-			                    "Claude Max Token — ACCOUNT"
+			                    "Claude Max Token - ACCOUNT"
 			NOTE: This script requires an interactive terminal. It is NOT called
 			      automatically from install-ai.sh — run it manually once per
 			      machine or after token expiry.
@@ -136,11 +136,11 @@ fi
 # ANTHROPIC_API_KEY (PAYG). Each Claude Max account gets its own long-lived
 # token, stored as its own 1Password item (not one shared item) so tokens can
 # be rotated/revoked per-account without touching the others.
-# Item: 1Password "Claude Max Token — {ACCOUNT}" → field "credential".
+# Item: 1Password "Claude Max Token - {ACCOUNT}" → field "credential".
 if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
 	_auth_header "STEP: claude setup-token → 1Password (accounts: $ACCOUNT)"
 	echo "  This mints a long-lived subscription token per account below, storing"
-	echo "  each as its own 1Password item: Claude Max Token — {account}"
+	echo "  each as its own 1Password item: Claude Max Token - {account}"
 	echo "  Each account requires an interactive 'claude /login' sign-in first."
 	echo ""
 	if command -v claude >/dev/null 2>&1 && command -v op >/dev/null 2>&1; then
@@ -151,7 +151,9 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
 			_auth_header "  claude-token: $_ACCT"
 			echo "  Sign in as $_ACCT (browser OAuth) — waiting on claude /login..."
 			_claude_clean /login
-			_ITEM="Claude Max Token — $_ACCT"
+			# 1Password op:// references allow only alphanumerics, - _ . and spaces: no em dash, no @.
+			# Name by the local part of the account email (user@example.com -> ops).
+			_ITEM="Claude Max Token - ${_ACCT%%@*}"
 			_TOKEN=$(_claude_clean setup-token 2>/dev/null | grep -o 'sk-ant-oat[^ ]*' | head -1)
 			_NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 			_EXPIRES=$(date -u -v+1y +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -d '+1 year' +%Y-%m-%dT%H:%M:%SZ)
@@ -188,7 +190,7 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
 	else
 		log_warning "claude and/or op (1Password CLI) not found — cannot mint/store tokens."
 		log_warning "Install: brew install 1password-cli, then run 'claude setup-token' manually per account"
-		log_warning "and store via: op item create --category=\"API Credential\" --title=\"Claude Max Token — <account>\" --vault DevOps credential=<token>"
+		log_warning "and store via: op item create --category=\"API Credential\" --title=\"Claude Max Token - <account>\" --vault DevOps credential=<token>"
 	fi
 fi
 
