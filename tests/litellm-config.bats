@@ -129,3 +129,14 @@ run_token_block() {
 	# shellcheck disable=SC2016  # literal: must not expand
 	grep -qF '_ITEM="Claude Max Token - ${_ACCT%%@*}"' "$SCRIPT_DIR/install-ai-auth.sh"
 }
+
+# bats test_tags=unit
+@test "install-ai-auth.sh default accounts use user@example.com (item 'Claude Max Token - ops'), not op@" {
+	local line
+	line="$(grep '^DEFAULT_ACCOUNTS=' "$SCRIPT_DIR/install-ai-auth.sh")"
+	[[ "$line" == *'"user@example.com,'* ]]
+	[[ "$line" != *'"user@example.com'* ]]
+	# the item name the script derives for it must match the existing vault item
+	local acct="user@example.com"
+	[ "Claude Max Token - ${acct%%@*}" = "Claude Max Token - ops" ]
+}
