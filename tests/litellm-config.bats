@@ -140,3 +140,74 @@ run_token_block() {
 	local acct="user@example.com"
 	[ "Claude Max Token - ${acct%%@*}" = "Claude Max Token - ops" ]
 }
+
+# ── client-header forwarding scope (install-litellm.sh) ─────────────────────
+# LiteLLM reads the global flag from general_settings (the old
+# litellm_settings.forward_client_headers_to_llm_api key was never read), and a global
+# "true" would forward the caller's Authorization header to every provider. The fix
+# scopes forwarding to the Claude model group via litellm_settings.model_group_settings.
+
+_load_forward_block() {
+	LIB_CONFIG="${LIB_CONFIG:-$SCRIPT_DIR/../lib/lib-config.sh}"
+	[ -f "$LIB_CONFIG" ] || skip "lib-config.sh not reachable (lib repo not checked out)"
+	command -v yq >/dev/null || skip "yq not installed"
+	TMP="$(mktemp -d)"
+	LITELLM_CFG="$TMP/litellm_config.yaml"
+	export LITELLM_CFG
+	log_verbose() { :; }
+	# shellcheck disable=SC1090
+	source "$LIB_CONFIG"
+	# Extract: the stale-key removal line + the provider table/loop through the scoped-list write.
+	{
+		grep -m1 "del(.litellm_settings.forward_client_headers_to_llm_api)" "$SCRIPT_DIR/install-litellm.sh"
+		sed -n '/^declare -A _LITELLM_PROVIDERS=(/,/^log_verbose "litellm_config.yaml: forward_client_headers_to_llm_api scoped/p' "$SCRIPT_DIR/install-litellm.sh"
+	} >"$TMP/block.sh"
+}
+
+# bats test_tags=unit
+@test "install-litellm.sh never enables header forwarding globally or via the unread litellm_settings key" {
+	run grep -n -E "litellm_settings\.forward_client_headers_to_llm_api'[[:space:]]+'true'|general_settings\.forward_client_headers_to_llm_api" "$SCRIPT_DIR/install-litellm.sh"
+	[ "$status" -eq 1 ]
+}
+
+# bats test_tags=unit
+@test "forward_client_headers_to_llm_api is scoped to the Claude models only" {
+	_load_forward_block
+	# shellcheck disable=SC2034 # consumed by the sourced block
+	PROVIDERS="claude,claude-opus,claude-haiku,deepseek,kimi"
+	_QWEN="" _QWEN_FLASH="" _QWEN_MAX="" _KIMI=kimi-k2.6 _GLM="" _GLM_FLASH="" _MINIMAX="" _GEMINI=""
+	# shellcheck disable=SC1090
+	source "$TMP/block.sh"
+	run yq -o=json -I=0 '.litellm_settings.model_group_settings.forward_client_headers_to_llm_api' "$LITELLM_CFG"
+	[ "$status" -eq 0 ]
+	[ "$output" = '["claude-sonnet-5","claude-opus-4-8","claude-haiku-4-5"]' ]
+	# deepseek/kimi entries exist but are not in the forward list
+	run yq '.model_list[].model_name' "$LITELLM_CFG"
+	[[ "$output" == *deepseek-v3* ]]
+	run yq -o=json -I=0 '.litellm_settings.model_group_settings.forward_client_headers_to_llm_api' "$LITELLM_CFG"
+	[[ "$output" != *deepseek* && "$output" != *kimi* ]]
+}
+
+# bats test_tags=unit
+@test "stale global key is removed from an existing config and the list is rewritten, not appended" {
+	_load_forward_block
+	cat >"$LITELLM_CFG" <<-'YAML'
+		litellm_settings:
+		  forward_client_headers_to_llm_api: true
+		  drop_params: true
+		  model_group_settings:
+		    forward_client_headers_to_llm_api:
+		      - claude-retired-model
+	YAML
+	# shellcheck disable=SC2034 # consumed by the sourced block
+	PROVIDERS="claude"
+	_QWEN="" _QWEN_FLASH="" _QWEN_MAX="" _KIMI="" _GLM="" _GLM_FLASH="" _MINIMAX="" _GEMINI=""
+	# shellcheck disable=SC1090
+	source "$TMP/block.sh"
+	run yq '.litellm_settings | has("forward_client_headers_to_llm_api")' "$LITELLM_CFG"
+	[ "$output" = "false" ]
+	run yq '.litellm_settings.drop_params' "$LITELLM_CFG"
+	[ "$output" = "true" ]
+	run yq -o=json -I=0 '.litellm_settings.model_group_settings.forward_client_headers_to_llm_api' "$LITELLM_CFG"
+	[ "$output" = '["claude-sonnet-5"]' ]
+}

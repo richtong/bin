@@ -102,7 +102,13 @@ config_set_yaml "$LITELLM_CFG" '.general_settings.port' "${LITELLM_PORT:-4000}"
 # stayed "up" and serving /v1/models fine but 400'd every /v1/chat/completions call.
 config_set_yaml "$LITELLM_CFG" '.general_settings.master_key' '"os.environ/LITELLM_MASTER_KEY"'
 config_set_yaml "$LITELLM_CFG" '.general_settings.database_url' '"os.environ/DATABASE_URL"'
-config_set_yaml "$LITELLM_CFG" '.litellm_settings.forward_client_headers_to_llm_api' 'true'
+# Client-header forwarding is enabled per model group (Claude only) further down, via
+# litellm_settings.model_group_settings. Never enable it globally: forwarding sends the
+# caller's Authorization header to every provider (DeepSeek, MiniMax, GLM, ...), which
+# rejects it and exposes the token to third parties. The old key written here,
+# litellm_settings.forward_client_headers_to_llm_api, is not read by LiteLLM at all (the
+# global flag lives under general_settings), so remove it from existing configs.
+config_edit_yaml "$LITELLM_CFG" 'del(.litellm_settings.forward_client_headers_to_llm_api)'
 config_set_yaml "$LITELLM_CFG" '.litellm_settings.drop_params' 'true'
 config_set_yaml "$LITELLM_CFG" '.litellm_settings.success_callback[0]' '"mlflow"'
 config_set_yaml "$LITELLM_CFG" '.litellm_settings.mlflow_tracking_uri' "\"http://localhost:${MLFLOW_PORT}\""
@@ -142,8 +148,8 @@ declare -A _LITELLM_PROVIDERS=(
 	# MiniMax: Anthropic-compat endpoint (api.minimax.io/anthropic). M3 is the current flagship.
 	[minimax]="{\"model_name\":\"${_MINIMAX,,}\",\"litellm_params\":{\"model\":\"anthropic/${_MINIMAX}\",\"api_base\":\"https://api.minimax.io/anthropic\",\"api_key\":\"os.environ/MINIMAX_PLAN_KEY\"}}"
 	[gemini]="{\"model_name\":\"${_GEMINI,,}\",\"litellm_params\":{\"model\":\"gemini/${_GEMINI}\",\"api_key\":\"os.environ/GEMINI_API_KEY\"}}"
-	# Claude Max OAuth passthrough — no api_key; forward_client_headers_to_llm_api
-	# forwards the caller's Claude Max/Pro subscription token instead of PAYG billing.
+	# Claude Max OAuth passthrough — no api_key; model_group_settings.forward_client_headers_to_llm_api
+	# (set below for these three entries only) forwards the caller's Claude Max/Pro subscription token instead of PAYG billing.
 	[claude]='{"model_name":"claude-sonnet-5","litellm_params":{"model":"anthropic/claude-sonnet-5"}}'
 	["claude-opus"]='{"model_name":"claude-opus-4-8","litellm_params":{"model":"anthropic/claude-opus-4-8"}}'
 	["claude-haiku"]='{"model_name":"claude-haiku-4-5","litellm_params":{"model":"anthropic/claude-haiku-4-5"}}'
@@ -156,13 +162,25 @@ declare -A _LITELLM_PROVIDERS=(
 )
 
 IFS=',' read -ra _PROVIDER_LIST <<<"$PROVIDERS"
+_CLAUDE_FORWARD_MODELS=()
 for _p in "${_PROVIDER_LIST[@]}"; do
 	_p="${_p// /}"
 	if [[ -n "${_LITELLM_PROVIDERS[$_p]:-}" ]]; then
 		config_upsert_yaml "$LITELLM_CFG" .model_list model_name "${_LITELLM_PROVIDERS[$_p]}"
 		log_verbose "litellm_config.yaml: upserted provider $_p"
+		# Claude Max OAuth passthrough entries carry no api_key — only these need the
+		# caller's token forwarded.
+		case "$_p" in
+		claude | claude-opus | claude-haiku)
+			_CLAUDE_FORWARD_MODELS+=("$(jq -r '.model_name' <<<"${_LITELLM_PROVIDERS[$_p]}")")
+			;;
+		esac
 	fi
 done
+# Rewrite (not append) so renamed/retired Claude models don't linger in the list.
+_forward_json=$(printf '%s\n' "${_CLAUDE_FORWARD_MODELS[@]}" | jq -R . | jq -sc 'map(select(length > 0))')
+config_edit_yaml "$LITELLM_CFG" ".litellm_settings.model_group_settings.forward_client_headers_to_llm_api = ${_forward_json}"
+log_verbose "litellm_config.yaml: forward_client_headers_to_llm_api scoped to ${_forward_json}"
 
 # routellm's model-name protocol is "router-<router>-<threshold>" (exactly
 # 3 dash-separated fields — routellm/controller.py's _parse_model_name does
