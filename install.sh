@@ -335,6 +335,13 @@ log_verbose "installing python"
 # the {-} means replace with null if FORCE_FLAG is not set
 log_verbose "Installing git tools"
 "$SCRIPT_DIR/install-git-tools.sh" -u "$REPO_USER" -e "$REPO_EMAIL"
+# The pre-commit binary comes from the brew PACKAGES list above; this wires its
+# git hooks into every repo under $SOURCE_DIR that has a .pre-commit-config.yaml
+# so a first run leaves all of them with working hooks. Non-fatal: a repo that
+# cannot take hooks must not abort the rest of the install.
+log_verbose "Installing pre-commit hooks in repos under $SOURCE_DIR"
+"$SCRIPT_DIR/install-pre-commit.sh" "$SOURCE_DIR" ||
+	log_warning "install-pre-commit.sh returned $?"
 # git-lfs no longer used — keep call commented for easy re-enable
 # log_verbose must be installed is git lfs is used before installing repos
 # "$BIN_DIR/install-git-lfs.sh"
