@@ -31,8 +31,10 @@ while getopts "hdvn" opt; do
 
 			Recursively finds all .pre-commit-config.yaml files, skipping
 			node_modules, .git, and virtual environment directories.
-			Runs pre-commit install and pre-commit install --hook-type commit-msg
-			in each directory that is also a git repo.
+			Installs the pre-commit, commit-msg and pre-push hook types in each
+			directory that is also a git repo. Repos that set core.hooksPath are
+			skipped with a warning: pre-commit refuses to install into them, so
+			unset it (git config --unset-all core.hooksPath) or manage hooks there.
 		EOF
 		exit 0
 		;;
@@ -96,8 +98,16 @@ for search_dir in "${SEARCH_DIRS[@]}"; do
 			continue
 		fi
 
+		# pre-commit refuses ("Cowardly refusing...") when core.hooksPath is set, and
+		# git ignores .git/hooks in that case, so there is nothing we can install.
+		if git -C "$dir" config --get core.hooksPath >/dev/null 2>&1; then
+			log_warning "skipping $dir: core.hooksPath is set (pre-commit cannot install hooks there)"
+			((++skipped))
+			continue
+		fi
+
 		log_message "installing pre-commit hooks in $dir"
-		if (cd "$dir" && pre-commit install && pre-commit install --hook-type commit-msg); then
+		if (cd "$dir" && pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push); then
 			((++success))
 		else
 			log_warning "pre-commit install failed in $dir"
@@ -113,4 +123,4 @@ for search_dir in "${SEARCH_DIRS[@]}"; do
 		-name .pre-commit-config.yaml -print)
 done
 
-log_message "done: $success succeeded, $failed failed, $skipped skipped (not git repos)"
+log_message "done: $success succeeded, $failed failed, $skipped skipped (not git repos or core.hooksPath set)"
