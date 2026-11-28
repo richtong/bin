@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # vim: set noet ts=4 sw=4:
 #
-## Start PostgreSQL via brew services and ensure the litellm database exists.
+## Start PostgreSQL via `brew services run` (no login auto-start) and ensure the litellm database exists.
 ## Ported from lib/include.ai.mk postgres target.
 ##
 ## Usage: start-postgres.sh [-v]
@@ -40,7 +40,7 @@ else
 		echo "psql not found — run: install-ai.sh" >&2
 		exit 1
 	fi
-	brew services start postgresql@17 2>/dev/null || brew services start postgresql 2>/dev/null || true
+	brew services run postgresql@17 2>/dev/null || brew services run postgresql 2>/dev/null || true
 	timeout=30
 	until nc -z localhost "$POSTGRES_PORT" 2>/dev/null; do
 		sleep 1

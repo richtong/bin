@@ -5,7 +5,7 @@
 ## (e.g. /opt/homebrew/Cellar/uv/0.11.23/bin/uv). Every `brew upgrade uv`
 ## creates a new path with zero grants, triggering "uv would like to access
 ## data from other apps" prompts at login from LaunchAgents that call uv
-## (tne-engine-worker, litellm, mlflow).
+## (litellm, mlflow).
 ##
 ## Fix: grant TCC to BOTH the stable Homebrew symlink (/opt/homebrew/bin/uv)
 ## AND the current resolved Cellar path. The symlink path is stable across

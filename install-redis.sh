@@ -60,46 +60,7 @@ source_lib lib-git.sh lib-mac.sh lib-install.sh lib-util.sh
 log_verbose "install-redis: installing redis"
 package_install redis
 
-# ── 2. Enable auto-start via brew services ───────────────────────────────────
-# brew services enable writes a LaunchAgent plist and loads it — no custom plist needed.
-log_verbose "install-redis: enabling redis auto-start at login"
-brew services enable redis 2>/dev/null || true
+# ── 2. No auto-start ────────────────────────────────────────────────────────
+# Services start only via compass.sh (TNE_SERVICES=1), never at login.
 
-# Ensure it is running now
-if ! redis-cli ping 2>/dev/null | grep -q PONG; then
-	brew services start redis 2>/dev/null || true
-fi
-
-# ── 3. Wait for redis-cli ping (timeout ${REDIS_TIMEOUT}s) ───────────────────
-log_verbose "install-redis: waiting for redis PONG (timeout ${REDIS_TIMEOUT}s)"
-_redis_tries="$REDIS_TIMEOUT"
-until redis-cli ping 2>/dev/null | grep -q PONG || [[ $_redis_tries -le 0 ]]; do
-	sleep 1
-	((_redis_tries--))
-done
-
-if ! redis-cli ping 2>/dev/null | grep -q PONG; then
-	log_warning "install-redis: Redis did not become ready within ${REDIS_TIMEOUT}s"
-	exit 1
-fi
-log_verbose "install-redis: Redis is ready"
-
-# ── 4. Post-install verification ──────────────────────────────────────────────
-log_verbose "install-redis: running post-install checks"
-_ok=true
-
-if redis-cli ping 2>/dev/null | grep -q PONG; then
-	log_verbose "✅ redis-cli ping — PONG (Redis is accepting connections)"
-else
-	log_warning "❌ redis-cli ping did not return PONG"
-	_ok=false
-fi
-
-if $_ok; then
-	log_verbose "install-redis.sh: all checks passed"
-else
-	log_warning "install-redis.sh: one or more checks failed"
-	exit 1
-fi
-
-log_verbose "install-redis.sh complete"
+log_verbose "install-redis.sh complete (not started; compass.sh starts it)"

@@ -3,7 +3,7 @@
 #
 # Owns litellm + the general model-backend infra (mlflow, postgres, cliproxyapi)
 # so Claude Code (and other harnesses) can switch between model backends via
-# a single local litellm proxy. Does NOT own Temporal/svc-graph/tne-engine-worker
+# a single local litellm proxy. Does NOT own Temporal/svc-graph
 # — those are tne-plugins-owned runtime dependencies and self-start via its own
 # session-start hooks (_session-start-cai-service-monitor.sh), independent of
 # this script.
@@ -105,7 +105,7 @@ do_status() {
 
 # do_stop — kill compass-managed sidecars by port. postgres/redis are left
 # running under brew services (same as start-ai.sh's do_stop) since they are
-# shared, launchd-managed daemons, not compass-owned processes.
+# shared daemons, not compass-owned processes.
 do_stop() {
 	echo "Stopping compass.sh sidecars..."
 	for port in "$MLFLOW_PORT" "$LITELLM_PORT" "$CLIPROXYAPI_PORT" "$ROUTELLM_PORT"; do
@@ -114,8 +114,12 @@ do_stop() {
 	if command -v lms >/dev/null 2>&1; then
 		lms server stop &>/dev/null || true
 	fi
-	echo "  ✓ sidecars stopped (postgres/redis remain managed by brew services)"
+	echo "  ✓ sidecars stopped (postgres/redis left running)"
 }
+
+# Master switch: services (and tne-plugins SessionStart hooks) start only when
+# this is set, and only compass.sh sets it.
+export TNE_SERVICES=1
 
 case "${1:-}" in
 --status)

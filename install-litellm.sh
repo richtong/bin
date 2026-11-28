@@ -280,7 +280,7 @@ log_verbose "litellm_config.yaml written to $LITELLM_CFG"
 if command -v psql >/dev/null 2>&1; then
 	_pg_timeout=15
 	until pg_isready -q 2>/dev/null || [[ _pg_timeout -le 0 ]]; do
-		brew services start postgresql@17 2>/dev/null || brew services start postgresql 2>/dev/null || true
+		brew services run postgresql@17 2>/dev/null || brew services run postgresql 2>/dev/null || true
 		sleep 1
 		((_pg_timeout--))
 	done
@@ -422,4 +422,4 @@ else
 	log_warning "install-litellm.sh: some services not ready — run 'make ai' to start missing services"
 fi
 
-log_verbose "install-litellm.sh complete — config: $LITELLM_CFG, service: ai.tne.litellm"
+log_verbose "install-litellm.sh complete — config: $LITELLM_CFG, started only by compass.sh"

@@ -103,7 +103,7 @@ extras and the script defaults get installed in a single run.
 (e.g. `/opt/homebrew/Cellar/uv/0.11.23/bin/uv`). macOS TCC keys privacy grants to the
 **exact resolved binary path**. Every `brew upgrade uv` creates a new Cellar directory —
 TCC sees a new, unpermissioned binary and re-prompts with _"uv would like to access data
-from other apps"_ at login from LaunchAgents (tne-engine-worker, litellm, mlflow).
+from other apps"_ at login from LaunchAgents.
 
 **The fix — `uv-tcc-grant.sh`:** grants TCC to both the stable Homebrew keg symlink
 (`/opt/homebrew/bin/uv`, which never changes on upgrade) and the current resolved Cellar
@@ -223,7 +223,7 @@ switch between model backends via a single local litellm proxy. Flags are
 (which model/provider to route to via the proxy); everything after the flags,
 or after a literal `--`, is passed verbatim to the resolved harness binary.
 `--status` prints a port-by-port health table and exits; `--stop` kills
-compass-owned sidecars (postgres/redis are left running under brew services).
+compass-owned sidecars (postgres/redis are left running).
 With no flags/args, starts/verifies the stack and exits (service-only mode,
 e.g. a LaunchAgent).
 
@@ -1018,3 +1018,10 @@ The Claude Actions are configured through GitHub Actions workflows in `.github/w
 - `claude.yml` - Main workflow for @claude mentions and assignments
 
 These workflows use the official `anthropics/claude-code-action` and require an `ANTHROPIC_API_KEY` secret to be configured in your repository settings.
+
+## Services start only via `compass.sh`
+
+No tne service is registered with launchd or `brew services` at login. `compass.sh`
+exports `TNE_SERVICES=1` and starts mlflow, litellm, postgres, redis and friends on
+demand (`brew services run`, which does not enable login auto-start). The tne-plugins
+SessionStart hooks only start services when `TNE_SERVICES=1` is set.

@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
 # vim: set noet ts=4 sw=4:
 #
-## Install and configure MLflow tracking server as a brew-managed service.
+## Install and configure MLflow tracking server (installed only; compass.sh starts it).
 ##
 ## mlflow vs litellm startup model:
-##   mlflow   — no secrets; starts via `brew services` (LaunchAgent, survives
-##              reboot). Port :5001. Safe as an always-on service.
+##   mlflow   — no secrets; started by compass.sh on demand (never a LaunchAgent). Port :5001.
 ##   litellm  — requires API keys (CLAUDE_CODE_OAUTH_TOKEN, MOONSHOT_API_KEY,
 ##              etc.) that are only available after direnv loads .envrc. A
 ##              LaunchAgent has no direnv environment, so litellm CANNOT use
@@ -18,8 +17,7 @@
 ##      mlflow is imported into litellm at runtime from litellm's own brew venv
 ##      (the tap litellm formula installs mlflow), so no pipx inject is needed.
 ##   2. Creates $TNE_DB_DIR parent directory
-##   3. Starts the service via `brew services` (the formula owns the plist)
-##   4. Post-install verify: curl http://localhost:5001/health
+##   3. Does NOT start the service (compass.sh is the only starter)
 ##
 ## After running, `make mlflow` is a thin start-only wrapper.
 ##
@@ -107,32 +105,8 @@ mkdir -p "$TNE_DB_DIR/mlflow-artifacts"
 mkdir -p "$LOG_DIR"
 log_verbose "DB directory ready: $TNE_DB_DIR"
 
-# -- 3. Start the service via brew services (the formula owns the plist) -------
-# r-cto-ops92 Pattern B: the formula's `service do` block owns the launchd plist;
-# we never hand-write ~/Library/LaunchAgents/*.plist.
-if $FORCE; then
-	brew services restart tne-ai/tne-tap/mlflow 2>&1 | tail -1 || log_warning "mlflow brew services restart failed"
-else
-	brew services start tne-ai/tne-tap/mlflow 2>&1 | tail -1 || log_warning "mlflow brew services start failed"
-fi
-log_verbose "mlflow service started via brew services"
+# -- 3. Do NOT start the service ------------------------------------------------
+# Services start only via compass.sh (TNE_SERVICES=1); never via launchd/brew services.
+log_verbose "mlflow installed; start it with compass.sh"
 
-# -- 4. Post-install verification ----------------------------------------------
-log_verbose "install-mlflow.sh: running post-install checks"
-_ok=true
-sleep 2
-
-if curl -sf "http://localhost:${MLFLOW_PORT}/health" >/dev/null 2>&1; then
-	log_verbose "mlflow :${MLFLOW_PORT} -- healthy"
-else
-	log_warning "mlflow :${MLFLOW_PORT} -- not responding at http://localhost:${MLFLOW_PORT}/health (may still be starting)"
-	_ok=false
-fi
-
-if $_ok; then
-	log_verbose "install-mlflow.sh: all checks passed"
-else
-	log_warning "install-mlflow.sh: mlflow not yet ready -- check logs at $LOG_DIR/mlflow.log"
-fi
-
-log_verbose "install-mlflow.sh complete -- DB: $TNE_DB_DIR/mlflow.db, service: brew services (tne-ai/tne-tap/mlflow)"
+log_verbose "install-mlflow.sh complete -- DB: $TNE_DB_DIR/mlflow.db, started only by compass.sh"

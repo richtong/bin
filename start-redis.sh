@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # vim: set noet ts=4 sw=4:
 #
-## Start Redis via brew services (needed for LiteLLM response caching).
+## Start Redis via `brew services run` (no login auto-start) (needed for LiteLLM response caching).
 ## Ported from lib/include.ai.mk redis target.
 ##
 ## Usage: start-redis.sh [-v]
@@ -38,7 +38,7 @@ else
 		echo "redis-cli not found — run: install-ai.sh" >&2
 		exit 1
 	fi
-	brew services start redis 2>/dev/null || true
+	brew services run redis 2>/dev/null || true
 	timeout=30
 	until nc -z localhost "$REDIS_PORT" 2>/dev/null; do
 		sleep 1
