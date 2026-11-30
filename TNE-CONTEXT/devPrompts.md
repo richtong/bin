@@ -204,3 +204,4 @@ in TNE-CONTEXT
 <!-- cai45 @ 2026-04-06 05:26 UTC -->
 
 - _(change | 2026-04-01)_ \*\*Requested Dependabot reba
+  [2026-11-30 13:10:00] - Model: claude-sonnet-5-5 | Prompt: Deprecate Proton install, install NordVPN/NordLocker/NordPass instead (install-vpn.sh); follow-up: update README and TNE-CONTEXT

@@ -152,3 +152,8 @@
 **Rationale**: Required checks must be postable on every PR; gating the expensive work internally preserves the cost-saving intent of the original paths filter without breaking branch protection.
 **Alternatives rejected**: Removing 'security' from required checks (weakens protection); keeping paths filter and always admin-merging (tech debt, violates r-cai-fleet120-no-tech-debt).
 **Implications**: Any future required check in this repo must avoid paths:/paths-ignore: filters on its trigger; gate expensive work inside the job instead.
+
+- _(change | 2026-11-30)_ **Replace Proton with Nord suite in `install-vpn.sh`**
+  **Rationale**: User directive to standardize on NordVPN/NordLocker/NordPass. Nord is now the default; Proton kept behind `-p` with a deprecation warning rather than deleted.
+  **Alternatives rejected**: Deleting Proton code outright (loses easy rollback).
+  **Implications**: `-n` flag removed; callers passing `-n` get "no flag". NordLocker has no Linux client; `nordpass` snap on Linux unverified.

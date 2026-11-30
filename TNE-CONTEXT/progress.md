@@ -2,6 +2,8 @@
 
 ## Shipped
 
+- **2026-11-30** `install-vpn.sh` — Proton deprecated (now `-p` flag, warns); default installs NordVPN, NordLocker, NordPass casks (names verified via `brew info`); `-n` flag removed; README entry added. Not yet run or committed.
+
 - **2026-05-21** `make ai-run MODEL=kimi-k2.6` bridge fixes (lib PRs #72, #73) — fixed two root causes: `claude-code-proxy kimi start` → `PORT=3457 claude-code-proxy serve` (wrong subcommand); CLIPROXYAPI_PORT 8080 → 8317 (matches cliproxyapi.conf default); `make ai-auth` now uses `cliproxyapi -login/-codex-login` for OAuth; `make ai-run` depends on `make ai` so stack auto-starts. Auth token re-auth still required interactively: `make ai-auth PROVIDER=kimi`.
 
 - **2026-05-11** `r-cdo98` Principle XI merged (PR #1842) — codified `lms/vendor/model` naming for LMStudio models in litellm; namespace-safe, mirrors `lms ls` directory structure

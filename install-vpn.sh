@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 ##
 ## Installs VPN and privacy applications
-## Default: installs all Proton applications (VPN, Mail, Drive, Pass, Mail Bridge)
-## With -n flag: installs NordVPN instead
+## Default: installs NordVPN, NordLocker and NordPass
+## Proton (VPN, Mail, Drive, Pass, Mail Bridge) is DEPRECATED; with -p flag installs it
 ##
-## https://proton.me/
 ## https://nordvpn.com/download/linux/
+## https://nordlocker.com/
+## https://nordpass.com/
+## https://proton.me/ (deprecated)
 ##
 ## @author Rich Tong
 ## @returns 0 on success
@@ -15,10 +17,10 @@ SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 OPTIND=1
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
-NORD="${NORD:-false}"
+PROTON="${PROTON:-false}"
 export FLAGS="${FLAGS:-""}"
 
-while getopts "hdvn" opt; do
+while getopts "hdvp" opt; do
 	case "$opt" in
 	h)
 		cat <<-EOF
@@ -28,7 +30,7 @@ while getopts "hdvn" opt; do
 				   -h help
 				   -d $($DEBUGGING || echo "no ")debugging
 				   -v $($VERBOSE || echo "not ")verbose
-				   -n install NordVPN instead of Proton
+				   -p install deprecated Proton apps instead of Nord
 		EOF
 		exit 0
 		;;
@@ -43,8 +45,8 @@ while getopts "hdvn" opt; do
 		# add the -v which works for many commands
 		if $VERBOSE; then export FLAGS+=" -v "; fi
 		;;
-	n)
-		NORD=true
+	p)
+		PROTON=true
 		;;
 	*)
 		echo "no flag -$opt"
@@ -57,21 +59,23 @@ if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
 source_lib lib-install.sh lib-util.sh
 
-if $NORD; then
-	log_verbose "Installing NordVPN"
+if ! $PROTON; then
+	log_verbose "Installing NordVPN, NordLocker, NordPass"
 	DEB="${DEB:-"https://repo.nordvpn.com/deb/nordvpn/debian/pool/main/nordvpn-release_1.0.0_all.deb"}"
 	if in_os mac; then
-		package_install nordvpn
+		package_install nordvpn nordlocker nordpass
 	elif in_os linux; then
 		log_verbose "No Snap so install from repo"
 		download_url "$DEB"
 		sudo apt-get install "$WS_DIR/cache/$(basename "$DEB")"
 		sudo apt-get update
 		sudo apt-get install nordvpn
-		snap_install nordvpn-electron
+		snap_install nordvpn-electron nordpass
+		log_verbose "NordLocker has no Linux client"
 	fi
 else
-	log_verbose "Installing Proton applications"
+	# DEPRECATED: replaced by Nord apps (NordVPN, NordLocker, NordPass)
+	log_warning "Proton applications are deprecated; use Nord (run without -p)"
 	if in_os mac; then
 		package_install protonvpn proton-mail proton-drive proton-pass proton-mail-bridge
 	elif in_os linux; then

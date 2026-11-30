@@ -877,6 +877,10 @@ Installs the VeraCrypt disk encryption software.
 
 A Python script to install a customized Vim configuration.
 
+### `install-vpn.sh`
+
+Installs NordVPN, NordLocker and NordPass (default). Proton apps are deprecated and only installed with `-p`.
+
 ### `install-vscode.sh`
 
 Installs Visual Studio Code and a list of extensions.
