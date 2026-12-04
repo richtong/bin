@@ -344,7 +344,7 @@ log_verbose "Installing pre-commit hooks in repos under $SOURCE_DIR"
 	log_warning "install-pre-commit.sh returned $?"
 # git-lfs no longer used — keep call commented for easy re-enable
 # log_verbose must be installed is git lfs is used before installing repos
-# "$BIN_DIR/install-git-lfs.sh"
+# "$BIN_DIR/install-git-lfs.sh"  (retire LFS in a repo: remove-git-lfs.sh)
 log_verbose install repos only if not in docker
 
 # now assume we are installing src, src/bin and src/lib

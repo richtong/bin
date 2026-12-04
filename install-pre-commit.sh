@@ -31,7 +31,7 @@ while getopts "hdvn" opt; do
 
 			Recursively finds all .pre-commit-config.yaml files, skipping
 			node_modules, .git, and virtual environment directories.
-			Installs the pre-commit, commit-msg and pre-push hook types in each
+			Installs the pre-commit, commit-msg, pre-push and pre-rebase hook types in each
 			directory that is also a git repo. Repos that set core.hooksPath are
 			skipped with a warning: pre-commit refuses to install into them, so
 			unset it (git config --unset-all core.hooksPath) or manage hooks there.
@@ -107,7 +107,7 @@ for search_dir in "${SEARCH_DIRS[@]}"; do
 		fi
 
 		log_message "installing pre-commit hooks in $dir"
-		if (cd "$dir" && pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push); then
+		if (cd "$dir" && pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push --hook-type pre-rebase); then
 			((++success))
 		else
 			log_warning "pre-commit install failed in $dir"
