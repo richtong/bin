@@ -70,16 +70,24 @@ if [[ -z ${!lib_name+x} ]]; then
 
 	# look for libs locally two levels up, then down from WS_DIR
 	source_lib() {
+		# Search only dirs that exist and never let a find failure escape: callers
+		# run under set -e, and a missing WS_DIR must not abort them. This file is
+		# sourced, so it must not set shell options itself.
+		local -a dirs=()
+		local d
+		for d in "$WS_DIR" "$SCRIPT_DIR"/{.,..,../..,../../..}; do
+			if [[ -d $d ]]; then dirs+=("$d"); fi
+		done
 		while (($# > 0)); do
 			# Change the sourcing to look first down from WS_DIR for speed
 			# exclude mnt so we do not disaoppear into sshfs mounts
 			# maxdepth needs to be high enough for ws/git/user to find
 			# ws/git/src/infra/lib
-			local lib
-			#if $DEBUG; then echo "looking for $1"; fi
-			lib="$(find "$WS_DIR" "$SCRIPT_DIR"/{.,..,../..,../../..} -maxdepth 7 \
-				-name mnt -prune -o -name "$1" -print -quit)"
-			#if $DEBUG; then echo "found $lib"; fi
+			local lib=""
+			if ((${#dirs[@]} > 0)); then
+				lib="$(find "${dirs[@]}" -maxdepth 7 \
+					-name mnt -prune -o -name "$1" -print -quit 2>/dev/null || true)"
+			fi
 			if [[ -n $lib ]]; then
 				# shellcheck disable=SC1090
 				source "$lib"
