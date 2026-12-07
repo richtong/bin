@@ -904,6 +904,10 @@ Moves a repo to the Python 3.13-only standard (`r-cto-dev195-tool-versions`):
 no `lfs: true`, and `python3.13` in `.pre-commit-config.yaml`. Dry run by
 default; `-y` applies. See [docs/migrate-python-pin.md](docs/migrate-python-pin.md).
 
+### `remove-homebrew-ci.sh`
+
+Takes Homebrew out of a repo's GitHub Actions workflows: drops `setup-homebrew`, replaces `brew install hadolint` with a pinned, sha256-verified release download and `brew install shellcheck` with a plain `shellcheck --version`. Dry run by default; `-y` applies. See [docs/remove-homebrew-ci.md](docs/remove-homebrew-ci.md).
+
 ### `sync-model.sh`
 
 Consolidated model-sync entry point — replaces the old `litellm-sync.sh`,
