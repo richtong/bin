@@ -897,6 +897,13 @@ Configures ZFS quotas for users and datasets.
 
 Installs the Zotero reference manager.
 
+### `migrate-python-pin.sh`
+
+Moves a repo to the Python 3.13-only standard (`r-cto-dev195-tool-versions`):
+`.tool-versions`, `setup-python` with `python-version-file`, no Python matrix,
+no `lfs: true`, and `python3.13` in `.pre-commit-config.yaml`. Dry run by
+default; `-y` applies. See [docs/migrate-python-pin.md](docs/migrate-python-pin.md).
+
 ### `sync-model.sh`
 
 Consolidated model-sync entry point — replaces the old `litellm-sync.sh`,

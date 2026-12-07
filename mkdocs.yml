@@ -25,6 +25,7 @@ nav:
   - dev.md
   - test.md
   - special.md
+  - migrate-python-pin.md
 
 theme:
   name: material
