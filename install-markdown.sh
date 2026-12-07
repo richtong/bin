@@ -102,13 +102,13 @@ package_install "${PACKAGE[@]}"
 MARKTEXT_APP="/Applications/MarkText.app"
 ZETTLR_APP="/Applications/Zettlr.app"
 
+# mark-text is now deprecated
 if [[ $OSTYPE =~ darwin ]]; then
-	if [[ -d "$MARKTEXT_APP" ]]; then
-		log_verbose "MarkText already installed"
-	else
-		brew install --cask mark-text || log_warning "MarkText: brew cask install failed — install manually from https://github.com/marktext/marktext/releases"
-	fi
-
+	# if [[ -d "$MARKTEXT_APP" ]]; then
+	# 	log_verbose "MarkText already installed"
+	# else
+	# 	brew install --cask mark-text || log_warning "MarkText: brew cask install failed — install manually from https://github.com/marktext/marktext/releases"
+	# fi
 	if [[ -d "$ZETTLR_APP" ]]; then
 		log_verbose "Zettlr already installed"
 	else

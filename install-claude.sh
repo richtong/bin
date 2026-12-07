@@ -130,8 +130,6 @@ if ! config_mark "$(config_profile)" "# " "" "Claude Code experimental"; then
 		# Opus is reserved for the main interactive session. Override per-session:
 		#   export CLAUDE_CODE_SUBAGENT_MODEL=claude-opus-4-7
 		[[ -v CLAUDE_CODE_SUBAGENT_MODEL ]] || export CLAUDE_CODE_SUBAGENT_MODEL="claude-sonnet-4-6"
-		# Prevent auto-upgrade to sonnet[1m] — requires usage credits outside Max plan (DISABLE_1M_CONTEXT=1)
-		[[ -v CLAUDE_CODE_DISABLE_1M_CONTEXT ]] || export CLAUDE_CODE_DISABLE_1M_CONTEXT=1
 	EOF
 fi
 
@@ -550,17 +548,8 @@ for p in "${PLUGINS_DISABLED[@]}"; do
 	PLUGINS_JQ=$(echo "$PLUGINS_JQ" | jq --arg p "$p" '. + {($p): false}')
 done
 
-# General Claude Code env vars
-# $new_env is the base; existing .env values win (preserves user overrides)
-ENV_JQ='{
-	"CLAUDE_CODE_DISABLE_1M_CONTEXT": "1",
-	"CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
-	"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
-	"CLAUDE_CODE_PLUGIN_GIT_TIMEOUT_MS": "30000",
-	"CLAUDE_CODE_PLUGIN_KEEP_MARKETPLACE_ON_FAILURE": "1",
-	"GIT_TERMINAL_PROMPT": "0",
-	"SLASH_COMMAND_TOOL_CHAR_BUDGET": "65536"
-}'
+# Env defaults (TODO tools, git timeouts, agent teams, ...) are owned by the tne plugin:
+# plugins/tne/config/claude-settings-defaults.json, merged at SessionStart (absent keys only).
 
 EXISTING="{}"
 if [[ -f "$SETTINGS_FILE" ]]; then
@@ -619,11 +608,8 @@ SKILL_OVERRIDES_JQ='{
 
 echo "$EXISTING" | jq \
 	--argjson new_plugins "$PLUGINS_JQ" \
-	--argjson new_env "$ENV_JQ" \
 	--argjson skill_overrides "$SKILL_OVERRIDES_JQ" \
 	'.enabledPlugins = ((.enabledPlugins // {}) + $new_plugins | to_entries | sort_by(.key) | from_entries)
-	 | .env = (($new_env + (.env // {})) | to_entries | sort_by(.key) | from_entries)
-	 | .statusLine //= {"type": "command", "command": "bash ~/.claude/statusline-command.sh"}
 	 | .effortLevel = "max"
 	 | .tui //= "fullscreen"
 	 | .skipWorkflowUsageWarning //= true
@@ -634,81 +620,6 @@ echo "$EXISTING" | jq \
 	>"$SETTINGS_FILE.tmp" && mv "$SETTINGS_FILE.tmp" "$SETTINGS_FILE"
 
 log_verbose "settings.json updated"
-
-# ───────────────────────────────────────────────────────────────────
-# Step 10a: Status line script
-# ───────────────────────────────────────────────────────────────────
-STATUSLINE_SCRIPT="$CLAUDE_DIR/statusline-command.sh"
-if $FORCE || [[ ! -f "$STATUSLINE_SCRIPT" ]]; then
-	log_verbose "Installing statusline script to $STATUSLINE_SCRIPT"
-	cat >"$STATUSLINE_SCRIPT" <<'STATUSLINE'
-#!/usr/bin/env bash
-# Claude Code statusLine command
-# Order: context% · 5h% · 7d% · cwd · branch · model
-
-input=$(cat)
-
-cwd=$(echo "$input" | jq -r '.workspace.current_dir // .cwd // empty')
-model=$(echo "$input" | jq -r '.model.id // .model.display_name // empty')
-used_pct=$(echo "$input" | jq -r '.context_window.used_percentage // empty')
-five_pct=$(echo "$input" | jq -r '.rate_limits.five_hour.used_percentage // empty')
-seven_pct=$(echo "$input" | jq -r '.rate_limits.seven_day.used_percentage // empty')
-
-# Shorten home directory; basename for display
-cwd="${cwd/#$HOME/~}"
-cwd_short=" \033[1m$(basename "$cwd")\033[0m"
-
-# Git branch
-git_info=""
-if git -C "${cwd/#\~/$HOME}" --no-optional-locks rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-  branch=$(git -C "${cwd/#\~/$HOME}" --no-optional-locks symbolic-ref --short HEAD 2>/dev/null \
-           || git -C "${cwd/#\~/$HOME}" --no-optional-locks rev-parse --short HEAD 2>/dev/null)
-  dirty=$(git -C "${cwd/#\~/$HOME}" --no-optional-locks status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-  if [ "$dirty" -gt 0 ]; then
-    git_info=" \033[33m${branch}*\033[0m"
-  else
-    git_info=" \033[32m${branch}\033[0m"
-  fi
-fi
-
-# Color helper: green < 50, yellow < 80, red >= 80
-color_pct() {
-  local val=$1 label=$2
-  if [ "$val" -ge 80 ]; then
-    printf '\033[31m%s:%s%%\033[0m' "$label" "$val"
-  elif [ "$val" -ge 50 ]; then
-    printf '\033[33m%s:%s%%\033[0m' "$label" "$val"
-  else
-    printf '\033[32m%s:%s%%\033[0m' "$label" "$val"
-  fi
-}
-
-ctx_info=""
-[ -n "$used_pct" ] && ctx_info="$(color_pct "$(printf '%.0f' "$used_pct")" ctx)"
-
-rate5_info=""
-[ -n "$five_pct" ] && rate5_info=" $(color_pct "$(printf '%.0f' "$five_pct")" 5h)"
-
-rate7_info=""
-[ -n "$seven_pct" ] && rate7_info=" $(color_pct "$(printf '%.0f' "$seven_pct")" 7d)"
-
-# Model — extract just the family name (sonnet, opus, haiku)
-model_info=""
-if [ -n "$model" ]; then
-  if [[ "$model" == *sonnet* ]]; then model_short="sonnet"
-  elif [[ "$model" == *opus* ]];   then model_short="opus"
-  elif [[ "$model" == *haiku* ]];  then model_short="haiku"
-  else model_short="${model#claude-}"; fi
-  model_info=" \033[36m${model_short}\033[0m"
-fi
-
-printf '%b' "${ctx_info}${rate5_info}${rate7_info}${cwd_short}${git_info}${model_info}"
-STATUSLINE
-	chmod +x "$STATUSLINE_SCRIPT"
-	log_verbose "statusline-command.sh installed"
-else
-	log_verbose "statusline-command.sh already present — skipping (use -f to overwrite)"
-fi
 
 # ───────────────────────────────────────────────────────────────────
 # Step 11: Subagent Bash permission helper
