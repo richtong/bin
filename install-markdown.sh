@@ -118,7 +118,9 @@ if [[ $OSTYPE =~ darwin ]]; then
 	# macOS Tahoe 26: right-click → Open bypass removed. Clear quarantine
 	# idempotently on every run — xattr -dr is a no-op if already absent.
 	for _app in "$MARKTEXT_APP" "$ZETTLR_APP"; do
-		[[ -d "$_app" ]] && sudo xattr -dr com.apple.quarantine "$_app" 2>/dev/null || true
+		if [[ -d "$_app" ]]; then
+			sudo xattr -dr com.apple.quarantine "$_app" 2>/dev/null || true
+		fi
 	done
 fi
 
