@@ -134,6 +134,8 @@ jobs:
     steps:
       - name: Checkout action
         uses: actions/checkout@v5
+      - name: Install uv (sync-model.sh runs embedded python via uv, r-cto-dev175)
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Install bats
         run: sudo apt-get update && sudo apt-get install -y bats
       - name: Run bats unit tests

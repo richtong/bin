@@ -1005,7 +1005,7 @@ EOF
 			"${_LITELLM_PROVIDERS[$_p]}" 2>/dev/null) || continue
 		_active_names+=("$_name")
 	done
-	python3 - "$LITELLM_CFG" "${_active_names[@]}" <<'PYEOF'
+	uv run --quiet --with pyyaml python - "$LITELLM_CFG" "${_active_names[@]}" <<'PYEOF'
 import re, sys, yaml, pathlib
 
 cfg_path = sys.argv[1]
@@ -1066,7 +1066,7 @@ PYEOF
 		_code=$(echo "$_resp" | tail -1)
 		_body=$(echo "$_resp" | sed '$d')
 		if [[ "$_code" == "200" ]]; then
-			echo "$_body" | python3 -c "
+			echo "$_body" | uv run --quiet --with pyyaml python -c "
 import sys, json, subprocess, re, yaml, pathlib
 data = json.load(sys.stdin)
 cfg_path = '${LITELLM_CFG}'
