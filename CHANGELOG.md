@@ -4,6 +4,12 @@
 
 ### Added
 
+- `pin-tool-versions-ci.sh`: pin lint tools so CI runs the releases developers run
+  locally (apt gave shellcheck 0.9.0 vs 0.11+ on laptops, which failed SC2015 on
+  PR #295). Writes shellcheck, bats and markdownlint-cli to `.tool-versions` and
+  replaces their apt/npm installs with a `jdx/mise-action` step pinned by commit SHA
+  (`r-cto-dev189` Law VIII). Dry run by default. Bats tests in
+  `tests/pin-tool-versions-ci.bats`. Docs in `docs/pin-tool-versions-ci.md`.
 - `remove-homebrew-ci.sh`: take Homebrew out of GitHub Actions workflows
   (`r-cai-arch184-no-homebrew-in-gha`) using a pinned, sha256-verified hadolint
   download. Dry run by default. Bats tests in `tests/remove-homebrew-ci.bats`.

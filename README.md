@@ -849,6 +849,10 @@ default; `-y` applies. See [docs/migrate-python-pin.md](docs/migrate-python-pin.
 
 Takes Homebrew out of a repo's GitHub Actions workflows: drops `setup-homebrew`, replaces `brew install hadolint` with a pinned, sha256-verified release download and `brew install shellcheck` with a plain `shellcheck --version`. Dry run by default; `-y` applies. See [docs/remove-homebrew-ci.md](docs/remove-homebrew-ci.md).
 
+### `pin-tool-versions-ci.sh`
+
+Pins shellcheck, bats and markdownlint-cli in `.tool-versions` and replaces their apt/npm installs in GitHub Actions workflows with one SHA-pinned `jdx/mise-action` step, so CI and laptops run the same versions. Tools mixed with other packages are warned about and left alone; macOS workflows are skipped. Dry run by default; `-y` applies. Overlaps with `remove-homebrew-ci.sh` on the "Install hadolint and shellcheck" step: run that one first. See [docs/pin-tool-versions-ci.md](docs/pin-tool-versions-ci.md).
+
 ### `sync-model.sh`
 
 Consolidated model-sync entry point — replaces the old `litellm-sync.sh`,
