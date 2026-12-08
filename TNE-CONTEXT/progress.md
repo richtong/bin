@@ -675,3 +675,6 @@
 - _(bugfix | 2026-10-13)_ **Fixed required 'security' status check gap blocking merges on unrelated PRs** (PR #261)
 - _(chore | 2026-10-13)_ **Audited and pruned 15 worktrees/branches**: 7 merged-deleted, 5 superseded-deleted, 1 landed (#262), 1 closed-redundant (#263)
 - _(chore | 2026-10-13)_ **Merged PR #260 (dependabot urllib3 bump) and PR #264 (UMB sync + uv.lock regen)**
+
+- _(feature | 2026-12-07)_ **Consolidated 18 git-submodule-\*.sh (8 symlinks) into one git-submodule.sh <verb>**
+  Verbs: pull track push fix reset install hooks add rm. Old names removed, no shims. Refs updated in README\*, AGENTS.md, tests, git-create-repo.sh. See cto/cpo4-git-submodule-consolidate-feature-brief.md

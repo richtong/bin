@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# git-submodule-doctor.bats — AUTODELETE check (delete_branch_on_merge).
+# git-submodule-fix.bats — AUTODELETE check (delete_branch_on_merge).
 #
 # Behavioral unit tests: a throwaway parent repo with one submodule whose origin
 # is a github.com URL, and a stub `gh` on PATH. No network, no real GitHub.
@@ -11,7 +11,7 @@
 # GH_TSV is the '|'-joined row the doctor's jq produces:
 #   archived|fork|delete_branch_on_merge|admin|parent_name|parent_archived
 #
-# Run: bats tests/git-submodule-doctor.bats
+# Run: bats tests/git-submodule-fix.bats
 
 # The doctor sources lib-util.sh / lib-git.sh from the separate lib repo, which
 # include.sh finds by searching under WS_DIR and the script's parent dirs. CI
@@ -68,7 +68,7 @@ set_remote() {
 run_doctor() {
 	export GH_TSV="$1"
 	shift
-	run env PATH="$T/bin:$PATH" "$SCRIPT_DIR/git-submodule-doctor.sh" "$@" -p "$T/parent"
+	run env PATH="$T/bin:$PATH" "$SCRIPT_DIR/git-submodule.sh" fix "$@" -p "$T/parent"
 }
 
 # the stub was actually asked about repos/$1

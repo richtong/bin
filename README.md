@@ -327,39 +327,46 @@ Merges one git repository into another.
 
 Changes the default branch of a GitHub repository.
 
-### `git-submodule-rm.sh`
+### `git-submodule.sh`
 
-Deletes a git submodule.
+Single entry point for all git submodule workflows: `git-submodule.sh <verb>
+[flags]`. With no verb it runs `pull`. It replaces the former
+`git-submodule-*.sh` family (18 files, 8 of them symlink aliases); see
+[Migration](#migration-from-git-submodule-sh) for old-name → new-verb mapping.
 
-### Git Submodule Workflow Scripts
+#### Verbs
 
-These scripts manage submodules in a mono-repo with forked upstream repos. They
-share common flags and are designed to call each other, following the Unix
-philosophy of composable tools.
+| Verb      | What it does                                                                                                  |
+| --------- | ------------------------------------------------------------------------------------------------------------- |
+| `pull`    | Init + update all submodules, switch to default branch, pull (`-S`: switch only, `-R`: rebase)                |
+| `track`   | Set each submodule's `.gitmodules` branch to its detected default                                             |
+| `push`    | Daily cycle: `fix`, `track`, `pull -R`, upstream rebase + push, commit parent                                 |
+| `fix`     | Scan submodules recursively for problems and auto-fix (stale entries, missing URL, detached HEAD, autodelete) |
+| `reset`   | **Destructive**: `git reset --hard` + `git clean -xfd` on parent and submodules                               |
+| `install` | Install lib Makefile, workflows and pre-commit via `make` in each submodule                                   |
+| `hooks`   | Standardize pre-commit hooks across org-owned submodules (`-o` org, `-f` force)                               |
+| `add`     | One-time setup: fork upstream repos and add as submodules, then `track` + `pull`                              |
+| `rm`      | Remove a submodule or change its origin                                                                       |
+
+`git-submodule.sh <verb> -h` shows per-verb flags.
 
 #### Pipeline
 
-The scripts form a pipeline. Each higher-level script delegates to the ones
-below it:
-
 ```text
-git-submodule-upstream-install.sh   (one-time setup: fork + add submodules)
-  |
-  +-- git-submodule-set-branch.sh   (configure .gitmodules tracking)
-  +-- git-submodule-switch-default.sh (switch submodules to default branch)
-  +-- git-submodule-update.sh       (init + sync + pull)
+git-submodule.sh add                (one-time setup: fork + add submodules)
+  +-- track                         (configure .gitmodules tracking)
+  +-- pull -S                       (switch submodules to default branch)
+  +-- pull                          (init + sync + pull)
 
-git-submodule-commit-push.sh        (daily workflow: sync + push + commit parent)
-  |
-  +-- git-submodule-set-branch.sh   (step 1: configure tracking)
-  +-- git-submodule-update.sh -R    (step 2: init + sync + pull --rebase)
-  +-- foreach: upstream rebase + push (step 3: unique to commit-push)
+git-submodule.sh push               (daily workflow: sync + push + commit parent)
+  +-- fix                           (step 0: auto-fix problems)
+  +-- track                         (step 1: configure tracking)
+  +-- pull -R                       (step 2: init + sync + pull --rebase)
+  +-- foreach: upstream rebase+push (step 3: unique to push)
   +-- parent repo: commit + push    (step 4: update submodule refs)
 ```
 
 #### Common Flags
-
-All scripts accept these flags:
 
 | Flag | Description                                |
 | ---- | ------------------------------------------ |
@@ -370,106 +377,40 @@ All scripts accept these flags:
 | `-l` | Origin remote name (default: `origin`)     |
 | `-p` | Path to the repo (default: `$PWD`)         |
 
-#### Shared Library
+Not every verb accepts every flag; check `-h` for the verb.
 
-All scripts use `git_default_branch()` from `lib-git.sh` to detect the default
-branch for any remote. It tries the cached `remote/HEAD` ref first (fast, no
-network), falls back to `git remote set-head -a` (network call), and defaults
-to `main` if both fail.
-
-#### Individual Scripts
-
-##### `git-submodule-set-branch.sh`
-
-Detects the default branch for each submodule and configures `.gitmodules` to
-track it via `git submodule set-branch -b`. Run this after adding new
-submodules or when upstream repos change their default branch.
+#### Examples
 
 ```bash
-git-submodule-set-branch.sh          # all submodules in $PWD
-git-submodule-set-branch.sh -p /path/to/repo  # specific repo
-git-submodule-set-branch.sh -n       # dry run
+git-submodule.sh                   # same as: pull
+git-submodule.sh pull -R -n        # dry run a rebase sync
+git-submodule.sh pull -S           # just switch every submodule to its default branch
+git-submodule.sh push              # recursive: fix, track, pull -R, rebase upstream, push, commit parent
+git-submodule.sh push -r "bin lib" # explicit mode: listed repos only
+git-submodule.sh hooks -o extern -p /path/to/repo
+git-submodule.sh add -u richtong   # fork from richtong org
 ```
 
-##### `git-submodule-switch-default.sh`
+All verbs use `git_default_branch()` from `lib-git.sh` to detect the default
+branch: cached `remote/HEAD` first (no network), then `git remote set-head -a`,
+then `main`.
 
-Switches all submodules (recursively) to their detected default branch. Useful
-after a `git submodule update` leaves submodules in detached HEAD state.
+#### Migration from `git-submodule-*.sh`
 
-```bash
-git-submodule-switch-default.sh      # switch all to default
-git-submodule-switch-default.sh -n   # dry run
-```
+The old names, including all symlink aliases, were removed with no shims.
 
-Additional flag: `-m <branch>` override default branch, `-f` force push.
-
-##### `git-submodule-update.sh`
-
-Initializes and updates all submodules to the latest remote commit, switches
-each to its default branch, and pulls. This is a read-only sync (no pushes).
-
-```bash
-git-submodule-update.sh              # safe sync (git pull --ff-only)
-git-submodule-update.sh -R           # rebase sync (git pull --rebase)
-git-submodule-update.sh -R -n        # dry run rebase sync
-```
-
-Additional flag: `-R` use `git pull --rebase` instead of `--ff-only`. The `-R`
-flag is used by `commit-push.sh` to prepare submodules for pushing.
-
-##### `git-submodule-commit-push.sh`
-
-Full rebase + push cycle for all submodules, then commits updated submodule
-references in the parent repo. Supports two modes:
-
-**Recursive mode** (default): Delegates to `set-branch.sh` and `update.sh -R`,
-then does the upstream rebase + push for each submodule, and finally commits
-the parent repo.
-
-**Explicit mode** (`-r "repo1 repo2"`): Operates on listed repos only, with
-a full rebase chain (fetch, pull, rebase upstream, push to all remotes).
-
-```bash
-git-submodule-commit-push.sh                # recursive: all submodules
-git-submodule-commit-push.sh -r "bin lib"   # explicit: specific repos
-git-submodule-commit-push.sh -f             # force push
-git-submodule-commit-push.sh -n             # dry run
-```
-
-Additional flags: `-u` upstream remote name, `-w` upstream default branch,
-`-m` origin default branch, `-r` repos list (triggers explicit mode),
-`-f` force push.
-
-##### `git-submodule-pre-commit.sh`
-
-Standardizes pre-commit git hooks across every `tne-ai`-org submodule that
-has its own `.pre-commit-config.yaml`. Discovers submodules from
-`.gitmodules` (never a hardcoded list — see `r-cto-dev98-makefile` Law XIV).
-Submodules from other orgs (e.g. `extern/*` third-party submodules) are
-skipped, as are submodules that are not initialized or have no
-`.pre-commit-config.yaml` of their own.
-
-```bash
-git-submodule-pre-commit.sh          # install hooks in all tne-ai submodules
-git-submodule-pre-commit.sh -n       # dry run — report only, install nothing
-git-submodule-pre-commit.sh -f       # force reinstall even if already present
-git-submodule-pre-commit.sh -o extern -p /path/to/repo  # different org/path
-```
-
-Additional flags: `-o` GitHub org to scope to (default: `tne-ai`), `-p` path
-to the repo whose `.gitmodules` to read (default: `$PWD`), `-f` force
-reinstall.
-
-##### `git-submodule-upstream-install.sh`
-
-One-time setup: forks upstream repos, adds them as submodules, then runs
-`set-branch.sh`, `switch-default.sh`, and `update.sh` to configure tracking.
-
-```bash
-git-submodule-upstream-install.sh -u richtong  # fork from richtong org
-```
-
-Additional flags: `-u` upstream org, `-g` GitHub URL, `-r` repos list.
+| Old script                                                | New command                |
+| --------------------------------------------------------- | -------------------------- |
+| `git-submodule-pull.sh`, `git-submodule-update.sh`        | `git-submodule.sh pull`    |
+| `git-submodule-checkout-default.sh`, `-switch-default.sh` | `git-submodule.sh pull -S` |
+| `git-submodule-track.sh`, `git-submodule-set-branch.sh`   | `git-submodule.sh track`   |
+| `git-submodule-sync.sh`, `git-submodule-commit-push.sh`   | `git-submodule.sh push`    |
+| `git-submodule-doctor.sh`, `-detect-and-fix.sh`           | `git-submodule.sh fix`     |
+| `git-submodule-reset.sh`, `git-submodule-clean-all.sh`    | `git-submodule.sh reset`   |
+| `git-submodule-bootstrap.sh`, `-install-lib.sh`           | `git-submodule.sh install` |
+| `git-submodule-pre-commit.sh`                             | `git-submodule.sh hooks`   |
+| `git-submodule-fork-init.sh`, `-upstream-install.sh`      | `git-submodule.sh add`     |
+| `git-submodule-rm.sh`                                     | `git-submodule.sh rm`      |
 
 ### `hashdeep-audit.sh`
 

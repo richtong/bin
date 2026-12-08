@@ -16,7 +16,7 @@ structure.
 ```text
 bin/
 ├── install-*.sh          # Installation scripts (one tool or category per file)
-├── git-submodule-*.sh    # Git submodule workflow pipeline
+├── git-submodule.sh      # Git submodule workflows (verbs: pull track push fix reset install hooks add rm)
 ├── secrets-*.sh          # Encrypted secrets management (Veracrypt + stow)
 ├── mount-*.sh            # Filesystem mount helpers (eCryptfs, NFS, SSHFS, DMG)
 ├── veracrypt-*.sh        # VeraCrypt volume lifecycle helpers
@@ -107,7 +107,7 @@ sets are installed in a single pass.
 | ------------------------- | ----------------------------------------------- |
 | `install-<tool>.sh`       | Installs a single tool or category of tools     |
 | `install-<tool>.v1.sh`    | Versioned variant (old; prefer unversioned)     |
-| `git-submodule-<verb>.sh` | Submodule pipeline stage (see below)            |
+| `git-submodule.sh <verb>` | Submodule workflow verb (see below)             |
 | `secrets-<verb>.sh`       | Secrets lifecycle verb (create, mount, stow, …) |
 | `veracrypt-<verb>.sh`     | VeraCrypt volume management                     |
 | `zfs-<verb>.sh`           | ZFS dataset/snapshot management                 |
@@ -116,31 +116,38 @@ sets are installed in a single pass.
 | `remove-<thing>.sh`       | Uninstall or tear down                          |
 | `create-<thing>.sh`       | Provision a new resource (cloud VM, cert, etc.) |
 
-## Git Submodule Pipeline
+## Git Submodule Workflows
 
-The submodule scripts form a layered pipeline (each calls lower-level ones):
+All submodule workflows live in one script, `git-submodule.sh <verb>` (default
+verb: `pull`). Verbs call each other through the same script:
 
 ```text
-git-submodule-fork-init.sh      ← one-time fork + add
-git-submodule-sync.sh           ← daily: pull, rebase upstream, push, commit parent
-  ├── git-submodule-doctor.sh   ← step 0: auto-fix problems
-  ├── git-submodule-track.sh    ← step 1: configure .gitmodules branch tracking
-  ├── git-submodule-pull.sh     ← step 2: init + sync + pull
-  └── git-submodule-bootstrap.sh ← distributes Makefiles and workflows
+git-submodule.sh add      ← one-time fork + add
+git-submodule.sh push     ← daily: fix, track, pull -R, rebase upstream, push, commit parent
+  ├── fix                 ← step 0: auto-fix problems
+  ├── track               ← step 1: configure .gitmodules branch tracking
+  └── pull -R             ← step 2: init + sync + pull --rebase
+git-submodule.sh install  ← distributes Makefiles and workflows (make install-repo)
+git-submodule.sh hooks    ← standardize pre-commit hooks across org submodules
+git-submodule.sh reset    ← DESTRUCTIVE hard reset + clean
+git-submodule.sh rm       ← remove a submodule / change origin
 ```
 
-**Deprecated symlinks** (old name → new name):
+The former `git-submodule-*.sh` scripts and their 8 symlink aliases were
+removed (no shims). Old → new:
 
-| Old                                 | New                                 |
-| ----------------------------------- | ----------------------------------- |
-| `git-submodule-update.sh`           | `git-submodule-pull.sh`             |
-| `git-submodule-commit-push.sh`      | `git-submodule-sync.sh`             |
-| `git-submodule-set-branch.sh`       | `git-submodule-track.sh`            |
-| `git-submodule-switch-default.sh`   | `git-submodule-checkout-default.sh` |
-| `git-submodule-upstream-install.sh` | `git-submodule-fork-init.sh`        |
-| `git-submodule-clean-all.sh`        | `git-submodule-reset.sh`            |
-| `git-submodule-detect-and-fix.sh`   | `git-submodule-doctor.sh`           |
-| `git-submodule-install-lib.sh`      | `git-submodule-bootstrap.sh`        |
+| Old                                                       | New                        |
+| --------------------------------------------------------- | -------------------------- |
+| `git-submodule-pull.sh`, `-update.sh`                     | `git-submodule.sh pull`    |
+| `git-submodule-checkout-default.sh`, `-switch-default.sh` | `git-submodule.sh pull -S` |
+| `git-submodule-track.sh`, `-set-branch.sh`                | `git-submodule.sh track`   |
+| `git-submodule-sync.sh`, `-commit-push.sh`                | `git-submodule.sh push`    |
+| `git-submodule-doctor.sh`, `-detect-and-fix.sh`           | `git-submodule.sh fix`     |
+| `git-submodule-reset.sh`, `-clean-all.sh`                 | `git-submodule.sh reset`   |
+| `git-submodule-bootstrap.sh`, `-install-lib.sh`           | `git-submodule.sh install` |
+| `git-submodule-pre-commit.sh`                             | `git-submodule.sh hooks`   |
+| `git-submodule-fork-init.sh`, `-upstream-install.sh`      | `git-submodule.sh add`     |
+| `git-submodule-rm.sh`                                     | `git-submodule.sh rm`      |
 
 ## AI Tooling Scripts
 
@@ -173,7 +180,7 @@ Four Claude Code GitHub Actions workflows live in `.github/workflows/`:
 | `claude-security.yml` | Push / PR                     | Security-focused code scanning        |
 | `claude-triage.yml`   | Issue opened                  | Automatic issue triage and labelling  |
 
-These are distributed to all submodules by `git-submodule-bootstrap.sh` via
+These are distributed to all submodules by `git-submodule.sh install` via
 `make install-repo`.
 
 ## TNE-CONTEXT
@@ -202,7 +209,7 @@ completed work to `progress.md` immediately after each task.
 3. Name the file following the patterns in the table above.
 4. Add a `### \`script-name.sh\``entry to`README.md`in alphabetical order,
 using the first`##` description line as the summary.
-5. Run `make install-repo` (or `git-submodule-bootstrap.sh`) to propagate any
+5. Run `make install-repo` (or `git-submodule.sh install`) to propagate any
    Makefile or workflow changes.
 
 ## Rule: Shell Config Fixes Must Mirror the Installer

@@ -1,1 +1,0 @@
-git-submodule-doctor.sh

@@ -153,13 +153,13 @@ Fusiona un repositorio git en otro.
 
 Cambia la rama predeterminada de un repositorio de GitHub.
 
-### `git-submodule-rm.sh`
+### `git-submodule.sh rm`
 
 Elimina un submódulo git.
 
-### `git-submodule-pull.sh`
+### `git-submodule.sh pull`
 
-Inicializa y actualiza submódulos git. (antes: `git-submodule-update.sh`)
+Inicializa y actualiza submódulos git.
 
 ### `hashdeep-audit.sh`
 

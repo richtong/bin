@@ -151,13 +151,13 @@ PYTHON_PACKAGE=(my-py-tool) ./install-markdown.sh
 
 更改 GitHub 仓库的默认分支。
 
-### `git-submodule-rm.sh`
+### `git-submodule.sh rm`
 
 删除 git 子模块。
 
-### `git-submodule-pull.sh`
+### `git-submodule.sh pull`
 
-初始化和更新 git 子模块。（旧名：`git-submodule-update.sh`）
+初始化和更新 git 子模块。
 
 ### `hashdeep-audit.sh`
 

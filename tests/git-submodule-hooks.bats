@@ -1,13 +1,13 @@
 #!/usr/bin/env bats
-# git-submodule-pre-commit.bats — behavioral coverage for
-# git-submodule-pre-commit.sh: org-filter logic and .pre-commit-config.yaml
+# git-submodule-hooks.bats — behavioral coverage for
+# git-submodule.sh hooks: org-filter logic and .pre-commit-config.yaml
 # detection, using fixture submodules under a bats temp dir (never the real
 # ~/ws/git/src tree).
 
 BIN_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
-SCRIPT="$BIN_DIR/git-submodule-pre-commit.sh"
+SCRIPT="$BIN_DIR/git-submodule.sh"
 
-# git-submodule-pre-commit.sh (like every git-submodule-*.sh script in this
+# git-submodule.sh hooks (like every git-submodule-*.sh script in this
 # family) sources lib-git.sh/lib-util.sh from the sibling `lib` submodule via
 # include.sh's source_lib(). A CI job that checks out only the `bin` repo
 # standalone (no sibling `lib` submodule present) cannot resolve those
@@ -19,7 +19,7 @@ _lib_git_available() {
 	local probe_dir
 	probe_dir="$(mktemp -d)"
 	git init -q "$probe_dir"
-	"$SCRIPT" -n -p "$probe_dir" >/dev/null 2>"$probe_dir/.stderr"
+	"$SCRIPT" hooks -n -p "$probe_dir" >/dev/null 2>"$probe_dir/.stderr"
 	local rc=$?
 	local unavailable=1
 	if [[ $rc -eq 127 ]] || grep -q "git_validate_repo_path: command not found" "$probe_dir/.stderr" 2>/dev/null; then
@@ -71,7 +71,7 @@ teardown() {
 
 # bats test_tags=unit
 @test "org-filter: tne-ai submodule with config is targeted, extern-org submodule is skipped" {
-	run "$SCRIPT" -n -p "$FIXTURE_DIR"
+	run "$SCRIPT" hooks -n -p "$FIXTURE_DIR"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"would install: sub-tneai"* ]]
 	[[ "$output" != *"would install: sub-extern"* ]]
@@ -81,7 +81,7 @@ teardown() {
 
 # bats test_tags=unit
 @test "org-filter: -o flag re-scopes to a different org" {
-	run "$SCRIPT" -n -o extern-org -p "$FIXTURE_DIR"
+	run "$SCRIPT" hooks -n -o extern-org -p "$FIXTURE_DIR"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"would install: sub-extern"* ]]
 	[[ "$output" != *"would install: sub-tneai"* ]]
@@ -89,7 +89,7 @@ teardown() {
 
 # bats test_tags=unit
 @test "config detection: tne-ai submodule missing .pre-commit-config.yaml is skipped, not installed" {
-	run "$SCRIPT" -n -p "$FIXTURE_DIR"
+	run "$SCRIPT" hooks -n -p "$FIXTURE_DIR"
 	[ "$status" -eq 0 ]
 	[[ "$output" != *"would install: sub-tneai-noconfig"* ]]
 	[[ "$output" == *"Skipped (no .pre-commit-config.yaml): 1"* ]]
@@ -98,7 +98,7 @@ teardown() {
 # bats test_tags=unit
 @test "real (non-dry-run) install actually writes .git/hooks/pre-commit in the fixture submodule" {
 	[ ! -f "$FIXTURE_DIR/sub-tneai/.git/hooks/pre-commit" ]
-	run "$SCRIPT" -p "$FIXTURE_DIR"
+	run "$SCRIPT" hooks -p "$FIXTURE_DIR"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"installed: sub-tneai"* ]]
 	[ -f "$FIXTURE_DIR/sub-tneai/.git/hooks/pre-commit" ]
@@ -110,8 +110,8 @@ teardown() {
 
 # bats test_tags=unit
 @test "real install is idempotent — second run without -f reports already installed, does not fail" {
-	"$SCRIPT" -p "$FIXTURE_DIR" >/dev/null
-	run "$SCRIPT" -p "$FIXTURE_DIR"
+	"$SCRIPT" hooks -p "$FIXTURE_DIR" >/dev/null
+	run "$SCRIPT" hooks -p "$FIXTURE_DIR"
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"already installed"* ]]
 }

@@ -157,3 +157,11 @@
   **Rationale**: User directive to standardize on NordVPN/NordLocker/NordPass. Nord is now the default; Proton kept behind `-p` with a deprecation warning rather than deleted.
   **Alternatives rejected**: Deleting Proton code outright (loses easy rollback).
   **Implications**: `-n` flag removed; callers passing `-n` get "no flag". NordLocker has no Linux client; `nordpass` snap on Linux unverified.
+
+## [2026-12-07] — Consolidate git-submodule-\*.sh into one verb-dispatch script
+
+**Decision**: Replace 18 `git-submodule-*.sh` files (8 symlink aliases) with `git-submodule.sh <verb>`; remove old names with no shims.
+**Context**: Overlapping scripts and aliases made it unclear which does a full submodule update; boilerplate duplicated across files.
+**Rationale**: One entry point, one flag convention, one place to fix bugs; aliases were pure duplication.
+**Alternatives rejected**: Keep aliases as shims (user wants them gone); keep 10 separate scripts (still ambiguous); merge `reset` into `fix` (destructive vs non-destructive).
+**Implications**: External callers of old names break (parent `Makefile` line 35 needs `git-submodule.sh pull -v`).

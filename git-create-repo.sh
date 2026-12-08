@@ -7,7 +7,7 @@
 ## `gh repo create` leaves "Automatically delete head branches" off, so every
 ## squash-merged PR strands its branch (tne-ai/bin had 37 merged leftovers).
 ## Set delete_branch_on_merge right after creating so new repos start clean.
-## git-submodule-doctor.sh heals existing submodule repos the same way.
+## git-submodule.sh fix heals existing submodule repos the same way.
 ##
 ##@author Rich Tong
 ##@returns 0 on success; 1 on bad usage or a failed create; 3 if the repo exists

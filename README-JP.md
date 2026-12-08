@@ -154,13 +154,13 @@ gitリポジトリ内の大きなファイルを一覧表示します。
 
 GitHubリポジトリのデフォルトブランチを変更します。
 
-### `git-submodule-rm.sh`
+### `git-submodule.sh rm`
 
 gitサブモジュールを削除します。
 
-### `git-submodule-pull.sh`
+### `git-submodule.sh pull`
 
-gitサブモジュールを初期化および更新します。(旧名: `git-submodule-update.sh`)
+gitサブモジュールを初期化および更新します。
 
 ### `hashdeep-audit.sh`
 

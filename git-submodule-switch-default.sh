@@ -1,1 +1,0 @@
-git-submodule-checkout-default.sh
