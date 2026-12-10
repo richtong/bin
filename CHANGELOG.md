@@ -4,6 +4,11 @@
 
 ### Added
 
+- `bump-submodule-pointers.sh`: find submodules whose `origin/main` is ahead of the
+  pointer an umbrella repo records, walk the chain depth first, and open one PR
+  that bumps them. Dry run by default; `-y` applies; never merges. Bats tests in
+  `tests/bump-submodule-pointers.bats`. Docs in `docs/bump-submodule-pointers.md`
+  (task #149, precedent tne-ai/src#248).
 - `pin-tool-versions-ci.sh`: pin lint tools so CI runs the releases developers run
   locally (apt gave shellcheck 0.9.0 vs 0.11+ on laptops, which failed SC2015 on
   PR #295). Writes shellcheck, bats and markdownlint-cli to `.tool-versions` and
