@@ -678,3 +678,6 @@
 
 - _(feature | 2026-12-07)_ **Consolidated 18 git-submodule-\*.sh (8 symlinks) into one git-submodule.sh <verb>**
   Verbs: pull track push fix reset install hooks add rm. Old names removed, no shims. Refs updated in README\*, AGENTS.md, tests, git-create-repo.sh. See cto/cpo4-git-submodule-consolidate-feature-brief.md
+
+- [2026-12-08] Nord cleanup: verified NordVPN/NordLocker/NordPass casks on macOS via brew; dropped stale install-nordvpn.sh README entry. Proton `-p` branch in install-vpn.sh intentionally kept (user decision). Uncommitted.
+- [2026-12-09] install-sound.sh: SystemEQ (denzam tap, verified v1.5.0) replaces eqMac; BlackHole only on macOS <14.4; README x4 updated; brief in cpo/cpo10-systemeq-feature-brief.md. Uncommitted.

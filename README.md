@@ -674,10 +674,6 @@ Installs the MongoDB Community Edition.
 
 Installs Node.js and related tools.
 
-### `install-nordvpn.sh`
-
-Installs the NordVPN client.
-
 ### `install-nvidia-docker.sh`
 
 Installs nvidia-docker to enable GPU support in Docker containers.
@@ -746,7 +742,7 @@ Installs ShiftIt, a window manager for macOS.
 
 ### `install-sound.sh`
 
-Installs sound-related applications from Rogue Amoeba.
+Installs SystemEQ, a free open-source system-wide parametric EQ (replaces SoundSource); adds BlackHole on macOS before 14.4.
 
 ### `install-sphinx.sh`
 

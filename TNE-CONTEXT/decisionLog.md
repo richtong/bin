@@ -165,3 +165,11 @@
 **Rationale**: One entry point, one flag convention, one place to fix bugs; aliases were pure duplication.
 **Alternatives rejected**: Keep aliases as shims (user wants them gone); keep 10 separate scripts (still ambiguous); merge `reset` into `fix` (destructive vs non-destructive).
 **Implications**: External callers of old names break (parent `Makefile` line 35 needs `git-submodule.sh pull -v`).
+
+## [2026-12-09] — install-sound.sh: SystemEQ (denzam tap) replaces eqMac
+
+**Decision**: Install SystemEQ from tap `denzam/systemeq`; add BlackHole 2ch only when macOS < 14.4.
+**Context**: User wants free OSS EQ; said BlackHole unnecessary on macOS 26+.
+**Rationale**: Upstream README verified via GitHub: native Process Tap on 14.4+, BlackHole required on 13-14.3.
+**Alternatives rejected**: Keep eqMac (user directive); gate at 26 (would needlessly install a driver on 14.4-25).
+**Implications**: Third-party tap needs `brew trust` (Homebrew 6); CISO tap review pending. See cpo/cpo10-systemeq-feature-brief.md

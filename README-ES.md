@@ -483,7 +483,7 @@ Instala ShiftIt, un gestor de ventanas para macOS.
 
 ### `install-sound.sh`
 
-Instala aplicaciones relacionadas con sonido de Rogue Amoeba.
+Instala SystemEQ, un ecualizador paramétrico gratuito y de código abierto para todo el sistema (reemplaza SoundSource); añade BlackHole en macOS anterior a 14.4.
 
 ### `install-sphinx.sh`
 

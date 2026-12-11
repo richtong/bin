@@ -484,7 +484,7 @@ macOS用のウィンドウマネージャーShiftItをインストールしま�
 
 ### `install-sound.sh`
 
-Rogue Amoebaからサウンド関連のアプリケーションをインストールします。
+無料のオープンソースのシステム全体パラメトリックEQ「SystemEQ」をインストールします（SoundSourceの代替）。macOS 14.4未満ではBlackHoleも追加します。
 
 ### `install-sphinx.sh`
 

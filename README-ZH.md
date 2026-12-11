@@ -475,7 +475,7 @@ macOS 上管理无线网络的实用程序。
 
 ### `install-sound.sh`
 
-从 Rogue Amoeba 安装声音相关应用程序。
+安装免费开源的系统级参数均衡器 SystemEQ（替代 SoundSource）；macOS 14.4 之前的版本还会安装 BlackHole。
 
 ### `install-sphinx.sh`
 

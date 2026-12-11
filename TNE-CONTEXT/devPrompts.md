@@ -205,3 +205,4 @@ in TNE-CONTEXT
 
 - _(change | 2026-04-01)_ \*\*Requested Dependabot reba
   [2026-11-30 13:10:00] - Model: claude-sonnet-5-5 | Prompt: Deprecate Proton install, install NordVPN/NordLocker/NordPass instead (install-vpn.sh); follow-up: update README and TNE-CONTEXT
+  [2026-12-09 16:35:00] - Model: claude-sonnet-5-5 | Prompt: Replace SoundSource/eqMac with open-source SystemEQ in install-sound.sh (no BlackHole on newer macOS); document as p-cpo feature
