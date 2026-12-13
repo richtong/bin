@@ -93,8 +93,8 @@ else
 	log_verbose "mise already in PATH — skipping install-mise.sh"
 fi
 
-log_verbose "disable AVG scanning and Spotlight indexing for AI dev session"
-"$SCRIPT_DIR/sys-optimize.sh" optimize || log_warning "sys-optimize failed — continuing"
+# Spotlight/AVG are NOT disabled here: that breaks Cmd+Space. compass.sh does it
+# at start (and restores on --stop).
 
 # https://lobehub.com/blog/5-ollama-web-ui-recommendation
 

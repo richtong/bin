@@ -115,6 +115,31 @@ do_stop() {
 		lms server stop &>/dev/null || true
 	fi
 	echo "  ✓ sidecars stopped (postgres/redis left running)"
+	sys_restore
+}
+
+# Spotlight + AVG scanning are disabled only while compass.sh is running (they
+# eat CPU during AI dev sessions) and restored by --stop. Disabling needs sudo,
+# so skip unless passwordless sudo works or we have a tty to prompt on — a
+# LaunchAgent run must never hang. COMPASS_SYS_OPTIMIZE=false opts out.
+SYS_OPTIMIZE_SH="${SYS_OPTIMIZE_SH:-$SCRIPT_DIR/sys-optimize.sh}"
+COMPASS_SYS_OPTIMIZE="${COMPASS_SYS_OPTIMIZE:-true}"
+sys_can_sudo() { sudo -n true 2>/dev/null || [[ -t 0 ]]; }
+sys_optimize() {
+	[[ "$COMPASS_SYS_OPTIMIZE" == "true" ]] || return 0
+	if sys_can_sudo; then
+		"$SYS_OPTIMIZE_SH" optimize || log_warning "sys-optimize failed — continuing"
+	else
+		log_warning "skipping sys-optimize: needs sudo and no tty (run sys-optimize.sh sudoers once)"
+	fi
+}
+sys_restore() {
+	# Always restore on --stop, even if opted out now, so Spotlight is never left off.
+	if sys_can_sudo; then
+		"$SYS_OPTIMIZE_SH" restore || log_warning "sys-optimize restore failed — run: sys-optimize.sh restore"
+	else
+		log_warning "Spotlight may still be off: run sys-optimize.sh restore"
+	fi
 }
 
 # Master switch: services (and tne-plugins SessionStart hooks) start only when
@@ -131,6 +156,8 @@ case "${1:-}" in
 	exit 0
 	;;
 esac
+
+sys_optimize
 
 HARNESS="claude"
 PROVIDER=""
