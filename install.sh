@@ -109,7 +109,7 @@ while getopts "a:b:c:de:f:g:hi:j:k:l:mn:o:p:q:r:s:tu:vw:xy:zD:" opt; do
 			Experimental. Setup of key storage only use if Dropbox has your keys and
 			are in a graphical installation does not work from ssh
 			and you do not have SSH key forwarding available (experimental)
-				   -i use @richtong opininated key storage (default: $INSTALL_SECRETS)
+				   -i use @richtong opininated Veracrypt key storage (deprecated, use 1Password) (default: $INSTALL_SECRETS)
 				   -s directory of private keys (default: $SECRETS_DIR_ROOT/$REPO_USER.vc)
 
 			Setup of automated build machines (deprecated)

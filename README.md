@@ -151,9 +151,9 @@ pkill -f 'op completion zsh'
 
 ## Secrets Management
 
-It is strongly recommended to avoid storing secrets "at rest." This repository
-includes an opinionated framework using Veracrypt and `stow` for managing
-encrypted secrets. See [`install-secrets.sh`](./install-secrets.sh) and the
+It is strongly recommended to avoid storing secrets "at rest." Use 1Password
+(`install-1password.sh`). The older Veracrypt and `stow` framework is
+deprecated and off by default; it is kept only as opt-in legacy. See [`install-secrets.sh`](./install-secrets.sh) and the
 documentation in [`PROMPT.md`](./PROMPT.md) for more details.
 
 ### `add-user.sh`
@@ -808,7 +808,8 @@ Installs Vagrant and VirtualBox.
 
 ### `install-veracrypt.sh`
 
-Installs the VeraCrypt disk encryption software.
+Installs the VeraCrypt disk encryption software. Deprecated: use 1Password
+instead. Kept as opt-in legacy.
 
 ### `install-vim.py`
 
