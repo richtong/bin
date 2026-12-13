@@ -13,6 +13,7 @@ DXO_VERSION="${DXO_VERSION:-6}"
 DXO_URL="${DXO_URL:-"https://download-center.dxo.com/PhotoLab/v$DXO_VERSION/Mac/DxO_PhotoLab$DXO_VERSION.dmg"}"
 CAPTUREONE_VERSION="${CAPTUREONE_VERSION:-"23"}"
 PTGUI_VERSION="${PTGUI_VERSION:-"12.24"}"
+DARKTABLE_VERSION="${DARKTABLE_VERSION:-5.6.2}"
 # insert your GUID here but do not check in
 FORCE="${FORCE:-false}"
 OPTIND=1
@@ -64,7 +65,7 @@ while getopts "hdvp:c:t:a:f" opt; do
 done
 # shellcheck disable=SC1091
 if [[ -e $SCRIPT_DIR/include.sh ]]; then source "$SCRIPT_DIR/include.sh"; fi
-source_lib lib-install.sh lib-util.sh
+source_lib lib-mac.sh lib-install.sh lib-util.sh
 set -u
 
 # log_verbose really want gimp 2.9, but load 2.8 for now
@@ -122,8 +123,7 @@ package_install "${APP[@]}"
 CASK+=(
 
 	blender
-	hugin            # panorama photo stitcher
-	darktable
+	hugin # panorama photo stitcher
 	geotag
 	handbrake
 	luminance-hdr
@@ -161,6 +161,11 @@ elif in_os linux; then
 fi
 
 log_verbose "Install Mac specific downloads"
+
+# darktable: Homebrew disabled the cask 2026-09-01 (fails Gatekeeper), so install the
+# upstream dmg and clear quarantine via mac_dmg_install (lib-mac.sh)
+if [[ $(uname -m) == arm64 ]]; then DARKTABLE_ARCH=arm64; else DARKTABLE_ARCH=x86_64; fi
+mac_dmg_install darktable "https://github.com/darktable-org/darktable/releases/download/release-$DARKTABLE_VERSION/darktable-$DARKTABLE_VERSION-$DARKTABLE_ARCH.dmg"
 
 if [[ -v DXO_VERSION ]]; then
 	log_verbose "install DXO from $DXO_URL"
