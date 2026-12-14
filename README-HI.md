@@ -1,650 +1,987 @@
-# इन्फ्रास्ट्रक्चर बाइनरी यूटिलिटी कमांड्स
+# इंफ्रास्ट्रक्चर बाइनरी यूटिलिटी कमांड
 
 [English](README.md) | [日本語](README-JP.md) | [中文](README-ZH.md) | [Español](README-ES.md) | [हिन्दी](README-HI.md)
 
-यह रिपॉजिटरी डेवलपमेंट एनवायरनमेंट इंस्टॉल और मैनेज करने के लिए उपयोगी स्क्रिप्ट्स का संग्रह है।
+इस रिपॉज़िटरी में डेवलपमेंट एनवायरनमेंट को इंस्टॉल और प्रबंधित करने वाली सुविधाजनक
+स्क्रिप्ट्स का संग्रह है।
 
-सभी स्क्रिप्ट्स का नाम install-*.sh रखा गया है और जब उन्हें `./` के साथ चलाया जाता है, तो वे ढूंढने और स्थापना के कार्य करते हैं।
+## अवलोकन
 
-सभी स्क्रिप्ट्स `./` के साथ निष्पादन योग्य होनी चाहिए। यदि वे नहीं हैं तो इसका उपयोग करें:
+ये स्क्रिप्ट्स मुख्य रूप से macOS और Linux (Ubuntu) के लिए बनाई गई हैं और विभिन्न
+टूल्स, एप्लिकेशन और सिस्टम कॉन्फ़िगरेशन सेट करने में मदद करती हैं। ये प्रयोगात्मक
+हैं और इन पर सक्रिय रूप से काम चल रहा है।
+
+## दस्तावेज़ीकरण
+
+प्रत्येक स्क्रिप्ट की विस्तृत जानकारी, जिसमें उसका उद्देश्य, उपयोग और पैरामीटर
+शामिल हैं, के लिए कृपया व्यापक गाइड देखें:
+
+**[>> स्क्रिप्ट और टूल दस्तावेज़ीकरण (PROMPT.md)](PROMPT.md)**
+
+## इंस्टॉलेशन
+
+`bin/` एक **डेवलपर एनवायरनमेंट** है — यह `tne-plugins` के बाद की परत है, जो रनटाइम
+प्लेटफ़ॉर्म का स्वामी है। पहले प्लेटफ़ॉर्म इंस्टॉल करें।
+
+### चरण 1 — प्लेटफ़ॉर्म (किसी पूर्व टूलचेन की आवश्यकता नहीं)
 
 ```bash
-chmod u+x install-*.sh
+# Install Claude Code (pick one)
+brew install --cask claude
+# or: npm install -g @anthropic-ai/claude-code
+
+# Install the TNE plugin
+claude plugin install tne@tne-plugins
+
+# Inside Claude Code — bootstrap runtime deps then AI stack:
+/tne:p-cio-install0-bootstrap    # brew, bash 5, git, mise, direnv
+/tne:p-cio-llm0-install          # litellm, cliproxyapi, LaunchAgent
 ```
 
-इन स्क्रिप्ट्स को macOS और Linux के लिए बनाया गया है, और macOS पर काम करने के लिए ज्यादा निर्भर हैं। Linux परीक्षण ज्यादातर debian/ubuntu पर किया गया है। यदि आप स्थानीय रूप से परीक्षण करना चाहते हैं:
+### चरण 2 — डेवलपर एनवायरनमेंट (यह रिपॉज़िटरी)
+
+tne-plugins इंस्टॉल होने के बाद, `pre-install.sh` ऊपर के दोनों चरण स्वचालित करता है और
+साथ ही src मोनोरेपो को क्लोन करता है। या यदि आपके पास पहले से चेकआउट है तो सीधे `install.sh` चलाएँ:
 
 ```bash
-multipass launch -n test
-multipass shell test
+bash pre-install.sh    # Homebrew + claude + plugin install + bootstrap (bare Mac)
+bash install.sh        # 1Password, chezmoi dotfiles, zsh, git tools, SSH config
 ```
 
-multipass दिशा निर्देशों के लिए [install-multipass.sh](#install-multipasssh) देखें।
+`install.sh` **केवल डेवलपमेंट के लिए** है — यह मानता है कि tne-plugins पहले से इंस्टॉल है और
+`p-cio-install0-bootstrap` चल चुका है। यह ऐसे टूल जोड़ता है जिनकी प्लेटफ़ॉर्म को स्वयं आवश्यकता नहीं होती।
+
+### क्या कहाँ रहता है
+
+| परत                | स्थान                  | विषय-वस्तु                                                          |
+| ------------------ | ---------------------- | ------------------------------------------------------------------- |
+| प्लेटफ़ॉर्म        | `tne-plugins`          | रनटाइम डिपेंडेंसी, AI स्टैक, LaunchAgent, सर्विस स्क्रिप्ट          |
+| डेवलपर एनवायरनमेंट | `bin/` (यह रिपॉज़िटरी) | 1Password, chezmoi, zsh, git टूल, इंस्टॉल स्क्रिप्ट्स               |
+| लाइब्रेरी          | `lib/`                 | bin/ स्क्रिप्ट्स द्वारा उपयोग की जाने वाली साझा bash/make लाइब्रेरी |
+
+पूर्ण नियामक नियम के लिए tne-plugins में `r-cio-install90-dep-layers` देखें।
+
+### किसी विशिष्ट इंस्टॉलर को खोजना
 
 ```bash
-git clone https://github.com/richtong/bin
-cd bin
-./install-multipass.sh
+grep -i "docker" install-*.sh
 ```
 
-## उपयोग
+## एनवायरनमेंट प्रबंधन
 
-इन स्क्रिप्ट्स के उपयोग के सामान्य तरीके हैं:
+- **वर्ज़न प्रबंधन:** `.tool-versions` फ़ाइलों के माध्यम से टूल वर्ज़न (Node, Python,
+  आदि) प्रबंधित करने के लिए `asdf` का उपयोग किया जाता है।
+- **डायरेक्टरी-स्तरीय एनवायरनमेंट:** `.envrc` फ़ाइलों का उपयोग करके प्रति-डायरेक्टरी
+  एनवायरनमेंट वेरिएबल प्रबंधित करने के लिए `direnv` की अनुशंसा की जाती है। यह 1Password से
+  सीक्रेट लोड करने या Python वर्चुअल एनवायरनमेंट सक्रिय करने के लिए आदर्श है।
 
-1. **सीधा निष्पादन**: रिपॉजिटरी क्लोन करें और स्क्रिप्ट चलाएं
+## पैकेज कस्टमाइज़ेशन
 
-   ```bash
-   git clone https://github.com/richtong/bin
-   cd bin
-   ./install-docker.sh  # उदाहरण: Docker इंस्टॉल करता है
-   ```
-
-2. **वेब से डाउनलोड और निष्पादन**: बिना क्लोनिंग के एक स्क्रिप्ट डाउनलोड करें
-
-   ```bash
-   curl -fsSL https://raw.githubusercontent.com/richtong/bin/main/install-docker.sh | bash
-   ```
-
-3. **Makefile के साथ**: रिपॉजिटरी में Makefile शामिल है सामान्य कार्यों के लिए
-
-   ```bash
-   make install    # निर्भरताएं इंस्टॉल करता है
-   make help      # उपलब्ध कमांड दिखाता है
-   ```
-
-## मुख्य विशेषताएं
-
-### विकास उपकरण
-
-- **install-1password.sh**: 1Password पासवर्ड मैनेजर और CLI
-- **install-ai.sh**: AI/ML उपकरण (Ollama, Stable Diffusion, आदि)
-- **install-asdf.sh**: asdf संस्करण प्रबंधक एकाधिक भाषाओं के लिए
-- **install-aws.sh**: AWS CLI v2 और संबंधित उपकरण
-- **install-docker.sh**: Docker Desktop या Docker Engine
-- **install-homebrew.sh**: macOS/Linux के लिए Homebrew पैकेज मैनेजर
-- **install-neovim.sh**: Neovim संपादक प्लगइन्स के साथ
-- **install-node.sh**: pnpm के माध्यम से Node.js
-- **install-python.sh**: uv के माध्यम से Python
-
-### उत्पादकता उपकरण
-
-- **install-arc.sh**: Arc ब्राउज़र (केवल macOS)
-- **install-cursor.sh**: AI-संचालित Cursor कोड संपादक
-- **install-raycast.sh**: उत्पादकता लॉन्चर (केवल macOS)
-- **install-warp.sh**: आधुनिक टर्मिनल ऐप
-
-### सिस्टम उपयोगिताएं
-
-- **install-direnv.sh**: डायरेक्टरी-विशिष्ट वातावरण
-- **install-github.sh**: GitHub CLI और ssh कुंजी सेटअप
-- **install-stow.sh**: डॉटफाइल प्रबंधन के लिए GNU Stow
-- **install-veracrypt.sh**: एन्क्रिप्शन और गुप्त प्रबंधन
-
-### सुरक्षा और गोपनीयता
-
-- **install-mullvad.sh**: Mullvad VPN क्लाइंट
-- **install-nordvpn.sh**: NordVPN क्लाइंट
-- **install-op.sh**: 1Password CLI उपकरण
-- **install-privacy.sh**: गोपनीयता-केंद्रित ऐप्स (Signal, Tor, आदि)
-
-### संचार
-
-- **install-discord.sh**: Discord संचार प्लेटफॉर्म
-- **install-signal.sh**: Signal निजी मैसेंजर
-- **install-slack.sh**: Slack टीम संचार
-- **install-zoom.sh**: Zoom वीडियो कॉन्फ्रेंसिंग
-
-## इंस्टॉलेशन पैटर्न
-
-अधिकांश स्क्रिप्ट इस पैटर्न का पालन करती हैं:
-
-1. OS की जांच करें (macOS/Linux)
-2. मौजूदा इंस्टॉलेशन की जांच करें
-3. आवश्यक निर्भरताएं इंस्टॉल करें
-4. मुख्य एप्लिकेशन इंस्टॉल करें
-5. वैकल्पिक: बुनियादी कॉन्फ़िगरेशन सेट करें
-
-### पर्यावरण चर
-
-कई स्क्रिप्ट पर्यावरण चर का समर्थन करती हैं:
-
-- `HOMEBREW_PREFIX`: Homebrew इंस्टॉलेशन पथ
-- `OP_ACCOUNT`: 1Password खाता पहचानकर्ता
-- विभिन्न `*_VERSION` चर: विशिष्ट संस्करण इंस्टॉल करें
-
-### पैकेज कस्टमाइज़ेशन
-
-इंस्टॉल स्क्रिप्ट पैकेज सरणियों (`PACKAGE`, `PYTHON_PACKAGE`,
-`NODE_PACKAGE`, आदि) के लिए `+=` जोड़ने वाले ऑपरेटर का उपयोग करती हैं।
-इसका मतलब है कि आप स्क्रिप्ट चलाने से पहले सरणी सेट करके अतिरिक्त पैकेज
-जोड़ सकते हैं:
+इंस्टॉल स्क्रिप्ट्स पैकेज ऐरे (`PACKAGE`, `PYTHON_PACKAGE`, `NODE_PACKAGE`, आदि) के लिए
+`+=` एपेंड ऑपरेटर का उपयोग करती हैं। इसका अर्थ है कि स्क्रिप्ट चलाने से पहले ऐरे सेट करके
+आप अतिरिक्त पैकेज जोड़ सकते हैं:
 
 ```bash
-# markdown टूल्स के साथ एक अतिरिक्त brew पैकेज इंस्टॉल करें
+# Install markdown tools plus an extra brew package
 PACKAGE=(my-extra-tool) ./install-markdown.sh
 
-# स्क्रिप्ट डिफ़ॉल्ट के साथ अतिरिक्त Python पैकेज जोड़ें
+# Add extra Python packages alongside the script defaults
 PYTHON_PACKAGE=(my-py-tool) ./install-markdown.sh
 ```
 
-स्क्रिप्ट के अपने पैकेज आपके द्वारा प्रदान किए गए पैकेजों में जोड़े जाते
-हैं, इसलिए आपके अतिरिक्त और स्क्रिप्ट डिफ़ॉल्ट दोनों एक ही रन में इंस्टॉल
-होते हैं।
+स्क्रिप्ट के अपने पैकेज आपके दिए गए पैकेजों में जोड़ दिए जाते हैं, इसलिए आपके अतिरिक्त
+पैकेज और स्क्रिप्ट के डिफ़ॉल्ट दोनों एक ही रन में इंस्टॉल हो जाते हैं।
 
-### निर्भरता प्रबंधन
+## ज्ञात इंस्टॉलेशन समस्याएँ
 
-स्क्रिप्ट स्वचालित रूप से इंस्टॉल करती हैं:
+### uv और macOS TCC गोपनीयता प्रॉम्प्ट
 
-- Homebrew (यदि गायब)
-- आवश्यक सिस्टम पैकेज
-- भाषा-विशिष्ट निर्भरताएं
+`uv` को `brew install uv` के माध्यम से इंस्टॉल किया जाता है (सिस्टम-वाइड, सभी उपयोगकर्ताओं और LaunchAgents के लिए उपलब्ध)।
 
-## स्क्रिप्ट विवरण
+**TCC प्रॉम्प्ट की समस्या:** `brew install uv` बाइनरी को वर्ज़न वाले Cellar पथ पर रखता है
+(जैसे `/opt/homebrew/Cellar/uv/0.11.23/bin/uv`)। macOS TCC गोपनीयता अनुमतियों को
+**सटीक रेज़ॉल्व किए गए बाइनरी पथ** से जोड़ता है। हर `brew upgrade uv` एक नई Cellar डायरेक्टरी बनाता है —
+TCC इसे नई, बिना अनुमति वाली बाइनरी मानता है और LaunchAgents से लॉगिन के समय फिर से
+_"uv would like to access data from other apps"_ प्रॉम्प्ट दिखाता है।
 
-### install-1password.sh
+**समाधान — `uv-tcc-grant.sh`:** यह स्थिर Homebrew keg सिमलिंक
+(`/opt/homebrew/bin/uv`, जो अपग्रेड पर कभी नहीं बदलता) और वर्तमान रेज़ॉल्व किए गए Cellar
+पथ (उन macOS वर्ज़नों के लिए जो TCC जाँचते समय सिमलिंक रेज़ॉल्व करते हैं), दोनों को TCC अनुमति देता है। एक `WatchPath` launchd
+एजेंट (`ai.tne.uv-tcc-grant`) `/opt/homebrew/Cellar/uv` पर नज़र रखता है और हर `brew upgrade uv` के बाद
+अनुमति देने की प्रक्रिया अपने-आप फिर चलाता है, ताकि नया Cellar पथ हमेशा कवर रहे।
 
-1Password पासवर्ड मैनेजर और 1Password CLI (`op`) उपकरण इंस्टॉल करता है। सुरक्षित क्रेडेंशियल स्टोरेज और प्रबंधन के लिए उपयोगी।
+इंस्टॉलेशन के बाद एक बार चलाएँ, या जब भी प्रॉम्प्ट फिर दिखाई दें:
 
-### install-ai.sh
+```bash
+bash bin/uv-tcc-grant.sh
+```
 
-AI/ML विकास उपकरण इंस्टॉल करता है जिसमें शामिल हैं:
+इसके लिए System Settings → Privacy & Security में Terminal को **Full Disk Access** मिला होना
+आवश्यक है (TCC डेटाबेस में लिखने के लिए एक बार चाहिए)।
 
-- Ollama - स्थानीय LLM चलाने के लिए
-- Stable Diffusion उपकरण
-- विभिन्न AI CLI उपयोगिताएं
+### 1Password शेल कंप्लीशन — `[[ -o interactive ]]` गार्ड आवश्यक है
 
-### install-alacritty.sh
+`OMZP::1password` (oh-my-zsh का 1Password प्लगइन) हर लोड पर बिना किसी शर्त के
+`op completion zsh >| _op &|` (बैकग्राउंड में, disowned) चलाता है — तब भी जब
+कंप्लीशन फ़ाइल पहले से मौजूद हो। यदि 1Password डेमन लॉक हो या धीमा हो, तो
+वह बैकग्राउंड जॉब `SN` (स्लीपिंग, कम प्राथमिकता) अवस्था में अनिश्चित काल तक अटका रहता है
+और कभी साफ़ नहीं होता। लंबे डेव सेशन में, जहाँ कई नॉन-इंटरैक्टिव लॉगिन
+शेल बनाए जाते हैं (Claude Code Bash टूल, direnv हुक, launchd सर्विसेज़), सैकड़ों
+अटकी हुई `op completion zsh` प्रोसेस जमा हो जाती हैं।
 
-Alacritty टर्मिनल एमुलेटर इंस्टॉल करता है - एक तेज़, GPU-त्वरित टर्मिनल।
+`install-1password.sh` `~/.zshrc` में यह गार्ड लिखता है:
 
-### install-anytype.sh
+```zsh
+[[ -o interactive ]] && zinit snippet OMZP::1password
+```
+
+इससे यह सुनिश्चित होता है कि प्लगइन केवल वास्तविक इंटरैक्टिव शेल (iTerm टैब, VS Code
+टर्मिनल) में लोड हो, जहाँ उपयोगकर्ता ने पहले ही 1Password अनलॉक कर रखा है। नॉन-इंटरैक्टिव लॉगिन
+शेल (`zsh -lc`, `bash -lc`) इसे पूरी तरह छोड़ देते हैं।
+
+**`install-zsh.sh` यह ब्लॉक नहीं लिखता** — यह केवल `install-1password.sh` के अधीन है, ताकि
+इसका औचित्य और कोड एक साथ रहें।
 
-Anytype इंस्टॉल करता है - गोपनीयता-केंद्रित ज्ञान प्रबंधन ऐप।
+यदि अटकी हुई प्रोसेस जमा हो जाएँ, तो उन्हें इस तरह समाप्त करें:
 
-### install-appearance.sh
+```bash
+pkill -f 'op completion zsh'
+```
 
-macOS उपस्थिति सेटिंग्स को कॉन्फ़िगर करता है और macOS सिस्टम कस्टमाइज़ेशन उपकरण इंस्टॉल करता है।
+## सीक्रेट प्रबंधन
 
-### install-arc.sh
+सीक्रेट को "at rest" (निष्क्रिय अवस्था में) संग्रहीत करने से बचने की पुरज़ोर अनुशंसा की जाती है। 1Password
+(`install-1password.sh`) का उपयोग करें। पुराना Veracrypt और `stow` फ़्रेमवर्क
+अप्रचलित (deprecated) है और डिफ़ॉल्ट रूप से बंद है; इसे केवल opt-in लेगेसी के रूप में रखा गया है। अधिक जानकारी के लिए [`install-secrets.sh`](./install-secrets.sh) और
+[`PROMPT.md`](./PROMPT.md) में दिया गया
+दस्तावेज़ीकरण देखें।
 
-Arc ब्राउज़र इंस्टॉल करता है (केवल macOS) - एक आधुनिक ब्राउज़र जिसमें अभिनव UI है।
+### `add-user.sh`
 
-### install-asdf.sh
+स्थानीय मशीन में एक नया उपयोगकर्ता जोड़ता है, और उसका UID, ग्रुप, पासवर्ड
+तथा SSH कुंजियाँ कॉन्फ़िगर करता है।
 
-asdf संस्करण प्रबंधक इंस्टॉल करता है - एकाधिक प्रोग्रामिंग भाषाओं और उपकरणों के संस्करण प्रबंधित करने के लिए।
+### `change-string.sh`
 
-### install-aws.sh
+एक या अधिक फ़ाइलों में किसी स्ट्रिंग को ग्लोबल रूप से खोजकर बदलने की उपयोगिता।
 
-AWS CLI v2 और संबंधित AWS उपकरण इंस्टॉल करता है। AWS संसाधनों के प्रबंधन के लिए।
+### `change-user.sh`
 
-### install-bat.sh
+किसी उपयोगकर्ता का UID और GID, उपयोगकर्ता फ़ाइल में निर्दिष्ट मानों के अनुरूप बदलता है।
 
-bat इंस्टॉल करता है - सिंटैक्स हाइलाइटिंग के साथ एक cat क्लोन।
+### `checkaws.py`
 
-### install-bicep.sh
+एनवायरनमेंट में AWS क्रेडेंशियल की जाँच और सत्यापन करने वाली Python स्क्रिप्ट।
 
-Azure Bicep इंस्टॉल करता है - Azure संसाधनों के लिए डोमेन-विशिष्ट भाषा।
+### `claude-clean.sh`
 
-### install-bin-darwin.sh
+अनाथ (orphaned) Claude Code प्रोसेस (लीक हुई node, bash और ज़ॉम्बी
+प्रोसेस) साफ़ करता है। बिना फ़्लैग के यह केवल अनाथ और ज़ॉम्बी प्रोसेस समाप्त करता है। सभी Claude-संबंधित प्रोसेस को ज़बरदस्ती
+समाप्त करने के लिए `-f`, ड्राई रन के लिए `-n`, और SIGKILL के लिए `-9` का उपयोग करें।
 
-macOS-विशिष्ट बाइनरी उपयोगिताएं इंस्टॉल करता है।
+### `cleanup-brew.sh`
 
-### install-blueutil.sh
+macOS पर Homebrew पैकेज साफ़ करने की स्क्रिप्ट।
 
-blueutil इंस्टॉल करता है - कमांड लाइन से macOS Bluetooth को नियंत्रित करने के लिए।
+### `compass-arena-all-models.sh`
 
-### install-brew-darwin.sh
+`compass.sh` द्वारा शुरू किए गए प्रॉक्सी के माध्यम से `litellm` द्वारा वर्तमान में बताए गए हर मॉडल का राउंड-ट्रिप परीक्षण करती है और
+प्रत्येक को pass/skip/fail में वर्गीकृत करती है, तथा JSON सारांश लिखती है
+(`--base-url`, `--output`, `--min-pass-rate` फ़्लैग; डिफ़ॉल्ट
+`http://127.0.0.1:4000`, stdout, और 80% पास-रेट सीमा हैं)। यह `arena-exclusions.yaml` से मेल खाने वाले
+मॉडल (जैसे केवल-इमेज या लोकल-इन्फ़रेंस
+मॉडल जो chat-completions अनुबंध नहीं समझते) को छोड़ देती है, और 401/429
+या "no credentials configured" वाले रिस्पॉन्स बॉडी को fail की बजाय skip मानती है, ताकि
+एक प्रोवाइडर की कुंजी न होने से पूरा रन विफल न हो। इसके लिए एनवायरनमेंट में
+`LITELLM_MASTER_KEY` आवश्यक है — चलाने का तरीका
+`op run --env-file ~/.config/tne/op-secrets.env -- compass-arena-all-models.sh`
+है, ऐसे `compass.sh`-द्वारा-शुरू किए गए प्रॉक्सी के विरुद्ध जो स्वयं `op run` के अंतर्गत शुरू किया गया था (नीचे
+`compass.sh` देखें — बिना सीक्रेट के पहले से चल रही litellm प्रोसेस
+को न पुनः शुरू किया जाएगा और न उसमें सीक्रेट डाले जाएँगे, और उसके पीछे का हर मॉडल "no credentials
+configured" बताएगा)। इसका उपयोग `tests/compass.bats` (e2e-full टियर) में और स्वतंत्र रूप से होता है।
 
-macOS-विशिष्ट Homebrew पैकेज इंस्टॉल करता है।
+2026-10-24 तक, पूरी कॉन्फ़िगर की गई मॉडल सूची (81 प्रविष्टियाँ) के विरुद्ध: 44 pass,
+20 skip (लोकल/इमेज/omni मॉडल जिनके पास क्रेडेंशियल नहीं या असमर्थित
+अनुबंध है), 17 fail — 72% पास रेट, 80% डिफ़ॉल्ट सीमा से थोड़ा कम।
+शेष विफलताएँ प्रोवाइडर-विशिष्ट हैं, प्रणालीगत नहीं: चार OpenRouter `or-*`
+मॉडल और तीन `nemotron-*` मॉडल 401 लौटाते हैं (पुरानी/रोटेट की गई OpenRouter कुंजी),
+चार OpenAI `gpt-5.4*`/`gpt-5.3-codex-spark`/`routellm` प्रविष्टियाँ 400 लौटाती हैं
+(रिक्वेस्ट-शेप या मॉडल-ID बेमेल), चार `gpt-6-*` प्रविष्टियाँ और
+`gemini-robotics-er-1.6-preview` 404 लौटाते हैं (अप्रचलित/नाम बदले गए अपस्ट्रीम मॉडल
+ID), और `gemini-nano-banana-2.1` 500 लौटाता है। इनमें से कोई भी
+`compass.sh`/litellm इन्फ्रास्ट्रक्चर की समस्या की ओर संकेत नहीं करता — हर एक अलग से
+प्रोवाइडर-कुंजी या मॉडल-कैटलॉग के विचलन की समस्या है जिसे अलग से ट्रैक करना है।
 
-### install-brew-linux.sh
+### `compass.sh`
 
-Linux-विशिष्ट Homebrew पैकेज इंस्टॉल करता है।
+स्विच करने योग्य-बैकएंड लॉन्चर और हार्नेस एंट्रीपॉइंट (मेटा-हार्नेस) जो
+`litellm` और सामान्य मॉडल-बैकएंड इन्फ्रा (mlflow, postgres, redis,
+cliproxyapi, routellm, lms-server) का स्वामी है, ताकि Claude Code और अन्य हार्नेस एक ही
+लोकल litellm प्रॉक्सी के माध्यम से मॉडल बैकएंड के बीच स्विच कर सकें। फ़्लैग हैं
+`-H harness` (कौन-सी CLI बाइनरी चलानी है, डिफ़ॉल्ट `claude`) और `-P provider`
+(प्रॉक्सी के माध्यम से किस मॉडल/प्रोवाइडर पर रूट करना है); फ़्लैग के बाद की हर चीज़,
+या शाब्दिक `--` के बाद की हर चीज़, रेज़ॉल्व की गई हार्नेस बाइनरी को ज्यों-का-त्यों दी जाती है।
+`--status` पोर्ट-दर-पोर्ट हेल्थ टेबल दिखाकर बाहर निकल जाता है; `--stop` compass के स्वामित्व वाले
+साइडकार समाप्त करता है (postgres/redis चलते रहते हैं)।
+बिना फ़्लैग/आर्ग्युमेंट के, यह स्टैक शुरू/सत्यापित करता है और बाहर निकल जाता है (केवल-सर्विस मोड,
+जैसे LaunchAgent)।
 
-### install-btop.sh
+इसकी सत्यापन सूची की हर प्रोवाइडर कुंजी
+(`LITELLM_MASTER_KEY`, `MOONSHOT_API_KEY`, `MINIMAX_API_KEY`,
+`MINIMAX_PLAN_KEY`, `Z_AI_PLAN_KEY`, `ALIBABA_PLAN_KEY`, `DEEPSEEK_API_KEY`,
+`OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `SAMBANOVA_API_KEY`,
+`CLIPROXYAPI_KEY`, `OPENAI_API_KEY`, `LM_STUDIO_API_TOKEN`) का एनवायरनमेंट में
+सेट होना आवश्यक है — मानक चलाने का तरीका
+`op run --env-file ~/.config/tne/op-secrets.env -- compass.sh` है। यह litellm केवल
+`if ! port_open "$LITELLM_PORT"` होने पर शुरू करता है — यदि उस पोर्ट पर पहले से कोई litellm प्रोसेस
+सुन रही है (जैसे किसी पिछले, भिन्न तरीके से शुरू किए गए इनवोकेशन से)
+तो `compass.sh` उसे जैसा है वैसा चलता छोड़ देता है और उसमें सीक्रेट दोबारा नहीं डालता;
+सुधारे गए सीक्रेट लागू करने के लिए `compass.sh --stop` चलाएँ, फिर `op run` के अंतर्गत पुनः शुरू करें।
 
-btop इंस्टॉल करता है - एक संसाधन मॉनिटर जो CPU, मेमोरी, डिस्क, नेटवर्क और प्रक्रियाओं को दिखाता है।
+### `conda-activate.sh`
 
-### install-calibre.sh
+`restart` conda एनवायरनमेंट सक्रिय करने की एक सरल स्क्रिप्ट।
 
-Calibre ई-बुक प्रबंधन सॉफ्टवेयर इंस्टॉल करता है।
+### `create-agents-authorized-keys.sh`
 
-### install-capcut.sh
+एजेंट खातों तक पहुँच देने के लिए उपयोगकर्ताओं की सार्वजनिक कुंजियाँ एकत्र करती है।
 
-CapCut वीडियो संपादन सॉफ्टवेयर इंस्टॉल करता है।
+### `create-prebuild-private.sh`
 
-### install-chrome.sh
+(Linux) प्री-बिल्ड सीक्रेट के लिए एन्क्रिप्टेड डायरेक्टरी बनाती है।
 
-Google Chrome वेब ब्राउज़र इंस्टॉल करता है।
+### `create-private-prebuild.sh`
 
-### install-clickup.sh
+(macOS) प्री-बिल्ड स्क्रिप्ट्स के लिए एन्क्रिप्टेड डिस्क इमेज बनाती है।
 
-ClickUp परियोजना प्रबंधन और उत्पादकता ऐप इंस्टॉल करता है।
+### `delete-google-user.sh`
 
-### install-copilot.sh
+Google Workspace उपयोगकर्ता को हटाती है और उसका डेटा संग्रहीत (archive) करती है।
 
-GitHub Copilot CLI इंस्टॉल करता है - AI जोड़ी प्रोग्रामर।
+### `disk-info.sh`
 
-### install-cursor.sh
+जुड़े हुए स्टोरेज डिवाइसों की विस्तृत जानकारी दिखाती है।
 
-Cursor इंस्टॉल करता है - AI-first कोड संपादक।
+### `disk-wipe.sh`
 
-### install-discord.sh
+डिस्क को सुरक्षित रूप से मिटाती है। **अत्यधिक सावधानी से उपयोग करें।**
 
-Discord संचार प्लेटफॉर्म इंस्टॉल करता है।
+### `docker-list-tags.sh`
 
-### install-direnv.sh
+सार्वजनिक रजिस्ट्री पर किसी Docker इमेज के सभी टैग सूचीबद्ध करती है।
 
-direnv इंस्टॉल करता है - डायरेक्टरी-विशिष्ट वातावरण चर। `.envrc` फाइलों के साथ कार्य करता है।
+### `docker-machine-create.sh`
 
-### install-displaylink.sh
+होस्ट की एक श्रृंखला पर Docker Swarm बनाती है।
 
-DisplayLink ड्राइवर इंस्टॉल करता है USB डिस्प्ले एडेप्टर के लिए।
+### `dotfiles-backup.sh`
 
-### install-distrobox.sh
+रिपॉज़िटरी से लिंक करने से पहले मौजूदा dotfiles का बैकअप लेती है।
 
-Distrobox इंस्टॉल करता है - किसी भी Linux डिस्ट्रिब्यूशन को टर्मिनल कंटेनर के रूप में उपयोग करें।
+### `dotfiles-to-repo.sh`
 
-### install-dnsmasq.sh
+dotfiles को `stow`-प्रबंधित रिपॉज़िटरी में ले जाती है।
 
-dnsmasq इंस्टॉल करता है - हल्का DNS फॉरवर्डर और DHCP सर्वर।
+### `download-acml.sh`
 
-### install-docker.sh
+AMD Core Math Library (ACML) डाउनलोड करती है।
 
-macOS पर Docker Desktop या Linux पर Docker Engine इंस्टॉल करता है।
+### `exif-copy.sh`
 
-### install-elgato.sh
+इमेज फ़ाइलों के बीच EXIF मेटाडेटा कॉपी करती है।
 
-Elgato स्ट्रीमिंग और वीडियो कैप्चर सॉफ्टवेयर इंस्टॉल करता है।
+### `find-broken-symlinks.sh`
 
-### install-espanso.sh
+टूटे हुए सिम्बॉलिक लिंक खोजकर सूचीबद्ध करती है।
 
-Espanso इंस्टॉल करता है - क्रॉस-प्लेटफ़ॉर्म टेक्स्ट विस्तारक।
+### `fix-ssh-permissions.sh`
 
-### install-ffmpeg.sh
+SSH कुंजियों और अन्य संवेदनशील डायरेक्टरियों की फ़ाइल अनुमतियाँ ठीक करती है।
 
-FFmpeg इंस्टॉल करता है - मल्टीमीडिया हैंडलिंग के लिए।
+### `gcloud-create.sh`
 
-### install-filen.sh
+Terraform के लिए Google Cloud Platform प्रोजेक्ट सेट अप करती है।
 
-Filen इंस्टॉल करता है - शून्य-ज्ञान क्लाउड स्टोरेज।
+### `gcloud-serviceaccount-create.sh`
 
-### install-finder.sh
+Google Cloud सर्विस अकाउंट बनाती है।
 
-macOS Finder सेटिंग्स और एक्सटेंशन को कॉन्फ़िगर करता है।
+### `get-ip.sh`
 
-### install-fonts.sh
+किसी होस्ट का IP पता प्राप्त करती है।
 
-विकास और टर्मिनल उपयोग के लिए प्रोग्रामिंग फ़ॉन्ट इंस्टॉल करता है।
+### `git-create-repo.sh`
 
-### install-gcloud.sh
+GitHub रिपॉज़िटरी बनाती है (डिफ़ॉल्ट रूप से निजी) और delete_branch_on_merge चालू करती है, या यह सेटिंग किसी मौजूदा रिपॉज़िटरी पर लागू करती है।
 
-Google Cloud SDK और gcloud CLI इंस्टॉल करता है।
+### `git-ls-large.sh`
 
-### install-ghidra.sh
+git रिपॉज़िटरी में बड़ी फ़ाइलें सूचीबद्ध करती है।
 
-Ghidra इंस्टॉल करता है - NSA द्वारा रिवर्स इंजीनियरिंग फ्रेमवर्क।
+### `git-merge-repos.sh`
 
-### install-ghostty.sh
+एक git रिपॉज़िटरी को दूसरी में मर्ज करती है।
 
-Ghostty टर्मिनल एमुलेटर इंस्टॉल करता है।
+### `git-set-default-branch.sh`
 
-### install-git-config.sh
+GitHub रिपॉज़िटरी की डिफ़ॉल्ट ब्रांच बदलती है।
 
-वैश्विक Git कॉन्फ़िगरेशन और उपनाम सेट करता है।
+### `git-submodule.sh`
 
-### install-git-hook.sh
+सभी git सबमॉड्यूल वर्कफ़्लो के लिए एकल एंट्री पॉइंट: `git-submodule.sh <verb>
+[flags]`। बिना verb के यह `pull` चलाता है। यह पूर्व के
+`git-submodule-*.sh` परिवार (18 फ़ाइलें, जिनमें 8 सिमलिंक उपनाम थे) की जगह लेता है; पुराने नाम → नए verb के मानचित्रण के लिए
+[माइग्रेशन](#git-submodule-sh-से-माइग्रेशन) देखें।
 
-परियोजनाओं के लिए Git हुक सेट करता है।
+#### Verbs
 
-### install-github.sh
+| Verb      | यह क्या करता है                                                                                                                       |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `pull`    | सभी सबमॉड्यूल को Init + अपडेट करता है, डिफ़ॉल्ट ब्रांच पर स्विच करता है, pull करता है (`-S`: केवल स्विच, `-R`: rebase)                |
+| `track`   | हर सबमॉड्यूल की `.gitmodules` ब्रांच को उसकी पहचानी गई डिफ़ॉल्ट पर सेट करता है                                                        |
+| `push`    | दैनिक चक्र: `fix`, `track`, `pull -R`, अपस्ट्रीम rebase + push, पैरेंट कमिट                                                           |
+| `fix`     | सबमॉड्यूल में समस्याओं के लिए पुनरावर्ती स्कैन करता है और स्वतः ठीक करता है (पुरानी प्रविष्टियाँ, गुम URL, detached HEAD, autodelete) |
+| `reset`   | **विनाशकारी**: पैरेंट और सबमॉड्यूल पर `git reset --hard` + `git clean -xfd`                                                           |
+| `install` | हर सबमॉड्यूल में `make` के माध्यम से lib Makefile, workflows और pre-commit इंस्टॉल करता है                                            |
+| `hooks`   | संगठन-स्वामित्व वाले सबमॉड्यूल में pre-commit हुक मानकीकृत करता है (`-o` org, `-f` force)                                             |
+| `add`     | एक-बारीय सेटअप: अपस्ट्रीम रिपॉज़िटरी फ़ॉर्क करता है और सबमॉड्यूल के रूप में जोड़ता है, फिर `track` + `pull`                           |
+| `rm`      | सबमॉड्यूल हटाता है या उसका origin बदलता है                                                                                            |
 
-GitHub CLI (gh) इंस्टॉल करता है और SSH कुंजी कॉन्फ़िगर करता है।
+`git-submodule.sh <verb> -h` प्रत्येक verb के फ़्लैग दिखाता है।
 
-### install-go-tools.sh
+#### पाइपलाइन
 
-आवश्यक Go विकास उपकरण और उपयोगिताएं इंस्टॉल करता है।
+```text
+git-submodule.sh add                (one-time setup: fork + add submodules)
+  +-- track                         (configure .gitmodules tracking)
+  +-- pull -S                       (switch submodules to default branch)
+  +-- pull                          (init + sync + pull)
 
-### install-go.sh
+git-submodule.sh push               (daily workflow: sync + push + commit parent)
+  +-- fix                           (step 0: auto-fix problems)
+  +-- track                         (step 1: configure tracking)
+  +-- pull -R                       (step 2: init + sync + pull --rebase)
+  +-- foreach: upstream rebase+push (step 3: unique to push)
+  +-- parent repo: commit + push    (step 4: update submodule refs)
+```
 
-pnpm के माध्यम से Go प्रोग्रामिंग भाषा इंस्टॉल करता है।
+#### सामान्य फ़्लैग
 
-### install-grammarly.sh
+| फ़्लैग | विवरण                                    |
+| ------ | ---------------------------------------- |
+| `-h`   | सहायता दिखाएँ                            |
+| `-d`   | डिबग मोड टॉगल करें                       |
+| `-v`   | वर्बोज़ आउटपुट टॉगल करें                 |
+| `-n`   | ड्राई रन (कमांड बिना चलाए प्रिंट करें)   |
+| `-l`   | Origin रिमोट का नाम (डिफ़ॉल्ट: `origin`) |
+| `-p`   | रिपॉज़िटरी का पथ (डिफ़ॉल्ट: `$PWD`)      |
 
-Grammarly लेखन सहायक इंस्टॉल करता है।
+हर verb हर फ़्लैग स्वीकार नहीं करता; verb के लिए `-h` देखें।
 
-### install-helmfile.sh
+#### उदाहरण
 
-Helmfile इंस्टॉल करता है - Helm चार्ट के घोषणात्मक तैनाती के लिए।
+```bash
+git-submodule.sh                   # same as: pull
+git-submodule.sh pull -R -n        # dry run a rebase sync
+git-submodule.sh pull -S           # just switch every submodule to its default branch
+git-submodule.sh push              # recursive: fix, track, pull -R, rebase upstream, push, commit parent
+git-submodule.sh push -r "bin lib" # explicit mode: listed repos only
+git-submodule.sh hooks -o extern -p /path/to/repo
+git-submodule.sh add -u richtong   # fork from richtong org
+```
 
-### install-homebrew.sh
+सभी verb डिफ़ॉल्ट ब्रांच पहचानने के लिए `lib-git.sh` का `git_default_branch()` उपयोग करते हैं:
+पहले कैश किया हुआ `remote/HEAD` (बिना नेटवर्क), फिर `git remote set-head -a`,
+और फिर `main`।
 
-macOS और Linux के लिए Homebrew पैकेज मैनेजर इंस्टॉल करता है।
+#### `git-submodule-*.sh` से माइग्रेशन
 
-### install-hosts.sh
+सभी सिमलिंक उपनामों सहित पुराने नाम बिना किसी शिम के हटा दिए गए हैं।
 
-/etc/hosts फ़ाइल प्रबंधन और अवरोधन सूचियों को कॉन्फ़िगर करता है।
+| पुरानी स्क्रिप्ट                                          | नया कमांड                  |
+| --------------------------------------------------------- | -------------------------- |
+| `git-submodule-pull.sh`, `git-submodule-update.sh`        | `git-submodule.sh pull`    |
+| `git-submodule-checkout-default.sh`, `-switch-default.sh` | `git-submodule.sh pull -S` |
+| `git-submodule-track.sh`, `git-submodule-set-branch.sh`   | `git-submodule.sh track`   |
+| `git-submodule-sync.sh`, `git-submodule-commit-push.sh`   | `git-submodule.sh push`    |
+| `git-submodule-doctor.sh`, `-detect-and-fix.sh`           | `git-submodule.sh fix`     |
+| `git-submodule-reset.sh`, `git-submodule-clean-all.sh`    | `git-submodule.sh reset`   |
+| `git-submodule-bootstrap.sh`, `-install-lib.sh`           | `git-submodule.sh install` |
+| `git-submodule-pre-commit.sh`                             | `git-submodule.sh hooks`   |
+| `git-submodule-fork-init.sh`, `-upstream-install.sh`      | `git-submodule.sh add`     |
+| `git-submodule-rm.sh`                                     | `git-submodule.sh rm`      |
 
-### install-incus.sh
+### `hashdeep-audit.sh`
 
-Incus कंटेनर और VM प्रबंधक इंस्टॉल करता है।
+किसी डायरेक्टरी का hashdeep फ़ाइल के विरुद्ध ऑडिट करती है।
 
-### install-iterm.sh
+### `hashdeep-create.sh`
 
-iTerm2 टर्मिनल एमुलेटर इंस्टॉल करता है (केवल macOS)।
+फ़ाइलों या डायरेक्टरियों के समूह के लिए hashdeep फ़ाइल बनाती है।
 
-### install-jetbrains.sh
+### `install-1password.sh`
 
-JetBrains Toolbox और IDE इंस्टॉल करता है।
+1Password और उसका CLI इंस्टॉल करती है।
 
-### install-keka.sh
+### `install-11template.sh`
 
-Keka संग्रह उपयोगिता इंस्टॉल करता है (केवल macOS)।
+11template इंस्टॉल करती है।
 
-### install-keybase.sh
+### `install-accounts.sh`
 
-Keybase एन्क्रिप्टेड संचार और फ़ाइल साझाकरण इंस्टॉल करता है।
+फ़ाइलों से ग्रुप और उपयोगकर्ता जोड़ती है (अप्रचलित)।
 
-### install-kind.sh
+### `install-agent.sh`
 
-Kind (Kubernetes in Docker) इंस्टॉल करता है स्थानीय K8s विकास के लिए।
+अनअटेंडेड एजेंट के लिए कॉन्फ़िगरेशन इंस्टॉल करती है।
 
-### install-krb5.sh
+### `install-agents.sh`
 
-Kerberos 5 प्रमाणीकरण उपकरण इंस्टॉल करता है।
+प्रत्येक एजेंट के लिए ssh और prebuild स्क्रिप्ट कॉपी करती है।
 
-### install-krisp.sh
+### `install-ai.sh`
 
-Krisp AI-संचालित शोर रद्दीकरण इंस्टॉल करता है।
+डेस्कटॉप AI टूल इंस्टॉल करती है।
 
-### install-libreoffice.sh
+### `install-android-tools.sh`
 
-LibreOffice कार्यालय सुइट इंस्टॉल करता है।
+Android Studio और प्लेटफ़ॉर्म टूल इंस्टॉल करती है।
 
-### install-logi.sh
+### `install-android.sh`
 
-Logitech सॉफ्टवेयर और ड्राइवर इंस्टॉल करता है।
+Android Studio इंस्टॉल करती है।
 
-### install-macos-hacks.sh
+### `install-ansible.sh`
 
-विभिन्न macOS ट्वीक और कस्टमाइज़ेशन लागू करता है।
+Ansible इंस्टॉल करती है।
 
-### install-macos-update.sh
+### `install-asdf.sh`
 
-सभी macOS सिस्टम अपडेट लागू करता है।
+कई रनटाइम वर्ज़न प्रबंधित करने के लिए asdf इंस्टॉल करती है।
 
-### install-miniconda.sh
+### `install-auth0.sh`
 
-वैज्ञानिक Python के लिए Miniconda इंस्टॉल करता है।
+Auth0 CLI इंस्टॉल करती है।
 
-### install-miro.sh
+### `install-aws-config.sh`
 
-Miro ऑनलाइन व्हाइटबोर्ड प्लेटफॉर्म इंस्टॉल करता है।
+AWS क्रेडेंशियल और सेटिंग्स कॉन्फ़िगर करती है।
 
-### install-mise.sh
+### `install-aws-local.sh`
 
-mise इंस्टॉल करता है - polyglot रनटाइम प्रबंधक (asdf विकल्प)।
+लोकल AWS डेवलपमेंट के लिए टूल इंस्टॉल करती है।
 
-### install-mkdocs.sh
+### `install-bash-completion.sh`
 
-MkDocs दस्तावेज़ जेनरेटर इंस्टॉल करता है।
+bash कंप्लीशन इंस्टॉल करती है।
 
-### install-mkusb.sh
+### `install-bazel.sh`
 
-बूट करने योग्य USB बनाने के लिए उपकरण इंस्टॉल करता है।
+Bazel बिल्ड टूल इंस्टॉल करती है।
 
-### install-mosh.sh
+### `install-bcm43228.sh`
 
-Mosh मोबाइल शेल इंस्टॉल करता है - बेहतर SSH।
+BCM43228 Wi-Fi ड्राइवर इंस्टॉल करती है।
 
-### install-mullvad.sh
+### `install-benchmark.sh`
 
-Mullvad VPN क्लाइंट इंस्टॉल करता है।
+बेंचमार्किंग टूल इंस्टॉल करती है।
 
-### install-multipass.sh
+### `install-chezmoi.sh`
 
-Ubuntu Multipass VM प्रबंधक इंस्टॉल करता है।
+dotfile प्रबंधन के लिए chezmoi इंस्टॉल करती है।
 
-### install-musikcube.sh
+### `install-choco.ps1`
 
-musikcube टर्मिनल संगीत प्लेयर इंस्टॉल करता है।
+(Windows) Chocolatey पैकेज मैनेजर इंस्टॉल करती है।
 
-### install-neovim.sh
+### `install-comfyui.sh`
 
-Neovim आधुनिक Vim संपादक प्लगइन्स के साथ इंस्टॉल करता है।
+ComfyUI और उसके मॉडल इंस्टॉल करती है।
 
-### install-netdata.sh
+### `install-conda.sh`
 
-Netdata वास्तविक समय प्रदर्शन मॉनिटरिंग इंस्टॉल करता है।
+Miniconda या Anaconda इंस्टॉल करती है।
 
-### install-nmap.sh
+### `install-cssh.sh`
 
-Nmap नेटवर्क स्कैनर और सुरक्षा उपकरण इंस्टॉल करता है।
+ClusterSSH इंस्टॉल करती है।
 
-### install-node.sh
+### `install-deluge.sh`
 
-pnpm के माध्यम से Node.js और npm पैकेज इंस्टॉल करता है।
+Deluge BitTorrent क्लाइंट इंस्टॉल करती है।
 
-### install-nordvpn.sh
+### `install-dev-repos.sh`
 
-NordVPN क्लाइंट इंस्टॉल करता है।
+मानक सहायक डेवलपमेंट रिपॉज़िटरी इंस्टॉल करती है।
 
-### install-notion.sh
+### `install-divvy.sh`
 
-Notion नोट-लेने और उत्पादकता ऐप इंस्टॉल करता है।
+macOS के लिए विंडो मैनेजर Divvy इंस्टॉल करती है।
 
-### install-nvidia.sh
+### `install-docker-alternative.sh`
 
-NVIDIA ड्राइवर और CUDA उपकरण इंस्टॉल करता है।
+Podman, Lima और Colima जैसे Docker विकल्प इंस्टॉल करती है।
 
-### install-nvm.sh
+### `install-docker-for-mac.sh`
 
-NVM (Node Version Manager) इंस्टॉल करता है।
+Docker for Mac इंस्टॉल करती है।
 
-### install-obsidian.sh
+### `install-docker.sh`
 
-Obsidian ज्ञान आधार ऐप इंस्टॉल करता है।
+Docker, Docker Machine और Docker Compose इंस्टॉल करती है।
 
-### install-ollama.sh
+### `install-dorothy.sh`
 
-स्थानीय LLM चलाने के लिए Ollama इंस्टॉल करता है।
+dotfile मैनेजर Dorothy इंस्टॉल करती है।
 
-### install-op.sh
+### `install-dropbox.sh`
 
-1Password CLI (op) उपकरण इंस्टॉल करता है।
+Dropbox इंस्टॉल करती है।
 
-### install-pandoc.sh
+### `install-dwa182.sh`
 
-Pandoc यूनिवर्सल दस्तावेज़ कनवर्टर इंस्टॉल करता है।
+D-Link DWA-182 Wi-Fi एडाप्टर ड्राइवर इंस्टॉल करती है।
 
-### install-parallels.sh
+### `install-ecryptfs.sh`
 
-Parallels Desktop वर्चुअलाइज़ेशन इंस्टॉल करता है (केवल macOS)।
+eCryptfs इंस्टॉल और सेट अप करती है।
 
-### install-pgadmin.sh
+### `install-enpass.sh`
 
-pgAdmin PostgreSQL प्रबंधन उपकरण इंस्टॉल करता है।
+Enpass पासवर्ड मैनेजर इंस्टॉल करती है।
 
-### install-pipx.sh
+### `install-flocker.sh`
 
-pipx इंस्टॉल करता है - पृथक वातावरण में Python ऐप्स इंस्टॉल करें।
+Flocker Docker वॉल्यूम मैनेजर इंस्टॉल करती है।
 
-### install-poetry.sh
+### `install-fonts.sh`
 
-Poetry Python निर्भरता प्रबंधक इंस्टॉल करता है।
+विभिन्न फ़ॉन्ट इंस्टॉल करती है।
 
-### install-postgresql.sh
+### `install-gazebo.sh`
 
-PostgreSQL डेटाबेस सर्वर इंस्टॉल करता है।
+Gazebo और OpenDroneMap इंस्टॉल करती है। ### `install-gitter.sh`
 
-### install-pre-commit.sh
+Gitter इंस्टेंट मैसेजिंग टूल इंस्टॉल करती है।
 
-pre-commit हुक फ्रेमवर्क इंस्टॉल करता है।
+### `install-google-cloud-sdk.sh`
 
-### install-privacy.sh
+Google Cloud SDK और मुख्य घटक (`kubectl`,
+`gke-gcloud-auth-plugin`) इंस्टॉल करती है, जिससे GCP संसाधनों का CLI प्रबंधन उसी तरह संभव होता है जैसे
+AWS CLI AWS का प्रबंधन करता है। वैकल्पिक रूप से
+[GAM](https://github.com/GAM-team/GAM) (Google Workspace Admin Manager) इंस्टॉल करती है, जिससे
+कमांड लाइन से Google Workspace के उपयोगकर्ता, ग्रुप और संगठनात्मक इकाइयाँ प्रबंधित की जा सकती हैं।
 
-गोपनीयता-केंद्रित ऐप्स इंस्टॉल करता है (Signal, Tor Browser, आदि)।
+```bash
+# Install Google Cloud SDK only (default)
+./install-google-cloud-sdk.sh
 
-### install-programming.sh
+# Also install GAM for Google Workspace administration
+./install-google-cloud-sdk.sh -g
+```
 
-सामान्य प्रोग्रामिंग उपकरण और उपयोगिताएं इंस्टॉल करता है।
+### `install-google-chrome.sh`
 
-### install-ps.sh
+Google Chrome और Chrome Remote Desktop इंस्टॉल करती है।
 
-PowerShell Core इंस्टॉल करता है।
+### `install-google-drive.sh`
 
-### install-python.sh
+Mac पर Google Drive और Linux पर rclone इंस्टॉल करती है।
 
-uv के माध्यम से Python और पैकेज इंस्टॉल करता है।
+### `install-gpg.sh`
 
-### install-r.sh
+GPG इंस्टॉल करती है और सीक्रेट कुंजियाँ एक्सपोर्ट करती है।
 
-R सांख्यिकीय कंप्यूटिंग भाषा इंस्टॉल करता है।
+### `install-grub.sh`
 
-### install-raspberry-pi-imager.sh
+GRUB को बूट के दौरान मौन न रहने के लिए कॉन्फ़िगर करती है।
 
-Raspberry Pi Imager उपकरण इंस्टॉल करता है।
+### `install-hammerspoon.sh`
 
-### install-raycast.sh
+Hammerspoon और विभिन्न विंडो प्रबंधन Spoons इंस्टॉल करती है।
 
-Raycast उत्पादकता लॉन्चर इंस्टॉल करता है (केवल macOS)।
+### `install-hfs.sh`
 
-### install-redis-server.sh
+Linux पर HFS+ ड्राइव माउंट करने के टूल इंस्टॉल करती है।
 
-Redis इन-मेमोरी डेटा स्टोर इंस्टॉल करता है।
+### `install-hugin.sh`
 
-### install-restic.sh
+Mac पर Hugin पैनोरमा स्टिचर और उसकी डिपेंडेंसी इंस्टॉल करती है।
 
-Restic बैकअप उपकरण इंस्टॉल करता है।
+### `install-iam-key-daemon.sh`
 
-### install-rocket.sh
+AWS IAM कुंजियों को Linux मशीन से सिंक करने वाला डेमन इंस्टॉल करती है।
 
-Rocket emoji पिकर इंस्टॉल करता है (केवल macOS)।
+### `install-intel-opencl.sh`
 
-### install-rust.sh
+Intel OpenCL SRB 5 पैकेज इंस्टॉल करती है।
 
-Rust प्रोग्रामिंग भाषा और कार्गो इंस्टॉल करता है।
+### `install-intel-realsense.sh`
 
-### install-signal.sh
+Mac पर Intel RealSense SDK इंस्टॉल करती है।
 
-Signal निजी मैसेंजर इंस्टॉल करता है।
+### `install-iterm2.sh`
 
-### install-slack.sh
+iTerm2, डायनामिक प्रोफ़ाइल और शेल इंटीग्रेशन इंस्टॉल करती है।
 
-Slack टीम संचार ऐप इंस्टॉल करता है।
+### `install-java.sh`
 
-### install-sloth.sh
+jenv या asdf के समर्थन के साथ Java SDK इंस्टॉल करती है।
 
-Sloth प्रक्रिया मॉनिटर इंस्टॉल करता है (केवल macOS)।
+### `install-jenv.sh`
 
-### install-source-code-pro.sh
+Java एनवायरनमेंट प्रबंधित करने के लिए jenv इंस्टॉल करती है।
 
-Source Code Pro फ़ॉन्ट इंस्टॉल करता है।
+### `install-jupyter.sh`
 
-### install-sphinx.sh
+JupyterLab और कई उपयोगी एक्सटेंशन इंस्टॉल करती है। ### `install-lint.sh`
 
-Sphinx दस्तावेज़ जेनरेटर इंस्टॉल करता है।
+विभिन्न प्रोग्रामिंग भाषाओं के लिए लिंटर का समूह इंस्टॉल करती है।
 
-### install-ssh-keys.sh
+### `install-mac-wireless.sh`
 
-SSH कुंजी जेनरेट करता है और कॉन्फ़िगर करता है।
+macOS पर वायरलेस नेटवर्क प्रबंधित करने की उपयोगिता।
 
-### install-stow.sh
+### `install-machines.sh`
 
-GNU Stow डॉटफाइल प्रबंधक इंस्टॉल करता है।
+(अप्रचलित) परीक्षण और डिप्लॉयमेंट मशीनों के लिए खाते इंस्टॉल और कॉन्फ़िगर करती है।
 
-### install-syncthing.sh
+### `install-menumeters.sh`
 
-Syncthing P2P फ़ाइल सिंक्रोनाइज़ेशन इंस्टॉल करता है।
+macOS पर सिस्टम मॉनिटरिंग के लिए MenuMeters इंस्टॉल करती है।
 
-### install-tailscale.sh
+### `install-minikube.sh`
 
-Tailscale मेश VPN इंस्टॉल करता है।
+लोकल Kubernetes क्लस्टर चलाने के लिए Minikube इंस्टॉल करती है।
 
-### install-ted.sh
+### `install-ml.sh`
 
-Terminal Editor (ted) इंस्टॉल करता है।
+मशीन लर्निंग फ़्रेमवर्क के लिए विभिन्न Docker इमेज पुल करती है।
 
-### install-tmux.sh
+### `install-models.sh`
 
-tmux टर्मिनल मल्टिप्लेक्सर इंस्टॉल करता है।
+Ollama के लिए AI मॉडल इंस्टॉल और प्रबंधित करती है।
 
-### install-tor.sh
+### `install-mongodb.sh`
 
-Tor Browser और प्रॉक्सी इंस्टॉल करता है।
+MongoDB Community Edition इंस्टॉल करती है।
 
-### install-typora.sh
+### `install-node.sh`
 
-Typora Markdown संपादक इंस्टॉल करता है।
+Node.js और संबंधित टूल इंस्टॉल करती है।
 
-### install-ubuntu-config.sh
+### `install-nvidia-docker.sh`
 
-Ubuntu-विशिष्ट सिस्टम कॉन्फ़िगरेशन लागू करता है।
+Docker कंटेनरों में GPU समर्थन सक्षम करने के लिए nvidia-docker इंस्टॉल करती है।
 
-### install-veracrypt.sh
+### `install-nvidia.sh`
 
-VeraCrypt डिस्क एन्क्रिप्शन इंस्टॉल करता है और गुप्त प्रबंधन सेट करता है।
+प्रोप्राइटरी NVIDIA ग्राफ़िक्स ड्राइवर इंस्टॉल करती है।
 
-### install-virtualbuddy.sh
+### `install-nvim.sh`
 
-VirtualBuddy VM प्रबंधक इंस्टॉल करता है (केवल macOS)।
+Neovim और उसके कॉन्फ़िगरेशन इंस्टॉल करती है।
 
-### install-vlc.sh
+### `install-nvm.sh`
 
-VLC मीडिया प्लेयर इंस्टॉल करता है।
+Node Version Manager (nvm) इंस्टॉल करती है। ### `install-packages.sh`
 
-### install-vm.sh
+पैकेज इंस्टॉल करने की एक सामान्य स्क्रिप्ट।
 
-विभिन्न VM उपकरण और उपयोगिताएं इंस्टॉल करता है।
+### `install-pia.sh`
 
-### install-volta.sh
+Private Internet Access VPN क्लाइंट इंस्टॉल करती है।
 
-Volta JavaScript उपकरण प्रबंधक इंस्टॉल करता है।
+### `install-post-macos-upgrade.sh`
 
-### install-vpn-client.sh
+बड़े macOS अपग्रेड के बाद Homebrew ठीक करने के लिए चलाई जाने वाली स्क्रिप्ट।
 
-सामान्य VPN क्लाइंट और कॉन्फ़िगरेशन इंस्टॉल करता है।
+### `install-qgc.sh`
 
-### install-vscode.sh
+QGroundControl इंस्टॉल करती है।
 
-Visual Studio Code संपादक इंस्टॉल करता है।
+### `install-quicktile.sh`
 
-### install-warp.sh
+XFCE के लिए टाइलिंग विंडो मैनेजर `quicktile` इंस्टॉल करती है।
 
-Warp आधुनिक टर्मिनल इंस्टॉल करता है।
+### `install-rkt.sh`
 
-### install-wireshark.sh
+CoreOS का कंटेनर रनटाइम `rkt` इंस्टॉल करती है।
 
-Wireshark नेटवर्क प्रोटोकॉल विश्लेषक इंस्टॉल करता है।
+### `install-rpi-os.sh`
 
-### install-xcode.sh
+SD कार्ड पर Raspberry Pi OS इमेज लिखती है।
 
-Xcode डेवलपर उपकरण इंस्टॉल करता है (केवल macOS)।
+### `install-rstudio.sh`
 
-### install-youtube-dl.sh
+R और RStudio इंस्टॉल करती है।
 
-YouTube डाउनलोडर उपकरण इंस्टॉल करता है।
+### `install-ruby.sh`
 
-### install-zed.sh
+Ruby इंस्टॉल करती है।
 
-Zed उच्च-प्रदर्शन कोड संपादक इंस्टॉल करता है।
+### `install-rust.sh`
 
-### install-zoom.sh
+Rust प्रोग्रामिंग भाषा इंस्टॉल करती है।
 
-Zoom वीडियो कॉन्फ्रेंसिंग इंस्टॉल करता है।
+### `install-samba.sh`
 
-### install-zotero.sh
+Samba इंस्टॉल और कॉन्फ़िगर करती है।
 
-Zotero अनुसंधान संदर्भ प्रबंधक इंस्टॉल करता है।
+### `install-scoop.ps1`
 
-## योगदान
+(Windows) Scoop पैकेज मैनेजर इंस्टॉल करती है।
 
-Pull requests का स्वागत है! नई स्क्रिप्ट जोड़ते समय:
+### `install-shiftit.sh`
 
-1. `install-*.sh` नामकरण परंपरा का पालन करें
-2. macOS और Linux दोनों का समर्थन शामिल करें जहां संभव हो
-3. मौजूदा इंस्टॉलेशन की जांच करें
-4. उचित त्रुटि हैंडलिंग शामिल करें
-5. स्क्रिप्ट के उद्देश्य के लिए टिप्पणियां जोड़ें
+macOS के लिए विंडो मैनेजर ShiftIt इंस्टॉल करती है।
 
-## लाइसेंस
+### `install-sound.sh`
+
+SystemEQ इंस्टॉल करती है, जो एक मुफ़्त ओपन-सोर्स सिस्टम-वाइड पैरामीट्रिक EQ है (SoundSource की जगह लेता है); macOS 14.4 से पहले के संस्करणों पर BlackHole जोड़ती है।
+
+### `install-sphinx.sh`
+
+Sphinx और उसके एक्सटेंशन इंस्टॉल करती है। ### `install-ssh-keys.sh`
+
+एन्क्रिप्टेड स्रोत से SSH कुंजियाँ इंस्टॉल करती है।
+
+### `install-ssh.ps1`
+
+(Windows) OpenSSH इंस्टॉल और कॉन्फ़िगर करती है।
+
+### `install-ssh.sh`
+
+OpenSSH और SSH सर्वर इंस्टॉल करती है।
+
+### `install-sshfs.sh`
+
+SSH पर दूरस्थ फ़ाइलसिस्टम माउंट करने के लिए `sshfs` इंस्टॉल करती है।
+
+### `install-ssmtp.sh`
+
+ईमेल भेजने के लिए `ssmtp` इंस्टॉल और कॉन्फ़िगर करती है।
+
+### `install-stylelint.sh`
+
+CSS और PostCSS की लिंटिंग के लिए `stylelint` इंस्टॉल करती है।
+
+### `install-sublime.sh`
+
+Sublime Text और अनुशंसित पैकेज इंस्टॉल करती है।
+
+### `install-tailscale.sh`
+
+ज़ीरो-कॉन्फ़िग VPN Tailscale इंस्टॉल करती है।
+
+### `install-tensorflow.sh`
+
+TensorFlow इंस्टॉल करती है।
+
+### `install-thefuck.sh`
+
+कमांड-लाइन त्रुटि सुधारने वाला टूल `thefuck` इंस्टॉल करती है।
+
+### `install-tlp.sh`
+
+लैपटॉप पावर प्रबंधन के लिए TLP इंस्टॉल करती है।
+
+### `install-travis.sh`
+
+Travis CI कमांड-लाइन टूल इंस्टॉल करती है।
+
+### `install-typescript.sh`
+
+TypeScript इंस्टॉल करती है।
+
+### `install-ufw.sh`
+
+UFW (Uncomplicated Firewall) इंस्टॉल और कॉन्फ़िगर करती है।
+
+### `install-vagrant.sh`
+
+Vagrant और VirtualBox इंस्टॉल करती है।
+
+### `install-veracrypt.sh`
+
+VeraCrypt डिस्क एन्क्रिप्शन सॉफ़्टवेयर इंस्टॉल करती है। अप्रचलित (Deprecated): इसके बजाय 1Password
+का उपयोग करें। केवल opt-in लेगेसी के रूप में रखी गई है।
+
+### `install-vim.py`
+
+अनुकूलित Vim कॉन्फ़िगरेशन इंस्टॉल करने वाली Python स्क्रिप्ट।
+
+### `install-vpn.sh`
+
+NordVPN, NordLocker और NordPass इंस्टॉल करती है (डिफ़ॉल्ट)। Proton ऐप्स अप्रचलित हैं और केवल `-p` के साथ इंस्टॉल होते हैं।
+
+### `install-vscode.sh`
+
+Visual Studio Code और एक्सटेंशन की सूची इंस्टॉल करती है।
+
+### `install-yubikey.sh`
+
+YubiKey Manager और Authenticator एप्लिकेशन इंस्टॉल करती है।
+
+### `install-zfs-quotas.sh`
+
+उपयोगकर्ताओं और डेटासेट के लिए ZFS कोटा कॉन्फ़िगर करती है।
+
+### `install-zotero.sh`
+
+Zotero रेफ़रेंस मैनेजर इंस्टॉल करती है।
+
+### `migrate-python-pin.sh`
+
+किसी रिपॉज़िटरी को केवल-Python 3.13 मानक (`r-cto-dev195-tool-versions`) पर ले जाती है:
+`.tool-versions`, `python-version-file` के साथ `setup-python`, कोई Python मैट्रिक्स नहीं,
+कोई `lfs: true` नहीं, और `.pre-commit-config.yaml` में `python3.13`। डिफ़ॉल्ट रूप से ड्राई रन;
+`-y` लागू करता है। [docs/migrate-python-pin.md](docs/migrate-python-pin.md) देखें।
+
+### `remove-homebrew-ci.sh`
+
+किसी रिपॉज़िटरी के GitHub Actions workflows से Homebrew हटाती है: `setup-homebrew` हटाती है, `brew install hadolint` को पिन किए गए, sha256-सत्यापित रिलीज़ डाउनलोड से और `brew install shellcheck` को सीधे `shellcheck --version` से बदलती है। डिफ़ॉल्ट रूप से ड्राई रन; `-y` लागू करता है। [docs/remove-homebrew-ci.md](docs/remove-homebrew-ci.md) देखें।
+
+### `bump-submodule-pointers.sh`
+
+अम्ब्रेला रिपॉज़िटरी (जैसे `tne-ai/src`) में पिछड़ चुके सबमॉड्यूल पॉइंटर को हर सबमॉड्यूल के `origin/main` पर ले जाती है। यह श्रृंखला को गहराई-प्रथम चलती है (leaf, parent, umbrella), इसलिए `rich` में बदलाव से `user` और `src` भी बम्प होते हैं। यह वह कमिट लॉग प्रिंट करती है जिसे वह बम्प करेगी। डिफ़ॉल्ट रूप से ड्राई रन; `-y` एक अस्थायी worktree से एक `chore/bump-submodule-pointers-*` ब्रांच push करता है और बिना AI एट्रिब्यूशन के एक PR खोलता है। यह कभी मर्ज नहीं करती: `cto-dev11-merge-pr.sh` का उपयोग करें। नेस्टेड-रिपॉज़िटरी PR को अम्ब्रेला PR से पहले मर्ज होना चाहिए। [docs/bump-submodule-pointers.md](docs/bump-submodule-pointers.md) देखें।
+
+### `pin-tool-versions-ci.sh`
+
+`.tool-versions` में shellcheck, bats और markdownlint-cli को पिन करती है और GitHub Actions workflows में उनके apt/npm इंस्टॉल को एक SHA-पिन किए गए `jdx/mise-action` चरण से बदलती है, ताकि CI और लैपटॉप एक ही वर्ज़न चलाएँ। अन्य पैकेजों के साथ मिले हुए टूल के बारे में चेतावनी दी जाती है और उन्हें छोड़ दिया जाता है; macOS workflows छोड़ दिए जाते हैं। डिफ़ॉल्ट रूप से ड्राई रन; `-y` लागू करता है। "Install hadolint and shellcheck" चरण पर `remove-homebrew-ci.sh` के साथ ओवरलैप है: पहले उसे चलाएँ। [docs/pin-tool-versions-ci.md](docs/pin-tool-versions-ci.md) देखें।
+
+### `sync-model.sh`
+
+समेकित मॉडल-सिंक एंट्री पॉइंट — पुराने `litellm-sync.sh`,
+`sync-lms.sh`, `sync-lls.sh` और `install-lmstudio-model.sh` की जगह लेता है। एक ही पास में यह:
+
+- **क्लाउड सिंक:** लाइव प्रोवाइडर API (OpenAI-संगत, Anthropic-संगत,
+  Gemini, और `api-keys.yaml` में `discover_all: true` वाला कोई भी प्रोवाइडर) को क्वेरी करता है,
+  हर प्रोवाइडर के मॉडल टियर तय करता है (पैटर्न मैच → LLM जज → वर्ज़न वाला
+  डिफ़ॉल्ट), और परिणामों को `~/.config/litellm/config.yaml` में upsert करता है।
+- **लोकल सिंक:** पहले से डाउनलोड किए गए LM Studio (`lms/*`) और
+  llama-server (`lls/*`) मॉडल को उसी कॉन्फ़िग में पंजीकृत करता है, आकार-क्रम वाली
+  फ़ॉलबैक श्रृंखला के साथ, और (जब तक `-n` न दिया जाए) `lms load --estimate-only` हार्डवेयर
+  फ़िट जाँच से नियंत्रित टियर वाले कैटलॉग का उपयोग करके नए लोकल मॉडल
+  वेट डाउनलोड करता है।
+
+इसे `start-ai.sh` (`-n` के साथ, ताकि हर स्टैक स्टार्ट पर केवल मॉडल
+नाम रिफ़्रेश हों — कोई डाउनलोड नहीं) और `install-ai.sh` (`-n` के बिना,
+ताकि पहली बार इंस्टॉल पर लोकल मॉडल वेट भी पुल हों) द्वारा स्वतः कॉल किया जाता है। इसे
+`install-litellm.sh` द्वारा परोक्ष रूप से भी सोर्स किया जाता है, जो हर रन पर `sync-model.sh` द्वारा लिखी गई
+`model-cache.env` फ़ाइल पढ़ता है ताकि उसके अपने
+हार्डकोड किए गए मॉडल-नाम फ़ॉलबैक ताज़ा रहें।
+
+मुख्य फ़्लैग:
+
+- `-L` — केवल-लोकल: क्लाउड सिंक छोड़ें, केवल LM Studio/llama-server सिंक चलाएँ।
+- `-n` — नो-डाउनलोड: केवल पहले से डाउनलोड किए गए लोकल मॉडल पंजीकृत करें (वेट
+  डिफ़ॉल्ट रूप से डाउनलोड होते हैं)।
+- `-l` — सूची मोड: कॉन्फ़िग बदले बिना उपलब्ध/कॉन्फ़िगर किए गए मॉडल प्रिंट करें।
+- `-f` — फ़ोर्स: 7-दिन के क्लाउड-प्रोवाइडर कैश को बायपास करें।
+- `-0` से `-5` तक — आकार के अनुसार लोकल मॉडल टियर शामिल करें (xsmall..mega); `-a`
+  सिस्टम मेमोरी के अनुसार स्वचालित टियर चयन को टॉगल करता है (डिफ़ॉल्ट रूप से चालू)।
+
+```bash
+# Refresh cloud + local model names only, no local downloads (what start-ai.sh runs)
+./sync-model.sh -n
+
+# Local-only: sync/register LM Studio + llama-server models, download weights for
+# whatever tiers fit this machine's memory
+./sync-model.sh -L
+
+# See what would be synced without changing litellm's config.yaml
+./sync-model.sh -l
+```
+
+## Claude Code GitHub Actions इंटीग्रेशन
+
+यह रिपॉज़िटरी Claude Code के साथ एकीकृत है, जो एक AI असिस्टेंट है और GitHub issues तथा pull requests में मदद कर सकता है। Claude उल्लेखों (mentions) का उत्तर दे सकता है, कोड की समीक्षा कर सकता है, और आपकी रिपॉज़िटरी में सीधे बदलाव लागू कर सकता है।
+
+### Claude Actions का उपयोग कैसे करें
+
+#### 1. @claude मेंशन
+
+आप इनमें `@claude` का उल्लेख कर सकते हैं:
+
+- Issue कमेंट
+- Pull request कमेंट
+- नया issue बनाते समय issue बॉडी
+- Pull request रिव्यू कमेंट
+
+उदाहरण:
+
+```text
+@claude Can you help me fix the installation script for Docker?
+```
+
+#### 2. स्वचालित Pull Request समीक्षा
+
+Claude pull request खुलने या अपडेट होने पर उसकी स्वतः समीक्षा करता है। समीक्षा इन पर केंद्रित होती है:
+
+- कोड की गुणवत्ता और सर्वोत्तम प्रथाएँ
+- संभावित बग या सुरक्षा समस्याएँ
+- सुधार के सुझाव
+- मौजूदा कोडबेस के साथ संगति
+
+#### 3. स्वचालित Issue ट्रायाज
+
+नए issue बनने पर, Claude उनके ट्रायाज में इस तरह मदद कर सकता है:
+
+- issue विवरण का विश्लेषण करना
+- लेबल या प्राथमिकताएँ सुझाना
+- प्रारंभिक उत्तर या स्पष्टीकरण देना
+- संबंधित issue या दस्तावेज़ीकरण पहचानना
+
+#### 4. सुरक्षा समीक्षा ट्रिगर
+
+Claude इनके लिए उन्नत सुरक्षा समीक्षा करता है:
+
+- शेल स्क्रिप्ट (`.sh` फ़ाइलें)
+- सीक्रेट या क्रेडेंशियल वाली फ़ाइलें
+- `.env` फ़ाइलें और एनवायरनमेंट कॉन्फ़िगरेशन
+- सुरक्षा की दृष्टि से संभावित रूप से महत्वपूर्ण कोई भी फ़ाइल
+
+#### 5. Issue को claude-code[bot] असाइन करना
+
+Claude से काम करवाने के लिए आप issue को `claude-code[bot]` उपयोगकर्ता असाइन कर सकते हैं। यह इनके लिए उपयोगी है:
+
+- बग फ़िक्स
+- दस्तावेज़ीकरण अपडेट
+- कोड रीफ़ैक्टरिंग
+- फ़ीचर इम्प्लीमेंटेशन
+
+Claude को किसी issue पर असाइन करने के लिए:
+
+1. Issue खोलें
+2. साइडबार में "Assignees" पर क्लिक करें
+3. "claude-code[bot]" खोजें और चुनें
+
+### त्वरित संदर्भ तालिका
+
+| ट्रिगर                 | कार्रवाई                       | उदाहरण                                       |
+| ---------------------- | ------------------------------ | -------------------------------------------- |
+| issue/PR में `@claude` | Claude उल्लेख का उत्तर देता है | `@claude Can you explain this function?`     |
+| नया PR खुला            | स्वचालित कोड समीक्षा           | Claude बदलावों की स्वतः समीक्षा करता है      |
+| नया issue बनाया गया    | स्वचालित ट्रायाज               | Claude विश्लेषण करता है और लेबल सुझा सकता है |
+| शेल स्क्रिप्ट संशोधित  | सुरक्षा समीक्षा                | `.sh` फ़ाइलों की उन्नत समीक्षा               |
+| `.env` फ़ाइल बदली      | सुरक्षा अलर्ट                  | Claude उजागर सीक्रेट की जाँच करता है         |
+| claude-code[bot] असाइन | Claude issue पर काम करता है    | बदलाव लागू करने के लिए बॉट असाइन करें        |
+
+### Workflow कॉन्फ़िगरेशन
+
+Claude Actions `.github/workflows/` में GitHub Actions workflows के माध्यम से कॉन्फ़िगर किए जाते हैं:
+
+- `claude.yml` - @claude मेंशन और असाइनमेंट के लिए मुख्य workflow
+
+ये workflows आधिकारिक `anthropics/claude-code-action` का उपयोग करते हैं और इनके लिए आपकी रिपॉज़िटरी सेटिंग्स में `ANTHROPIC_API_KEY` सीक्रेट कॉन्फ़िगर होना आवश्यक है।
+
+## सर्विसेज़ केवल `compass.sh` के माध्यम से शुरू होती हैं
+
+लॉगिन पर कोई भी tne सर्विस launchd या `brew services` के साथ पंजीकृत नहीं होती। `compass.sh`
+`TNE_SERVICES=1` एक्सपोर्ट करता है और mlflow, litellm, postgres, redis तथा अन्य को
+ज़रूरत पड़ने पर शुरू करता है (`brew services run`, जो लॉगिन पर ऑटो-स्टार्ट सक्षम नहीं करता)। tne-plugins के
+SessionStart हुक सर्विसेज़ केवल तभी शुरू करते हैं जब `TNE_SERVICES=1` सेट हो।
+
+<!-- markdownlint-disable-file MD060 -->
