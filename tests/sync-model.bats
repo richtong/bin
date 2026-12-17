@@ -57,6 +57,11 @@ setup() {
 	export SCRIPT_DIR="$FIXTURE_DIR"
 	export LITELLM_CFG MODEL_CACHE
 	export PATH="$MOCK_BIN:$PATH"
+	# Hermetic disk gate: sync-model.sh skips downloads when the real disk has
+	# less than DISK_FREE_MIN_GB (default 20) free, so results would depend on
+	# the machine running the suite. Pin the floor to 0; tests of the guard
+	# itself override it.
+	export DISK_FREE_MIN_GB=0
 	# no cloud provider keys set anywhere in this suite — cloud discovery
 	# functions all take their "key not set" early-return branch.
 
@@ -192,6 +197,27 @@ teardown() {
 	MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L
 	[ "$status" -eq 0 ]
 	[ -e "$MARKER" ]
+}
+
+# bats test_tags=unit
+@test "free-disk floor above available space skips lms get" {
+	MARKER="$TEST_TMP/lms-get-called"
+	cat >"$MOCK_BIN/lms" <<-EOF
+		#!/usr/bin/env bash
+		case "\$1" in
+		ls) if [[ "\$2" == "--json" ]]; then echo "[]"; else printf 'vendor/mock-model  1.0  GGUF  4.20  GB\n'; fi ;;
+		get) echo called >>"$MARKER" ;;
+		load) echo "Estimate: This model may be loaded based on your resource guardrails settings." ;;
+		unload) exit 0 ;;
+		*) exit 0 ;;
+		esac
+	EOF
+	chmod +x "$MOCK_BIN/lms"
+
+	# No machine has 99999 GB free, so the guard must trip on any host.
+	DISK_FREE_MIN_GB=99999 MOCK_GPU_MEMORY=8 run "$MODEL_SYNC" -L
+	[ "$status" -eq 0 ]
+	[ ! -e "$MARKER" ]
 }
 
 # ── _lms_fits verdict parsing (via lms load --estimate-only) ──────────────────
