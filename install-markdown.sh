@@ -94,21 +94,14 @@ PACKAGE+=(
 
 package_install "${PACKAGE[@]}"
 
-# ── MarkText + Zettlr install ────────────────────────────────────────────────
-# MarkText: preferred markdown editor. https://github.com/marktext/marktext
-# Zettlr:   secondary editor — hot-link clicking, Zettelkasten workflows.
-#            https://www.zettlr.com
-# Both are unsigned on macOS Tahoe 26 — quarantine cleared after install.
-MARKTEXT_APP="/Applications/MarkText.app"
+# ── Zettlr install ───────────────────────────────────────────────────────────
+# Zettlr: markdown editor — hot-link clicking, Zettelkasten workflows.
+#         https://www.zettlr.com
+# MarkText is deprecated and no longer installed.
+# Unsigned on macOS Tahoe 26 — quarantine cleared after install.
 ZETTLR_APP="/Applications/Zettlr.app"
 
 if [[ $OSTYPE =~ darwin ]]; then
-	if [[ -d "$MARKTEXT_APP" ]]; then
-		log_verbose "MarkText already installed"
-	else
-		brew install --cask mark-text || log_warning "MarkText: brew cask install failed — install manually from https://github.com/marktext/marktext/releases"
-	fi
-
 	if [[ -d "$ZETTLR_APP" ]]; then
 		log_verbose "Zettlr already installed"
 	else
@@ -117,9 +110,7 @@ if [[ $OSTYPE =~ darwin ]]; then
 
 	# macOS Tahoe 26: right-click → Open bypass removed. Clear quarantine
 	# idempotently on every run — xattr -dr is a no-op if already absent.
-	for _app in "$MARKTEXT_APP" "$ZETTLR_APP"; do
-		[[ -d "$_app" ]] && sudo xattr -dr com.apple.quarantine "$_app" 2>/dev/null || true
-	done
+	[[ -d "$ZETTLR_APP" ]] && sudo xattr -dr com.apple.quarantine "$ZETTLR_APP" 2>/dev/null || true
 fi
 
 # Install global markdownlint config to $HOME if not already present
@@ -150,22 +141,14 @@ if [[ -f "$MARKDOWNLINT_CLI2_BASE" ]]; then
 	fi
 fi
 
-# Set MarkText as the default editor for all markdown file types
-# MarkText (com.github.marktext.marktext) is the preferred markdown editor.
-# Falls back to Zettlr (com.zettlr.app) if MarkText is not installed.
+# Set Zettlr (com.zettlr.app) as the default editor for all markdown file types
 # duti uses UTI (Uniform Type Identifier) and file extensions.
 # https://github.com/moretension/duti
 if command -v duti >/dev/null 2>&1; then
-	# Prefer MarkText; fall back to Zettlr
-	if open -Ra "MarkText" 2>/dev/null; then
-		MARKDOWN_BUNDLE_ID="com.github.marktext.marktext"
-		log_verbose "Setting MarkText as default editor for markdown files"
-	else
-		MARKDOWN_BUNDLE_ID="com.zettlr.app"
-		log_verbose "MarkText not found — setting Zettlr as default editor for markdown files"
-	fi
-	# markdown + structured text extensions handled by MarkText
-	MARKTEXT_EXTENSIONS=(
+	MARKDOWN_BUNDLE_ID="com.zettlr.app"
+	log_verbose "Setting Zettlr as default editor for markdown files"
+	# markdown + structured text extensions handled by Zettlr
+	MARKDOWN_EXTENSIONS=(
 		# markdown
 		.md
 		.markdown
@@ -176,13 +159,13 @@ if command -v duti >/dev/null 2>&1; then
 		.mdtxt
 		.mdtext
 		.rmd
-		# structured data — MarkText opens these as plain text with syntax awareness
+		# structured data — opened as plain text with syntax awareness
 		.yaml
 		.yml
 		.json
 		.toml
 	)
-	for ext in "${MARKTEXT_EXTENSIONS[@]}"; do
+	for ext in "${MARKDOWN_EXTENSIONS[@]}"; do
 		log_verbose "Setting $MARKDOWN_BUNDLE_ID as default for $ext"
 		duti -s "$MARKDOWN_BUNDLE_ID" "$ext" all 2>/dev/null || true
 	done
