@@ -28,6 +28,12 @@
 
 set -uo pipefail
 
+# compass.sh only operates inside a TNE workspace (task #201).
+if [[ -z "${WS_DIR:-}" ]]; then
+	echo "compass.sh: WS_DIR is not set; it only runs inside a TNE workspace. Export WS_DIR (e.g. \$HOME/ws) and retry." >&2
+	exit 2
+fi
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=lib/lib-debug.sh
 source "$SCRIPT_DIR/lib/lib-debug.sh"

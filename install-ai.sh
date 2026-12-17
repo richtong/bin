@@ -8,12 +8,37 @@
 ## ##@author Rich Tong
 ##@returns 0 on success
 #
+## How Claude Code is set up (the old Claude installer is retired; task #201)
+## This script installs the binaries (claude, claude-code, claude-code-router,
+## the LSP servers, the gws CLI) and the Claude Code plugin chain (brew first, per r-cio99-install-source-priority).
+## Everything else comes from the tne plugin, which configures Claude Code itself:
+##   - plugins/tne/config/claude-settings-defaults.json lists env and settings defaults.
+##   - plugins/tne/scripts/cai-settings-ensure.py merges them into ~/.claude/settings.json
+##     at every SessionStart. It sets only keys that are absent, so your values win.
+##   - The plugin also ships its skills, hooks, MCP servers and statusline.
+## This script also adds the marketplaces, installs general plugins, removes superseded MCPs
+## and installs the tne plugin, so the chain ends in the plugin.
+## Claude Code only, without this script: run `claude`, then
+##   /plugin marketplace add tne-ai/tne-plugins   and   /plugin install tne@tne-ai-tne-plugins
+## and restart.
+## compass.sh is the model-backend launcher and runs only when WS_DIR is set.
+## Claude Code GitHub Actions: INSTALL_CLAUDE_ACTIONS=no (default) disables the claude*.yml
+## workflows on GitHub; =yes enables them and syncs the OAuth token. Dry run unless
+## CLAUDE_ACTIONS_DRY_RUN=no.
+#
 set -ueo pipefail && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 
 CIVITAI_CLI_CONFIG_DIR="${CIVITAI_CLI_CONFIG_DIR:-"$HOME/.config/civit-cli-manager"}"
 COMFYUI_USER_DIR="${COMFYUI_USER_DIR:-"$HOME/ComfyUI"}"
 EXTRAS="${EXTRAS:-false}"
 FORCE="${FORCE:-false}"
+# Claude Code GitHub Actions (claude*.yml workflows). Off by default: when "no" the
+# workflows are disabled on GitHub (files stay in git, r-cai-fleet145). "yes" enables them,
+# runs `claude setup-token` and syncs CLAUDE_CODE_OAUTH_TOKEN (r-cto-dev184-oauth-not-payg).
+# CLAUDE_ACTIONS_DRY_RUN=yes (default) only lists; set "no" to apply.
+INSTALL_CLAUDE_ACTIONS="${INSTALL_CLAUDE_ACTIONS:-no}"
+CLAUDE_ACTIONS_DRY_RUN="${CLAUDE_ACTIONS_DRY_RUN:-yes}"
+CLAUDE_ACTIONS_ROOT="${CLAUDE_ACTIONS_ROOT:-${WS_DIR:-$HOME/ws}/git/src}"
 
 # AI observability stack settings
 PROVIDERS="${PROVIDERS:-claude,codex,gemini,kimi,qwen,glm}"
@@ -44,6 +69,9 @@ while getopts "hdvxf" opt; do
 				   -v $(! $VERBOSE || echo "not ")verbose
 			           -x $(! $EXTRAS || echo "no ")extras like Comfy etc
 			           -f $(! $FORCE || echo "no ")force update of JSON config files
+				environment:
+				           INSTALL_CLAUDE_ACTIONS=no|yes  disable (default) or enable+token the claude*.yml workflows
+				           CLAUDE_ACTIONS_DRY_RUN=yes|no  yes (default) only lists what would change
 		EOF
 		exit 0
 		;;
@@ -102,13 +130,15 @@ PACKAGE+=(
 	# huggingface-cli # hf.co download files use huggingface_hub instead
 	# aider                   # https://openalternative.co/alternatives/cursor
 	# charmbracelet/tap/crush # They tried to hijack opencode, do not use
-	antigravity # XKCD #353 - fly with brew install antigravity
-	# auto-claude             # moved to install-claude.sh
-	# claude                  # moved to install-claude.sh
-	# claude-code             # moved to install-claude.sh
-	# claude-code-router      # moved to install-claude.sh
+	antigravity        # XKCD #353 - fly with brew install antigravity
+	auto-claude        # autonomous multi-session AI coding GUI
+	claude             # Anthropic's Claude AI desktop app
+	claude-code        # Claude Code CLI — terminal-based AI coding assistant
+	claude-code-router # ccr — model routing proxy (DEPRECATED, binary only; providers live in llm-cli.yaml)
 	# claude-code-templates   # redundant with plugin marketplace and superpowers plugin
-	# claude-squad            # moved to install-claude.sh
+	# claude-squad            # DEPRECATED 2026-10-19 (r-cai-fleet145-disable-dont-delete)
+	jq                                        # JSON tool used by this script's MCP merge step
+	lua-language-server                       # lua-lsp plugin: LSP server for Lua
 	cliproxyapi                               # CLIProxyAPI — bridges codex/gemini CLI as OpenAI endpoint (:8080)
 	codex                                     # openai cli tool
 	raine/claude-code-proxy/claude-code-proxy # bridges kimi Coding Plan as Anthropic endpoint (:3457)
@@ -273,6 +303,7 @@ EOF
 	mas_install "${MAS[@]}" || log_warning "mas (App Store) install failed — run manually or sign in to App Store first"
 
 	PYTHON_PACKAGE+=(
+		pyright # pyright-lsp plugin: LSP server for Python
 		# open-webui  ## deprecating use of open-webui/ollama, use lm-studio instead
 		# civitai-models-manager # download image generation models use comfy instead
 		"crawl4ai[all]" # crwl https://tongfamily.com --deep-crawl bfs --max-pages 10
@@ -327,12 +358,13 @@ EOF
 	NODE_PACKAGE+=(
 		@receptron/graphai_cli # graphAI command line interpreter
 		# @anthropic-ai/claude-code        # command line ai -- use brew instead
-		# @musistudio/claude-code-router   # moved to install-claude.sh
-		# @dashscope-js/claude-code-config # moved to install-claude.sh
-		ccusage            # AI CLI token usage parser — Claude Code + Codex log aggregator
-		"@nut-tree/nut-js" # cross-platform desktop automation CLI (macOS/Linux/Windows)
-		pptxgenjs          # Claude Code pptx skill uses this to generate PowerPoint decks
-		mulmocast          # graphAI based multimedia presentation, podcast and video tool
+		# @musistudio/claude-code-router   # use brew claude-code-router instead
+		typescript                 # TypeScript compiler (peer dep for typescript-lsp)
+		typescript-language-server # typescript-lsp plugin: LSP server for TS/JS
+		ccusage                    # AI CLI token usage parser — Claude Code + Codex log aggregator
+		"@nut-tree/nut-js"         # cross-platform desktop automation CLI (macOS/Linux/Windows)
+		pptxgenjs                  # Claude Code pptx skill uses this to generate PowerPoint decks
+		mulmocast                  # graphAI based multimedia presentation, podcast and video tool
 		# @googleworkspace/cli # moved to BREW_PACKAGE — brew install googleworkspace-cli
 	)
 
@@ -384,8 +416,6 @@ if in_os mac; then
 elif in_os linux; then
 	log_verbose "nut.js on Linux requires: sudo apt-get install -y libxtst-dev libpng++-dev"
 fi
-
-log_verbose "claude-code-router install moved to install-claude.sh"
 
 # No longer required I think
 # "open-interpreter[local]"
@@ -557,8 +587,6 @@ fi
 
 log_verbose "OpenClaw setup moved to install-openclaw.sh"
 # openclaw onboard moved to install-openclaw.sh
-
-log_verbose "Claude code router config moved to install-claude.sh"
 
 # ── AI stack services (install order: dependencies first) ────────────────────
 log_verbose "AI service installs — postgres/redis/mlflow before litellm (Temporal is tne-plugins' concern)"
@@ -866,8 +894,6 @@ for config in "${MCP_LOCATIONS[@]}"; do
 	fi
 done
 
-log_verbose "Claude Code MCP servers moved to install-claude.sh"
-
 # https://github.com/opencode-ai/opencode
 # https://github.com/charmbracelet/crush do not use
 $FORCE && rm -f "$HOME/.config/crush/crush.json"
@@ -924,8 +950,31 @@ fi
 # log_verbose "install comfyUI and models"
 # "$BIN_DIR/install-comfyui.sh"
 
-log_verbose "install Claude Code plugins, marketplaces, MCP servers, and config"
-"$BIN_DIR/install-claude.sh"
+# macOS process limits for Claude Code (ulimit is per-process, so set it in each rc file)
+if in_os mac; then
+	for _shell in zsh bash; do
+		_rc="$(config_profile_nonexportable_$_shell)"
+		if ! config_mark "$_rc" "# " "" "Claude Code ulimit"; then
+			config_add "$_rc" <<-'EOF'
+				# raise process soft limit to hard limit for Claude Code and dev tools
+				ulimit -u "$(ulimit -Hu)" 2>/dev/null
+			EOF
+		fi
+	done
+	unset _shell _rc
+fi
+
+# gws needs two manual auth steps (gcloud + browser); warn if not yet done
+if command -v gws &>/dev/null; then
+	_gws_status=$(gws auth status 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('auth_method','none'))" 2>/dev/null || echo "none")
+	if [[ "$_gws_status" == "none" ]]; then
+		log_warning "gws is not authenticated. Run: gws auth setup --login, then gws auth login --services gmail,drive,calendar"
+	fi
+	unset _gws_status
+fi
+
+# Claude Code plugins, marketplaces, MCP servers and settings are NOT installed here.
+# The tne plugin does that itself (see "How Claude Code is set up" at the top).
 
 # Model CLI OAuth verification — prefer plan-based logins over API keys.
 # API keys OVERRIDE OAuth credentials in the respective CLIs, causing calls to
@@ -959,7 +1008,7 @@ if command -v codex >/dev/null 2>&1; then
 	fi
 fi
 
-log_verbose "verify Claude Max login (handled by install-claude.sh)"
+log_verbose "verify Claude Max login (user runs: claude /login)"
 # ANTHROPIC_API_KEY vs ANTHROPIC_MAX is managed by install-1password.sh OP_API_DISABLE map.
 
 log_verbose "install OpenClaw bridge with Claude Code"
@@ -1034,6 +1083,138 @@ else
 	log_verbose "uv TCC WatchPath agent already installed"
 fi
 
+# ── Claude Code: marketplaces, plugins, MCP servers (chains to the tne plugin) ─
+# Runs only when the claude CLI is present. Marketplace names follow the reconciler
+# convention: anthropics/* -> repo slug; other orgs -> org-repo (tne-ai-tne-plugins).
+# The last step installs the tne plugin, which then configures Claude Code itself.
+CLAUDE_DIR="${CLAUDE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}}"
+if command -v claude &>/dev/null; then
+	log_verbose "Claude Code: adding plugin marketplaces"
+	for entry in \
+		"claude-plugins-official=anthropics/claude-plugins-official" \
+		"thedotmack=thedotmack/claude-mem" \
+		"tne-ai-tne-plugins=tne-ai/tne-plugins"; do
+		mp_name="${entry%%=*}"
+		mp_source="${entry#*=}"
+		if [[ -d "$CLAUDE_DIR/plugins/marketplaces/$mp_name" ]]; then
+			log_verbose "marketplace $mp_name already added"
+		else
+			claude plugin marketplace add "$mp_source" || log_warning "marketplace $mp_name failed to add"
+		fi
+	done
+
+	log_verbose "Claude Code: installing general plugins"
+	for plugin in \
+		clangd-lsp@claude-plugins-official gopls-lsp@claude-plugins-official \
+		lua-lsp@claude-plugins-official pyright-lsp@claude-plugins-official \
+		rust-analyzer-lsp@claude-plugins-official typescript-lsp@claude-plugins-official \
+		claude-mem@thedotmack; do
+		claude plugin install "$plugin" 2>/dev/null || log_verbose "plugin $plugin may already be installed"
+	done
+	for plugin in \
+		claude-code-setup@claude-plugins-official claude-md-management@claude-plugins-official \
+		code-simplifier@claude-plugins-official commit-commands@claude-plugins-official \
+		hookify@claude-plugins-official figma@claude-plugins-official \
+		playwright@claude-plugins-official; do
+		if claude plugin list 2>/dev/null | grep -q "$plugin"; then
+			claude plugin disable "$plugin" 2>/dev/null || true
+		fi
+	done
+
+	log_verbose "Claude Code: removing MCPs that native tools supersede"
+	remove_mcp() {
+		if CLAUDECODE='' claude mcp list 2>/dev/null | grep -q "^$1:"; then
+			CLAUDECODE='' claude mcp remove "$1" 2>/dev/null || log_warning "Failed to remove MCP $1"
+		fi
+	}
+	for mcp in tavily brave-search exa serpapi fetch web-scraper filesystem desktop-commander sequential-thinking; do
+		remove_mcp "$mcp"
+	done
+	command -v gh &>/dev/null && for mcp in github greptile; do remove_mcp "$mcp"; done
+	command -v git &>/dev/null && for mcp in git git-mcp; do remove_mcp "$mcp"; done
+
+	log_verbose "Claude Code: installing the tne plugin (it configures Claude Code from here)"
+	# MCP registration (http and stdio servers)
+	add_mcp_http() {
+		local name="$1" url="$2"
+		if CLAUDECODE='' claude mcp list 2>/dev/null | grep -q "^${name}:"; then
+			log_verbose "MCP $name already registered; skipping"
+		elif CLAUDECODE='' claude mcp add --transport http --scope user "$name" "$url" 2>/dev/null; then
+			log_verbose "MCP $name registered (url=$url)"
+		else
+			log_warning "Failed to register MCP $name; run: claude mcp add --transport http $name $url"
+		fi
+	}
+	add_mcp_stdio() {
+		local name="$1"
+		shift
+		if CLAUDECODE='' claude mcp list 2>/dev/null | grep -q "^${name}:"; then
+			log_verbose "MCP $name already registered; skipping"
+		elif CLAUDECODE='' claude mcp add --scope user "$name" -- "$@" 2>/dev/null; then
+			log_verbose "MCP $name registered (cmd=$*)"
+		else
+			log_warning "Failed to register MCP $name; run: claude mcp add $name -- $*"
+		fi
+	}
+	add_mcp_stdio playwright npx @playwright/mcp@latest
+	# Auto-register http MCP servers declared in installed plugin.json files.
+	if command -v jq &>/dev/null; then
+		while IFS= read -r plugin_json; do
+			while IFS=$'\t' read -r mcp_name transport url; do
+				[[ -z "$mcp_name" || -z "$url" ]] && continue
+				[[ "$transport" == "http" ]] && add_mcp_http "$mcp_name" "$url"
+			done < <(jq -r '.mcpServers // {} | to_entries[] | [.key, (.value.transport // "http"), (.value.url // "")] | @tsv' "$plugin_json" 2>/dev/null)
+		done < <(find "$CLAUDE_DIR/plugins/cache" -name plugin.json -not -path "*/.git/*" 2>/dev/null)
+	fi
+
+	claude plugin install tne@tne-ai-tne-plugins 2>/dev/null || log_verbose "tne plugin may already be installed"
+else
+	log_verbose "claude CLI not found; skipping marketplace and plugin installs"
+fi
+
+# ── Claude Code GitHub Actions: enable or disable ─────────────────────────────
+# Repo list comes from .github/workflows/claude*.yml under CLAUDE_ACTIONS_ROOT, deduped by
+# remote (worktrees skipped). Idempotent: enable/disable on an already-set workflow is a no-op.
+claude_actions_apply() {
+	local mode="$1" dir remote repo wf seen=" "
+	command -v gh >/dev/null 2>&1 || {
+		log_warning "gh not installed; skipping Claude Actions $mode"
+		return 0
+	}
+	while IFS= read -r f; do
+		dir="${f%/.github/workflows/*}"
+		remote="$(git -C "$dir" remote get-url origin 2>/dev/null || true)"
+		[[ -n "$remote" ]] || continue
+		repo="$(sed -E 's#^(git@github.com:|https://github.com/)##; s#\.git$##' <<<"$remote")"
+		wf="$(basename "$f")"
+		[[ "$seen" == *" $repo/$wf "* ]] && continue
+		seen+="$repo/$wf "
+		if [[ "$CLAUDE_ACTIONS_DRY_RUN" == "yes" ]]; then
+			echo "would $mode: $repo $wf"
+		else
+			gh workflow "$mode" "$wf" --repo "$repo" || log_warning "gh workflow $mode $wf failed for $repo (needs admin)"
+		fi
+	done < <(find "$CLAUDE_ACTIONS_ROOT" -path '*/.worktree' -prune -o -path '*/node_modules' -prune -o -path '*/.github/workflows/claude*.yml' -print 2>/dev/null | grep -v -- '-wt-' | sort)
+}
+
+if [[ "$INSTALL_CLAUDE_ACTIONS" == "yes" ]]; then
+	# Step 4: OAuth token for the Actions workflows (interactive only).
+	if [[ -t 0 ]]; then
+		claude setup-token
+	else
+		log_warning "non-interactive: skipping claude setup-token; run it manually"
+	fi
+	# Step 4b: sync the secret. Needs CLAUDE_CODE_OAUTH_TOKEN in the environment.
+	if [[ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" && "$CLAUDE_ACTIONS_DRY_RUN" != "yes" ]]; then
+		gh secret set CLAUDE_CODE_OAUTH_TOKEN --body "$CLAUDE_CODE_OAUTH_TOKEN"
+	else
+		log_warning "CLAUDE_CODE_OAUTH_TOKEN secret not synced (token unset or dry run)"
+	fi
+	claude_actions_apply enable
+else
+	claude_actions_apply disable
+fi
+
 # ── Done ──────────────────────────────────────────────────────────────────────
 cat <<-'EOF'
 
@@ -1046,9 +1227,8 @@ cat <<-'EOF'
 	2. Open Claude Code in this repo and run:
 	     /tne:p-cai5-install-process
 
-	   This installs Claude plugins (claude-mem, pyright-lsp, tne),
-	   bootstraps auth, wires memory, and configures LiteLLM/MLflow.
-	   (CCR config, when enabled, lives in install-claude.sh, not here —
-	   it's deprecated by default as of 2026-10-19; see INSTALL_CCR there.)
+	   This installs the Claude binaries, wires memory, and configures LiteLLM/MLflow.
+	   Plugins and settings come from the tne plugin: run claude, add tne-ai/tne-plugins,
+	   install tne, restart.
 
 EOF

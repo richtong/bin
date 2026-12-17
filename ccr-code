@@ -4,7 +4,8 @@
 ## This wraps `ccr code` which proxies Claude Code through claude-code-router
 ## to alternative models (GLM-5, Qwen, DeepSeek, etc.)
 ##
-## DEPRECATED 2026-10-19 — claude-squad (the only caller) is disabled in
-## install-claude.sh. Kept, not removed (r-cai-fleet145-disable-dont-delete).
+## DEPRECATED 2026-10-19 — claude-squad (the only caller) is disabled. Kept, not removed
+## (r-cai-fleet145-disable-dont-delete). The old CCR provider config
+## was dropped (task #201); providers and models now live in llm-cli.yaml.
 echo "ccr-code: DEPRECATED — claude-squad is disabled; this shim has no active caller." >&2
 exec ccr code "$@"

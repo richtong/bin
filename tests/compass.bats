@@ -17,6 +17,9 @@ bats_require_minimum_version 1.5.0
 SCRIPT_DIR="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 COMPASS="$SCRIPT_DIR/compass.sh"
 
+# compass.sh only runs inside a TNE workspace (WS_DIR set); CI has no WS_DIR.
+export WS_DIR="${WS_DIR:-${BATS_TMPDIR:-/tmp}}"
+
 LITELLM_PORT="${LITELLM_PORT:-4000}"
 MLFLOW_PORT="${MLFLOW_PORT:-5001}"
 CLIPROXYAPI_PORT="${CLIPROXYAPI_PORT:-8317}"
