@@ -173,3 +173,11 @@
 **Rationale**: Upstream README verified via GitHub: native Process Tap on 14.4+, BlackHole required on 13-14.3.
 **Alternatives rejected**: Keep eqMac (user directive); gate at 26 (would needlessly install a driver on 14.4-25).
 **Implications**: Third-party tap needs `brew trust` (Homebrew 6); CISO tap review pending. See cpo/cpo10-systemeq-feature-brief.md
+
+## [2026-12-20] — Hand-translate READMEs; keep Veracrypt scripts unused
+
+**Decision**: Hand-translate README to ES/JP/ZH/HI from English `README.md` for now; keep `secrets-*` and `veracrypt-*` scripts but do not use them; drop the zsh-branch `AGENTS.md` rule.
+**Context**: Veracrypt deprecated in favor of 1Password; READMEs needed translations; the short `AGENTS.md` replaced the long `r-bin-workflow-source` rule.
+**Rationale**: Hand translation avoids depending on a doc-gen translator until p-cpo/p-cto are fixed; keeping scripts avoids breaking existing users.
+**Alternatives rejected**: nord-rosetta/automated translation (not needed now); deleting the scripts (user wants them kept).
+**Implications**: Doc-gen README translation step deferred until p-cpo and p-cto are fixed.

@@ -182,3 +182,12 @@ Completed:
 - Merged PR #260 (dependabot urllib3 bump) and PR #264 (TNE-CONTEXT UMB sync + uv.lock regen).
   Blockers: none outstanding.
   Next steps: none pending from this session; repo main is clean and in sync with origin.
+
+## Current Session (2026-12-20)
+
+<!-- session: umb-save-20261220:BECF4AF4 -->
+
+Focus: `bin` repo cleanup: shorter AGENTS.md, Veracrypt deprecation, hand-translated READMEs, stale worktree/branch cleanup.
+Completed: PRs #303, #304, #305 merged; remote zsh branch deleted; main synced; umb `ea78ac1` pushed.
+Blockers: none.
+Next steps: README translation step in doc generation (deferred until p-cpo and p-cto are fixed in another agent).

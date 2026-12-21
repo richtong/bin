@@ -681,3 +681,19 @@
 
 - [2026-12-08] Nord cleanup: verified NordVPN/NordLocker/NordPass casks on macOS via brew; dropped stale install-nordvpn.sh README entry. Proton `-p` branch in install-vpn.sh intentionally kept (user decision). Uncommitted.
 - [2026-12-09] install-sound.sh: SystemEQ (denzam tap, verified v1.5.0) replaces eqMac; BlackHole only on macOS <14.4; README x4 updated; brief in cpo/cpo10-systemeq-feature-brief.md. Uncommitted.
+
+- **2026-12-20** `AGENTS.md` shortened to Install/Use/Change sections; Veracrypt references removed (PR #303)
+- **2026-12-20** Veracrypt marked deprecated in `install.sh` and `README.md`, 1Password preferred; `secrets-*`/`veracrypt-*` scripts kept but unused (PR #304)
+- **2026-12-20** READMEs hand-translated from English into ES/JP/ZH/HI (PR #305, `ce29d48`)
+- **2026-12-20** Cleanup: stale umb worktrees/branches removed; remote `fix/zsh-1password-interactive-guard` deleted (content already in main); `main` fast-forwarded; umb notes `ea78ac1` pushed to `umb/session-20261214-1c33b505` (no PR)
+
+## In Flight (2026-12-20)
+
+- README translation step in doc generation: DEFERRED (TaskList #1), start after p-cpo and p-cto fixes
+- umb/save-20261220 PR: needs tne-ops approval and cto-dev11-merge-pr.sh merge
+- umb/session-20261214-1c33b505: pushed (ea78ac1), no PR
+- umb/session-20261209-7098e77e: local-only branch
+
+## Known Issues (2026-12-20)
+
+- Resolved: scripts/cai-umb-write.py now exists; the older "not yet created" note is stale
