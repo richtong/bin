@@ -163,9 +163,13 @@ fi
 log_verbose "Install Mac specific downloads"
 
 # darktable: Homebrew disabled the cask 2026-09-01 (fails Gatekeeper), so install the
-# upstream dmg and clear quarantine via mac_dmg_install (lib-mac.sh)
-if [[ $(uname -m) == arm64 ]]; then DARKTABLE_ARCH=arm64; else DARKTABLE_ARCH=x86_64; fi
-mac_dmg_install darktable "https://github.com/darktable-org/darktable/releases/download/release-$DARKTABLE_VERSION/darktable-$DARKTABLE_VERSION-$DARKTABLE_ARCH.dmg"
+# upstream dmg via mac_dmg_install (lib-mac.sh). -g clears quarantine and ad-hoc signs
+# because the build is not notarized. Upstream only publishes an arm64 dmg.
+if [[ $(uname -m) == arm64 ]]; then
+	mac_dmg_install -g darktable "https://github.com/darktable-org/darktable/releases/download/release-$DARKTABLE_VERSION/darktable-$DARKTABLE_VERSION-arm64.dmg"
+else
+	log_warning "darktable has no x86_64 dmg upstream, skipping"
+fi
 
 if [[ -v DXO_VERSION ]]; then
 	log_verbose "install DXO from $DXO_URL"
