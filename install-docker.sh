@@ -175,13 +175,8 @@ if in_os mac; then
 	util_press_key
 
 	if ! command -v docker >/dev/null || ! vergte "$(version_extract "$(docker -v)")" "$version_needed"; then
-		log_verbose the installation failed using brew so try the curl
-		# Note this no longer uninstalls from macports as we do not use it
-		# log_verbose uninstall MacPorts versions if they are present
-		# package_uninstall docker-machine docker-compose docker
-		log_verbose install direction from docker.com
-		download_url_open "https://download.docker.com/mac/stable/Docker.dmg"
-		find_in_volume_copy_then_detach Docker.app
+		log_error "docker-desktop cask did not give docker >= $version_needed, there is no dmg fallback (brew only)"
+		exit 1
 	fi
 	#log_warning "this installs Docker for Mac but if you have an old Mac run"
 	#log_warning "run $WS_DIR/bin/install-docker-toolbox.sh"
@@ -207,8 +202,7 @@ else
 		curl -fsSL https://download.docker.com/linux/debian/gpg | sudo apt-key add
 		# need |& because stderr warns not to pipe output
 		# need the asterisks because spaces vary in the string
-		if ! apt-key list 0EBFCD88 |&
-			grep -q '9DC8 *5822 *9FC7 *DD38 *854A *E2D8 *8D81 *803C *0EBF *CD88'; then
+		if ! grep -q '9DC8 *5822 *9FC7 *DD38 *854A *E2D8 *8D81 *803C *0EBF *CD88' < <(apt-key list 0EBFCD88 2>&1); then
 			log_error 2 "bad apt-key fingerprint"
 		fi
 		repository_install "deb [arch=amd64] https://download.docker.com/linux/debian $(lsb_release -cs) stable"
@@ -323,7 +317,7 @@ fi
 
 # if there is buildx set it make sure logs do not get truncated
 # https://github.com/docker/buildx/issues/484
-if docker buildx &>/dev/null && ! docker buildx ls | grep -q docker-buildx; then
+if docker buildx &>/dev/null && ! grep -q docker-buildx < <(docker buildx ls); then
 	log_verbose "Find and create dedicated docker buildx with large log size"
 	docker buildx create --name docker-buildx --use \
 		--driver-opt \
