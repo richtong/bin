@@ -173,3 +173,11 @@
 **Rationale**: Upstream README verified via GitHub: native Process Tap on 14.4+, BlackHole required on 13-14.3.
 **Alternatives rejected**: Keep eqMac (user directive); gate at 26 (would needlessly install a driver on 14.4-25).
 **Implications**: Third-party tap needs `brew trust` (Homebrew 6); CISO tap review pending. See cpo/cpo10-systemeq-feature-brief.md
+
+## [2026-12-14] — Constructors/factories optional per department
+
+**Decision**: Slot 0 (constructor) is optional; slots 1-3 mandatory. Model fleet on Python/Smalltalk/CLOS runtime classes; do not adopt C++ mandatory constructors.
+**Context**: p-photo-darktable design; user noted constructors only matter when something sits below the class.
+**Rationale**: Fleet creates classes at runtime; Rust treats constructors as optional capability; Java named static factories suit slot 0; ABC refuses instantiation of abstract classes.
+**Alternatives rejected**: C++ mandatory/virtual-style constructors.
+**Implications**: Update r-cai-fleet111 and p-cai-dept0 (CONSTRUCTOR=auto|true|false); doctor refuses to run abstract p-photo.

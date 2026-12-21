@@ -681,3 +681,6 @@
 
 - [2026-12-08] Nord cleanup: verified NordVPN/NordLocker/NordPass casks on macOS via brew; dropped stale install-nordvpn.sh README entry. Proton `-p` branch in install-vpn.sh intentionally kept (user decision). Uncommitted.
 - [2026-12-09] install-sound.sh: SystemEQ (denzam tap, verified v1.5.0) replaces eqMac; BlackHole only on macOS <14.4; README x4 updated; brief in cpo/cpo10-systemeq-feature-brief.md. Uncommitted.
+
+- **2026-12-14** Researched OO class/factory/instance across 6 languages (p-cko1 -> p-cko7); cached to TNE-DATA software-engineering/class-vs-factory-vs-instance-in-c-and-rust/overview. Recommendation: Python/Smalltalk/CLOS runtime-class model with optional constructor (Rust Default-style), named static factory (Java), ABC-style declared abstractness.
+- 2026-12-14: Wrote and ran Python demo of fleet OO model (fleet_oo_demo.py, scratchpad).

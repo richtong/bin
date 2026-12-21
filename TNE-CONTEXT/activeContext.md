@@ -182,3 +182,17 @@ Completed:
 - Merged PR #260 (dependabot urllib3 bump) and PR #264 (TNE-CONTEXT UMB sync + uv.lock regen).
   Blockers: none outstanding.
   Next steps: none pending from this session; repo main is clean and in sync with origin.
+
+## Current Session (2026-12-14)
+
+<!-- session: oo-class-model:22f2b63b -->
+
+**Focus:** Fleet OO model (factory → department → abstract → concrete → instance) for a darktable department; constructors optional.
+
+**Completed:**
+
+- Research cached in TNE-DATA: software-engineering/class-vs-factory-vs-instance-in-c-and-rust/overview
+- Recommendation: Python/Smalltalk runtime-class model, optional slot 0, ABC-style abstractness
+- Python demo written and run: scratchpad/fleet_oo_demo.py (abstract refusal, runtime class via slot 0, concrete without slot 0)
+
+**Open:** constructor-optional edits to r-cai-fleet111 and p-cai-dept0 (need tne-plugins checkout path); verify hierarchy vs d-cai-ood1-object-classes; final slug p-cio-photo-darktable.
