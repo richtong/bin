@@ -1,0 +1,59 @@
+{
+  "gaps": [
+    "Go/Swift composition and composition-over-inheritance not covered",
+    "Python __new__ vs __init__ and __init_subclass__ registries not covered",
+    "Official Rust Reference page on dyn compatibility not returned"
+  ],
+  "key_concepts": [
+    "C++: abstract = >=1 pure virtual; cannot instantiate; constructors cannot be virtual; Factory Method / clone() simulate virtual construction; private ctor + friend factory",
+    "Rust: trait = abstract interface, struct = concrete, value = instance; new() is convention; Default is the only abstractable constructor; builder for many-optional-field types; dyn Trait = opt-in vtable dispatch, needs dyn compatibility (formerly object safety)",
+    "Python: type is the metaclass; custom metaclass = class factory; ABC/ABCMeta refuse instantiation of abstract classes; register() makes virtual subclasses",
+    "Smalltalk/CLOS: classes are runtime objects, new is a class-side message, CLOS ensure-class via MOP; Simula/C++ classes are not runtime objects",
+    "Java: static factory methods are named, can return subtypes, can cache (Effective Java Item 1)"
+  ],
+  "metadata": {
+    "caller": "p-cko1-route",
+    "depth": "standard",
+    "domain": "software-engineering",
+    "focus": "overview",
+    "researched_at": "2026-12-14",
+    "source": "research",
+    "topic": "class vs factory vs instance in C++ and Rust",
+    "topic_slug": "class-vs-factory-vs-instance-in-cpp-and-rust"
+  },
+  "sources": [
+    {
+      "title": "C++ Common Knowledge Item 33: Manufacturing Abstract Bases",
+      "url": "https://oreilly.com/library/view/c-common-knowledge/0321321928/ch33.html"
+    },
+    {
+      "title": "Abstract Factory in C++",
+      "url": "https://sourcemaking.com/design_patterns/abstract_factory/cpp/2"
+    },
+    {
+      "title": "Dynamic Instantiation in C++ (Prototype)",
+      "url": "https://www.cs.sjsu.edu/~pearce/modules/lectures/oop/types/reflection/prototype.htm"
+    },
+    {
+      "title": "Rust patterns: constructors",
+      "url": "https://rust-unofficial.github.io/patterns/idioms/ctor.html"
+    },
+    {
+      "title": "Rust patterns: Default trait",
+      "url": "https://rust-unofficial.github.io/patterns/idioms/default.html"
+    },
+    {
+      "title": "Effective Rust Item 7: builders",
+      "url": "https://www.lurklurk.org/effective-rust/builders.html"
+    },
+    {
+      "title": "Python Metaclasses and Metaprogramming",
+      "url": "https://realpython.com/python-metaclasses/"
+    },
+    {
+      "title": "Metaclass",
+      "url": "https://en.wikipedia.org/wiki/Metaclass"
+    }
+  ],
+  "summary": "C++, Rust, Python, Smalltalk, CLOS and Java all separate factory, class and instance, but place the constructor differently. C++: pure virtual makes a class abstract; constructors cannot be virtual, so polymorphic creation uses a static factory method; private constructors force callers through the factory. Rust: no constructors or inheritance; struct = concrete, trait = abstract interface, new() is a naming convention, Default is the one abstractable default constructor, builders cover complex construction; generics are static dispatch, dyn Trait is opt-in dynamic dispatch and requires dyn compatibility (no Self returns, no generics, no self-less methods unless where Self: Sized). Python: classes are objects; type is the metaclass; ABC uses ABCMeta and refuses to instantiate classes with unimplemented abstractmethods (TypeError); register() virtual subclasses are exempt. Smalltalk/CLOS/Ruby: classes are runtime objects and new is a class-side message; CLOS builds classes via the Metaobject Protocol. Java (Effective Java Item 1): named static factories can return any subtype, cache, and need not create new objects. Recommendation: fleet creates classes at runtime, so model on Python/Smalltalk/CLOS (explicit class-of-classes layer), with Rust-style optional constructor-as-capability, Java-style named static factory for slot 0, and ABC-style declared abstractness refused at instantiation. Do not adopt C++ mandatory constructors."
+}

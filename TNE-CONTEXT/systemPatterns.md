@@ -835,3 +835,53 @@ Do not run a standalone `cto-dev21-build-stamp` commit after `cto-dev11` squash-
   Dedicated git push --delete for 5 superseded branches backgrounded as task b6kyet34n without result
 - _(discovery | 2026-10-06)_ **Remote branches for 5 superseded worktrees still exist on origin**
   Background task deleted local branches but remote deletion failed or was skipped
+
+<!-- delta merge @ 2026-12-22 02:18 UTC -->
+
+- _(discovery | 2026-12-22)_ **Fleet naming and visibility rules for ports-adapters and s-gws manifest**
+  Read the r-cai-arch-ports-adapters, r-cai-arch125-visibility-callability rules and the s-gws service manifest to confirm skill naming and location conventions.
+- _(discovery | 2026-12-21)_ **Skill rules use s-<system>, s-{dept}-endp\*, and s-{dept}-{clse}{nn}-{slug} naming; no s-{scope} pattern exists**
+  Grep across r-cai-arch skills found no literal s-{scope}, s-{dept}, or s-{role} template in SKILL.md files, only s-{dept}-endp\* and s-{dept}-{clse4}{nn}-{slug}.
+- _(discovery | 2026-12-21)_ **r-cto-dev205 fixture scoring: classifier and drift-check pass, patch-review fails on ACCEPT/REJECT outcome labels**
+  Scored three r-cto-dev205-claude-permissions fixtures by running the SKILL.md rule against each task via claude -p; two passed fully, one missed two expected tokens.
+- _(discovery | 2026-12-21)_ **git fetch origin main failing with SSH agent signing refusal**
+  Fetch from tne-plugins origin failed because the SSH agent refused to sign the ED25519 key, while gh auth itself is valid.
+- _(discovery | 2026-12-21)_ **PR #6585 merged after rebase-race retry loop**
+  Auto-merge-queued PR 6585 was retried through a rebase race and merged at 20:25:35Z; retry loop behavior is expected.
+- _(discovery | 2026-12-21)_ **PR 6584 merged after one lease-protected rebase push of drop-prepush-autofix branch**
+  The bounded rebase-and-wait loop finished on attempt 1 with the branch pushed at 03fbfa9b78, and gh confirms the PR is MERGED.
+- _(discovery | 2026-12-21)_ **Patch-review fixture expects R4 (bare -f on -C variant) to be accepted, contradicting new no-bare-force policy**
+  The patch-review eval fixture still marks the git -C feat/\* -f allow rule as ACCEPT, which conflicts with the rule banning bare -f.
+- _(discovery | 2026-12-21)_ **Bare -f permission rules still present in install.sh and three test fixtures after SKILL edits**
+  Patched SKILL.semcomp.md to match SKILL.md, but git grep shows bare feat/\* -f allow rules remain in install.sh and tests.
+- _(discovery | 2026-12-21)_ **Pre-push autofix hook missing from cai-run4 worktree promotion; permission rule drift check proposed**
+  Creating edit/r-dev205-no-force worktree warned that cai-run4-pre-push-autofix.sh is absent, and the rule documents five permission-scoping requirements.
+- _(discovery | 2026-12-21)_ **Force-push is soft_deny in classifier; TNE rule requires pre-authorizing it in install-claude.sh**
+  The r-cto-dev205 skill documents why cto merge flows block git push --force and the canonical allow-list fix.
+- _(discovery | 2026-12-21)_ **PRs 6584 and 6585 both BLOCKED after force pushes**
+  Merge state check shows both PRs open and blocked; PR 6584 has squash auto-merge enabled, PR 6585 does not.
+- _(discovery | 2026-12-21)_ **Force-with-lease push to PR 6585 branch succeeded**
+  Force-pushed the fix-ethos7-fixtures branch with --force-with-lease, moving the remote tip from a26c6236c8 to 5bd6263fb9.
+- _(discovery | 2026-12-21)_ **PR #6587 auto-merge enabled but blocked: BEHIND main, one require-tool-merge run failed before a later run passed**
+  Status check shows PR OPEN with auto-merge armed, required checks mostly green, and a duplicate require-tool-merge check with mixed results.
+- _(discovery | 2026-12-21)_ **Force-with-lease push to PR 6584 branch succeeded after rebase**
+  Force-pushed the drop-prepush-autofix branch with --force-with-lease, overwriting the remote branch tip from 344b1c0922 to 248f054f60.
+- _(discovery | 2026-12-21)_ **Ethos index rebuild script fails on missing yaml module**
+  rebuild-ethos-index.py in the fleet111-drop-o-slot worktree could not run because the Python yaml module is not installed in the current interpreter.
+- _(discovery | 2026-12-21)_ **fleet111 rule still has o-{role} in the slot table, Principle XI, and check C-DS**
+  Grep of the drop-o-slot worktree shows the body of the fleet111 rule still carries the eight-slot framing and the conditional object-system material, so the file is not yet consistent.
+- _(discovery | 2026-12-21)_ **o-{role} object-system slot is referenced across the fleet's SKILL.md files and compliance checks**
+  Grep of the fleet111 rule and its dependents shows Principle XI and the conditional o-{role} slot are cited by several skills, so removing the slot has wider impact.
+- _(discovery | 2026-12-21)_ **fleet111 dept-standard-slots rule defines eight reserved slots with o-{role} as conditional**
+  Worktree created from origin/main; the SKILL.md rule governs reserved slot numbering and when the o-{role} object system slot is scaffolded.
+- _(discovery | 2026-12-21)_ **SSH agent has no loaded identities; git fetch from origin falls back to HTTPS**
+  Retrying the tne-plugins fetch showed the ssh-agent had no keys loaded, so the HTTPS remote URL was used to update origin/main.
+- _(discovery | 2026-12-21)_ **SKILL.semcomp.md still carries the conditional o-{role} rule after the SKILL.md edit**
+  Verification after editing p-cai-dept0-create-department SKILL.md found the semcomp companion file and fixtures still describe the conditional object slot.
+- _(discovery | 2026-12-21)_ **Remaining o-{role} references in create-department skill still pending removal**
+  After deleting the o-{role} template, grep shows the description, options table, file table, Step 5 validation, and step checklist still reference the conditional object-system slot.
+
+<!-- delta merge @ 2026-12-22 22:02 UTC -->
+
+- _(discovery | 2026-12-22)_ **p-cto-dev2-edit-and-pr execution spec documents bulk mode and rename operation**
+  Skill execution doc describes BULK_MANIFEST batch processing, rename operation gates, and plugin-gate tiers for skill edits.

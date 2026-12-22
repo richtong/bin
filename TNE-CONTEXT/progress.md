@@ -681,3 +681,122 @@
 
 - [2026-12-08] Nord cleanup: verified NordVPN/NordLocker/NordPass casks on macOS via brew; dropped stale install-nordvpn.sh README entry. Proton `-p` branch in install-vpn.sh intentionally kept (user decision). Uncommitted.
 - [2026-12-09] install-sound.sh: SystemEQ (denzam tap, verified v1.5.0) replaces eqMac; BlackHole only on macOS <14.4; README x4 updated; brief in cpo/cpo10-systemeq-feature-brief.md. Uncommitted.
+
+- **2026-12-14** Researched OO class/factory/instance across 6 languages (p-cko1 -> p-cko7); cached to TNE-DATA software-engineering/class-vs-factory-vs-instance-in-c-and-rust/overview. Recommendation: Python/Smalltalk/CLOS runtime-class model with optional constructor (Rust Default-style), named static factory (Java), ABC-style declared abstractness.
+- 2026-12-14: Wrote and ran Python demo of fleet OO model (fleet_oo_demo.py, scratchpad).
+
+<!-- delta merge @ 2026-12-22 02:18 UTC -->
+
+- _(change | 2026-12-21)_ **Four tne-plugins PRs merged and post-merge state recorded to UMB progress, decision log, and active context**
+  Wrote the progress, decision-log, and session-block entries for the merged PRs #6523, #6584, #6585 and #6588 to the TNE-CONTEXT UMB files.
+- _(change | 2026-12-21)_ **Pulled tne-plugins main and cleaned up r-dev205 teardown**
+  Fast-forwarded the plugin repo and marketplace clone, ran the cto-dev11 teardown for the r-dev205 worktree, and confirmed no leftover worktree or branch remains.
+- _(change | 2026-12-21)_ **Synced tne plugin marketplace and updated tne plugin with o-{role} slot removal fixes**
+  Fast-forwarded the tne-plugins marketplace to origin/main and updated the tne plugin, which now stops writing the o-{role} object-system slot in dept0 and fleet111.
+- _(change | 2026-12-21)_ **Launched background rebase, auto-merge, and retry loop for PR 6588**
+  Started a backgrounded script that rebases the r-dev205-no-force branch onto origin/main, queues PR 6588 for squash merge, and retries up to 5 times on main movement.
+- _(change | 2026-12-21)_ **PR #6586 merged to tne-plugins and its feature branch cleaned up**
+  Squash-merge workflow finished: branch deleted locally and remotely, worktree removed, PR verified as merged.
+- _(feature | 2026-12-21)_ **PR #6588 opened to ban bare force and require rebase-first retries**
+  Branch edit/r-dev205-no-force-20261221 pushed and PR created in tne-plugins with the permissions rule change.
+- _(change | 2026-12-21)_ **Committed ban on bare force and rebase-first retry rule for r-cto-dev205**
+  Commit 1c6d2d36d9 removes pre-authorized -f push rules and adds rebase-first bounded-retry principles, with fixtures updated.
+- _(change | 2026-12-21)_ **Bare --force banned in r-cto-dev205-claude-permissions skill; lease-protected force-push and rebase-retry rule added**
+  Permissions skill now pre-authorizes only --force-with-lease on feature branches and documents bounded rebase retries when branches go BEHIND.
+- _(change | 2026-12-21)_ **install.sh now pre-authorizes only lease-protected force-push; bare -f rules removed**
+  Removed the feat/\* -f allow entry from REQUIRED_PERMISSIONS in install.sh and renumbered the SKILL.semcomp.md rule to 7; syntax check passed.
+- _(change | 2026-12-21)_ **PR #6587 merged; fleet111 worktree and branch torn down**
+  Teardown removed the worktree and local/remote branch edit/fleet111-drop-o-slot-20261221 after the PR merged.
+- _(change | 2026-12-21)_ **PR #6587 branch updated against main; PR now reports MERGED with unknown merge state**
+  Ran gh pr update-branch on PR #6587, waited 90 seconds, then the PR state read back as MERGED.
+- _(change | 2026-12-21)_ **PR #6587 squash-merge attempted; auto-merge queued but merge not yet complete**
+  Rebase-before-merge found no conflicts; pre-commit and require-tool-merge passed, but PR still unmerged after 120s polling.
+- _(change | 2026-12-21)_ **Pushed fleet111 drop-o-slot branch to origin**
+  Feature branch edit/fleet111-drop-o-slot-20261221 published to tne-ai/tne-plugins as a new remote branch with upstream tracking set.
+- _(feature | 2026-12-21)_ **Committed removal of o-{role} object-system slot from fleet111**
+  Committed commit 5aef567d88 in the fleet111-drop-o-slot worktree dropping the o-{role} slot, reducing reserved slots to seven, and regenerating the ethos index.
+- _(change | 2026-12-21)_ **Regenerated ethos index after o-slot removal**
+  Ran rebuild-ethos-index.py with pyyaml via uv, regenerating d-cpo75-ethos-index.yaml so the o-{role} slot references are dropped from the index.
+- _(change | 2026-12-21)_ **Dropped o-{role} reference from persona schema prefix section**
+  Rewrote the Persona prefix/naming paragraph in d-cai-persona1-schema SKILL.md to compare only against Department and Application without citing o-{role}.
+- _(change | 2026-12-21)_ **Removed Object system row from fleet111 dept standard slots table**
+  Deleted the o-{role} Object system row from the slot table in r-cai-fleet111-dept-standard-slots SKILL.md.
+- _(change | 2026-12-21)_ **Renamed fleet111 dept standard slots section heading from Eight to Seven**
+  Changed the "The Eight Slots" heading in r-cai-fleet111-dept-standard-slots SKILL.md to "The Seven Slots" to match the dropped o-{role} slot.
+- _(change | 2026-12-21)_ **Reduced fleet111 dept standard slots from eight to seven reserved numbers**
+  Updated the r-cai-fleet111-dept-standard-slots SKILL.md so conformance is checked against seven reserved slot numbers instead of eight including o-{role}.
+- _(change | 2026-12-21)_ **Removed conditional o-{role} object-system section from fleet111 dept-standard-slots skill**
+  Deleted Principle XI (Object System Slot Is Conditional) from the r-cai-fleet111-dept-standard-slots SKILL.md in the fleet111-drop-o-slot worktree.
+- _(change | 2026-12-21)_ **fleet111 aphorism reduced from eight words to seven, dropping "own"**
+  Updated the fleet111 SKILL.md aphorism line so it lists seven verbs matching the seven remaining reserved slots, removing the "own" verb tied to o-{role}.
+- _(change | 2026-12-21)_ **fleet111 rule description no longer names o- prefix as a valid skill prefix**
+  Trimmed the trailing use-when clause in the fleet111 SKILL.md description so new skill naming covers only p-, w-, and r- prefixes.
+- _(change | 2026-12-21)_ **fleet111 rule description changed from eight to seven reserved slots**
+  Edited the description frontmatter of the fleet111 dept-standard-slots SKILL.md in the drop-o-slot worktree to say seven reserved skill slots per department.
+- _(change | 2026-12-21)_ **Posted PASS code-review comments on tne-plugins PRs 6584 and 6585**
+  Two PRs reviewed and marked PASS with one LOW finding each; comments posted via gh CLI without merging.
+- _(change | 2026-12-21)_ **Opened PR for dept0 constructor o-slot removal**
+  Pull request for branch edit/dept0-drop-o-slot-20261221 against main was submitted to tne-ai/tne-plugins; the PR body notes Principle XI and other o-{role} references still need follow-up.
+- _(change | 2026-12-21)_ **Committed and pushed dept0 constructor change dropping o-{role} slot**
+  Commit caf87c5d00 on branch edit/dept0-drop-o-slot-20261221 stops the department constructor from writing the o-{role} slot, leaving seven mandatory slots.
+- _(change | 2026-12-21)_ **Removed o-slot scaffolding from p-cai-dept0-create-department skill; cleanup verified and pre-commit passed**
+  Department constructor no longer scaffolds the o-{role} object slot, since the CIO-photo department is its own boundary and cross-department work goes through the new design.
+- _(change | 2026-12-21)_ **Fixture rewritten to assert departments write only the seven slots**
+  The renamed create-department fixture now checks that no o-{role} or SCAFFOLD_O_SLOT artifact appears, even when the registry carries artifact types.
+- _(change | 2026-12-21)_ **Removed obsolete create-department fixture and renamed the routing fixture**
+  Deleted the an-explicit-yes fixture and renamed the routing-department fixture to reflect that departments write only the seven slots.
+- _(change | 2026-12-21)_ **Department scaffold SOP no longer writes o-{role} object slot**
+  The p-cai-dept0-create-department SKILL.semcomp.md was edited to drop the optional o-{role} slot, since the department is its own boundary.
+- _(change | 2026-12-21)_ **Removed Principle XI aggregate-root test step from p-cai-dept0 Execution preamble**
+  Step (6) of the preamble, which set SCAFFOLD_O_SLOT from domain-object ownership, was deleted, completing removal of the o-{role} slot logic from the department constructor.
+- _(change | 2026-12-21)_ **Removed o-{role} references from Step 6 report section of p-cai-dept0 create-department SKILL**
+  The Step 6 summary and next-steps guidance no longer mention the o-{role} aggregate-root test or populating Aggregate Roots.
+- _(change | 2026-12-21)_ **Removed o-{role} object slot from p-cai-dept0 create-department SKILL.semcomp template**
+  The o-{role} aggregate-root slot bullet and its Aggregate Roots table were deleted from the department constructor's slot list, since the department is its own boundary.
+- _(change | 2026-12-21)_ **SKILL.semcomp.md Outputs section: removed o-{role} from generated slot list**
+  The compressed companion for p-cai-dept0-create-department no longer lists o-{role}/SKILL.md among the outputs the constructor generates.
+- _(change | 2026-12-21)_ **SKILL.semcomp.md Inputs section: removed OWNS_DOMAIN_OBJECTS input**
+  The compressed companion for p-cai-dept0-create-department no longer lists the OWNS_DOMAIN_OBJECTS auto/yes/no input, consistent with dropping the conditional o-{role} slot.
+- _(change | 2026-12-21)_ **SKILL.semcomp.md role description updated to drop conditional o-{role} slot**
+  The compressed semantic companion for p-cai-dept0-create-department now states the constructor writes no o-{role} object slot, matching the SKILL.md edit.
+- _(change | 2026-12-21)_ **p-cai-dept0-create-department skill: removed conditional o-{role} object slot from department creation spec**
+  Department 0 creation skill no longer writes an o-{role} object slot; cross-department data is handled separately from the department boundary.
+- _(change | 2026-12-21)_ **Slot-count check in create-department now asserts no o-{role} is written**
+  The validation row that expected o-{role} present iff SCAFFOLD_O_SLOT=true was changed to require that no o-{role} is written.
+- _(change | 2026-12-21)_ **Step 2 write instruction in create-department no longer writes o-{role} conditionally**
+  The phrase that wrote o-{role}/SKILL.md when SCAFFOLD_O_SLOT=true was removed, leaving only the seven mandatory slot writes.
+- _(change | 2026-12-21)_ **Removed aggregate-root test step (Step 6 of 4-step workflow) from create-department checklist**
+  The checklist row that set SCAFFOLD_O_SLOT via the Principle XI aggregate-root inference was deleted from SKILL.md.
+- _(change | 2026-12-21)_ **Removed o-{role} populate follow-up bullet from create-department post-run summary**
+  The instruction to populate the Aggregate Roots table for a scaffolded o-{role} was deleted from the skill's next-steps output.
+- _(change | 2026-12-21)_ **Removed o-{role} aggregate-root test lines from create-department summary output**
+  The PASSED/SKIPPED o-{role} result lines were deleted from the skill's post-run slot summary, consistent with dropping the object-system slot.
+- _(change | 2026-12-21)_ **Removed o-{role} SKILL.md from create-department output file table**
+  The conditional object-system stub row was deleted from the skill's output files table, consistent with dropping the o-{role} slot.
+- _(change | 2026-12-21)_ **Removed OWNS_DOMAIN_OBJECTS input parameter from create-department skill**
+  The OWNS_DOMAIN_OBJECTS row (auto/yes/no controlling the o-{role} slot) was deleted from the skill's input parameters table.
+- _(change | 2026-12-21)_ **Removed o-{role} object system scaffold section from create-department skill**
+  The conditional o-{role} SKILL.md template (aggregate roots, repository contracts) was deleted from p-cai-dept0-create-department, following the decision that departments write no object-system slot.
+
+- [2026-12-22] Task #3 reduced to one open item (t- implements in r-cai-arch-worktree-acl-exemption). The pre-push autofix hook is gone (PR 6584). The stale semcomp hash is moot, semcomp is deprecated.
+- [2026-12-22] Verified the t- to c- mapping (20 t- skills): 9 clean moves, 1 social-policy match, 1 new c- needed (c-cio-social-prot01), 3 orphan app-refactor tests to delete. Design record opened as tne-plugins PR 6600 (docs only, not merged). Task #16 tracks the conversion.
+
+<!-- delta merge @ 2026-12-22 22:02 UTC -->
+
+- _(change | 2026-12-22)_ **Opened docs-only PR for t-to-c skill conversion design record**
+  Pushed the mapping design doc to a new branch on tne-plugins and opened a PR marked not-for-merge pending review.
+- _(change | 2026-12-22)_ **T-to-C skill conversion design record committed and pushed to tne-plugins**
+  Design-only commit mapping 20 t-_ test skills to c-_ contracts; no skill files changed.
+- _(change | 2026-12-22)_ **Created t-to-c-design worktree on edit branch and seeded t-to-c-mapping.md**
+  Added a git worktree from origin/main for the T-to-C conversion design and copied the mapping doc into it.
+- _(change | 2026-12-22)_ **Session goal set: clean up small issues, then build the OO department**
+  A TaskList goal was created defining a two-phase plan with explicit merge and git safety rules.
+
+- **2026-12-14** Researched OO class/factory/instance across 6 languages (p-cko1 -> p-cko7); cached to TNE-DATA software-engineering/class-vs-factory-vs-instance-in-c-and-rust/overview. Recommendation: Python/Smalltalk/CLOS runtime-class model with optional constructor (Rust Default-style), named static factory (Java), ABC-style declared abstractness.
+- 2026-12-14: Wrote and ran Python demo of fleet OO model (fleet_oo_demo.py, scratchpad).
+
+- **2026-12-21** tne-plugins PR #6523 merged: dropped r-cai-fleet145-disable-dont-delete, t- implements lists, redirect-stub exception, orphan skill cio-crm-classify-project-creation; no tombstones.
+- **2026-12-21** tne-plugins PR #6584 merged: dropped cai-run4 pre-push autofix hook (script, promote step 6, README).
+- **2026-12-21** tne-plugins PR #6585 merged: replaced two stale p-cai-ethos7-rule-nav fixtures with tier-based ones (scored 4/4 and 3/3 before merge).
+- **2026-12-21** tne-plugins PR #6588 merged: r-cto-dev205 bans bare --force/-f (only --force-with-lease=<branch>), adds rebase-first bounded-retry principle; install.sh and 3 fixtures updated. patch-review fixture scored 0/2 (model wrote ACCEPT=1+4 without R prefix; verdicts right).
+- **2026-12-21** Post-merge: main and marketplace clone at 7df9f374; three worktrees torn down. Remaining post-merge steps (verify, graph sync, ktap, docs, ethos7 re-run, reload) are open.

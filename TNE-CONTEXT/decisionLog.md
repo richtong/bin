@@ -173,3 +173,58 @@
 **Rationale**: Upstream README verified via GitHub: native Process Tap on 14.4+, BlackHole required on 13-14.3.
 **Alternatives rejected**: Keep eqMac (user directive); gate at 26 (would needlessly install a driver on 14.4-25).
 **Implications**: Third-party tap needs `brew trust` (Homebrew 6); CISO tap review pending. See cpo/cpo10-systemeq-feature-brief.md
+
+## [2026-12-14] — Constructors/factories optional per department
+
+**Decision**: Slot 0 (constructor) is optional; slots 1-3 mandatory. Model fleet on Python/Smalltalk/CLOS runtime classes; do not adopt C++ mandatory constructors.
+**Context**: p-photo-darktable design; user noted constructors only matter when something sits below the class.
+**Rationale**: Fleet creates classes at runtime; Rust treats constructors as optional capability; Java named static factories suit slot 0; ABC refuses instantiation of abstract classes.
+**Alternatives rejected**: C++ mandatory/virtual-style constructors.
+**Implications**: Update r-cai-fleet111 and p-cai-dept0 (CONSTRUCTOR=auto|true|false); doctor refuses to run abstract p-photo.
+
+<!-- delta merge @ 2026-12-22 02:18 UTC -->
+
+- _(decision | 2026-12-21)_ **PR 6585 queued for squash merge with the same bounded rebase-and-retry loop used for PR 6584**
+  Launched a background loop that rebases the fix-ethos7-fixtures branch, runs the cto-dev11 squash-merge script, and retries lease-protected pushes up to five times.
+- _(decision | 2026-12-21)_ **Permission rule bans bare --force and -f; allows only lease-protected force-push with bounded rebase retries**
+  Edited r-cto-dev205 SKILL.md to drop bare -f allow rules and add rules 5 and 6 covering --force-with-lease and rebase race handling.
+- _(decision | 2026-12-21)_ **Rebase-and-wait loop for PR 6584 uses force-with-lease on drop-prepush-autofix branch**
+  Background loop repeatedly rebases onto origin/main, force-pushes with lease, and polls until PR merges or 5 attempts exhaust.
+- _(decision | 2026-12-21)_ **Opened PR #6587 to drop the o-{role} object-system slot**
+  PR #6587 on tne-ai/tne-plugins removes the conditional o-{role} slot from r-cai-fleet111 and regenerates the ethos index; left unmerged.
+- _(decision | 2026-12-21)_ **fleet111 rule drops the o-{role} slot from the reserved slot description**
+  Rewrote the description's slot list to remove o-{role} and state that a department is its own boundary with no object-system slot, pointing cross-department concerns to a- skills.
+- _(decision | 2026-12-21)_ **Dept0 create-department skill no longer generates an o-{role} object slot**
+  Departments are their own boundary; cross-department concerns belong to a- skills, so the conditional eighth o-{role} slot was removed.
+
+## [2026-12-21] — OO class model is a top-priority fleet-wide track
+
+**Decision**: The OO class model (factory, abstract class, concrete class, optional constructor, object-class registry) is raised to high priority and treated as fleet-wide, not as a darktable prerequisite. Tasks 5, 6 and 7 are promoted.
+**Context**: The user said the oo-class work is how we think about objects overall and is high priority to fix.
+**Rationale**: Every department and object class depends on it; darktable is only the first consumer.
+**Alternatives rejected**: Keeping it as deferred darktable scaffolding.
+**Implications**: oo-class-model/ is kept in TNE-CONTEXT as the design record; it comes ahead of the darktable scaffold (task 8).
+
+## [2026-12-22] — Test code lives in the c-\* skill; drop implements: lists
+
+**Decision**: convert the 20 t-_ test skills into c-_ contracts. Fixtures move into c-_/tests/fixtures/ and runtime_contract.tests points at the c-_ skill's own tests/ folder. The ~2,094 implements: lists are deleted, with no tombstones.
+**Context**: t- skills hold only fixtures (assertions run from scripts/tests/_.py). The implements: lists repeat three fleet-wide invariants that the c-_ contracts already enforce. c-cai-invr01 is circular (it cites its own t- test).
+**Rationale**: one owner per contract; removes about 2,000 duplicated frontmatter lines.
+**Alternatives rejected**: keeping t- as the home for tests (user chose c-); regenerating semcomp hashes (semcomp is deprecated).
+**Implications**: implements-coverage tests, the doctor t-coverage check, p-coo-sop10-run-process Step 0c and two prefix rules must be rewritten in the same PR; registry index and cto agent.json regenerate. Tracked as task 16.
+
+## [2026-12-14] — Constructors/factories optional per department
+
+**Decision**: Slot 0 (constructor) is optional; slots 1-3 mandatory. Model fleet on Python/Smalltalk/CLOS runtime classes; do not adopt C++ mandatory constructors.
+**Context**: p-photo-darktable design; user noted constructors only matter when something sits below the class.
+**Rationale**: Fleet creates classes at runtime; Rust treats constructors as optional capability; Java named static factories suit slot 0; ABC refuses instantiation of abstract classes.
+**Alternatives rejected**: C++ mandatory/virtual-style constructors.
+**Implications**: Update r-cai-fleet111 and p-cai-dept0 (CONSTRUCTOR=auto|true|false); doctor refuses to run abstract p-photo.
+
+## [2026-12-21] — Rebase first, force only with a named lease, retry the race
+
+**Decision**: PR branches are updated by `git rebase origin/main` (no merge commit) and pushed with `--force-with-lease=<branch>`; bare `--force`/`-f` is never used. A branch that goes BEHIND while checks run is a normal race with other agents: rebase and push again, up to five times, then stop and report.
+**Context**: #6584/#6585/#6588 went BEHIND repeatedly while CI ran because other agents merge to main constantly.
+**Rationale**: Keeps PR history linear; the lease cannot clobber unseen pushes; bounded retries stop a loop from hiding a real conflict.
+**Alternatives rejected**: Merge origin/main into the branch (adds merge commits); a new r- rule (duplicates r-cto-dev205); banning force-with-lease outright (rebase cannot be pushed without it).
+**Implications**: r-cto-dev205 holds the rule. Allow rules still cover feat/_ not edit/_; r-cto-dev205 should become a liveInput-driven rule that learns from classifier denials (tasks #10, #13). Force-push approval covers rebase pushes to the named PR branch only.
