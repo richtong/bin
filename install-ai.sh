@@ -683,7 +683,7 @@ log_verbose "Graphiti requires full setup for graphrag, mindsdb applications"
 #   "args": [
 #     "-y",
 #     "mcp-remote",
-#     "https://mcp.exa.ai/mcp?exaApiKey=REDACTED-EXA-KEY"
+#     "https://mcp.exa.ai/mcp?exaApiKey=$EXA_API_KEY"
 #   ],
 #   "disabled": false,
 #   "alwaysAllow": [
