@@ -94,6 +94,11 @@ PACKAGE+=(
 
 package_install "${PACKAGE[@]}"
 
+# rumdl: single markdown linter/formatter; replaces markdownlint-cli/cli2, prettier-md, markdown-toc
+# pinned to match lib/rumdl.base.toml and the pre-commit hook (uvx rumdl@0.4.2)
+log_verbose "Installing rumdl 0.4.2"
+uv tool install --force rumdl==0.4.2
+
 # ── Zettlr install ───────────────────────────────────────────────────────────
 # Zettlr: markdown editor — hot-link clicking, Zettelkasten workflows.
 #         https://www.zettlr.com
