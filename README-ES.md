@@ -557,6 +557,7 @@ Instala Docker para Mac.
 ### `install-docker.sh`
 
 Instala Docker, Docker Machine y Docker Compose.
+En macOS usa solo el cask de Homebrew `docker-desktop` (sin alternativa dmg).
 
 ### `install-dorothy.sh`
 
@@ -720,6 +721,7 @@ Un script genérico para instalar paquetes.
 ### `install-pia.sh`
 
 Instala el cliente VPN Private Internet Access.
+En macOS usa solo el cask de Homebrew `private-internet-access` (sin alternativa dmg).
 
 ### `install-post-macos-upgrade.sh`
 

@@ -441,6 +441,7 @@ git-submodule.sh add -u richtong   # fork from richtong org
 ### `install-docker.sh`
 
 安装 Docker、Docker Machine 和 Docker Compose。
+在 macOS 上仅使用 Homebrew cask `docker-desktop`(无 dmg 回退)。
 
 ### `install-dorothy.sh`
 
@@ -599,6 +600,7 @@ git-submodule.sh add -u richtong   # fork from richtong org
 ### `install-pia.sh`
 
 安装 Private Internet Access VPN 客户端。
+在 macOS 上仅使用 Homebrew cask `private-internet-access`(无 dmg 回退)。
 
 ### `install-post-macos-upgrade.sh`
 

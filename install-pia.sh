@@ -58,22 +58,7 @@ DOWNLOAD_DIR=${DOWNLOAD_DIR:-"$WS_DIR/cache"}
 
 if in_os mac; then
 	package_install private-internet-access
-	if [[ ! -e "/Applications/Private Internet Access.app" ]]; then
-		log_verbose no Private Internet Access application found
-		if [[ ! -e "/Volumes/Private Internet Access" ]]; then
-			log_verbose no PIA installer volume found
-			DMG=$(find "$HOME" -name "Downloads/pia-v*-installer-mac.dmg" | head -1)
-			if [[ -z $DMG ]]; then
-				log_verbose no PIA DMG found so download it wait 30 seconds for
-				open "https://www.privateinternetaccess.com/installer/download_installer_osx"
-				sleep 30
-			fi
-			log_verbose got the DMG now mount it
-			hdiutil mount "$DMG"
-		fi
-		log_verbose find the installer in the volume note this installer detaches
-		open "$(find_in_volume "Private Internet Access Installer.app" "Private Internet Access")"
-	fi
+	log_assert "[[ -e \"/Applications/Private Internet Access.app\" ]]" "PIA installed"
 	exit
 fi
 

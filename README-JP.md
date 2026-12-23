@@ -534,6 +534,7 @@ Docker for Mac をインストールします。
 ### `install-docker.sh`
 
 Docker、Docker Machine、Docker Compose をインストールします。
+macOS では Homebrew cask `docker-desktop` のみを使用します (dmg へのフォールバックなし)。
 
 ### `install-dorothy.sh`
 
@@ -696,6 +697,7 @@ Node Version Manager (nvm) をインストールします。 ### `install-packag
 ### `install-pia.sh`
 
 Private Internet Access VPN クライアントをインストールします。
+macOS では Homebrew cask `private-internet-access` のみを使用します (dmg へのフォールバックなし)。
 
 ### `install-post-macos-upgrade.sh`
 

@@ -526,6 +526,7 @@ Docker for Mac इंस्टॉल करती है।
 ### `install-docker.sh`
 
 Docker, Docker Machine और Docker Compose इंस्टॉल करती है।
+macOS पर केवल Homebrew cask `docker-desktop` का उपयोग होता है (dmg विकल्प नहीं)।
 
 ### `install-dorothy.sh`
 
@@ -688,6 +689,7 @@ Node Version Manager (nvm) इंस्टॉल करती है। ### `ins
 ### `install-pia.sh`
 
 Private Internet Access VPN क्लाइंट इंस्टॉल करती है।
+macOS पर केवल Homebrew cask `private-internet-access` का उपयोग होता है (dmg विकल्प नहीं)।
 
 ### `install-post-macos-upgrade.sh`
 

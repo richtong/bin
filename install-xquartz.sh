@@ -11,19 +11,16 @@ set -u && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
 trap 'exit $?' ERR
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
-VERSION="${VERSION:-2.8.1}"
 TEST="${TEST:-false}"
 CONFIG="${CONFIG:-/etc/ssh/sshd_config}"
-DOWNLOAD_URL="${DOWNLOAD_URL:-"https://dl.bintray.com/xquartz/downloads/XQuartz-$VERSION.dmg"}"
 OPTIND=1
-while getopts "hdvr:c:t" opt; do
+while getopts "hdvc:t" opt; do
 	case "$opt" in
 	h)
 		cat <<EOF
 Install XQuartz
 usage: $SCRIPTNAME [ flags ]
 flags: -d debug, -v verbose, -h help
-       -r release to download (default: $VERSION)
        -c location of sshd_config and ssh_config (default: $CONFIG)
 	   -t run tests (default: $TEST)
 EOF
@@ -34,9 +31,6 @@ EOF
 		;;
 	v)
 		export VERBOSE=true
-		;;
-	r)
-		VERSION="$OPTARG"
 		;;
 	c)
 		CONFIG="$OPTARG"
@@ -65,13 +59,6 @@ if ! command -v brew >/dev/null; then
 fi
 
 package_install xquartz
-if [[ ! -e /Applications/Utilities/XQuartz.app ]]; then
-	log_verbose falling back to dmg installation
-	download_url_open "$DOWNLOAD_URL"
-	# look for XQuartz in a volume prefixed by the name XQuartz
-	find_in_volume_open_then_detach XQuartz.pkg XQuartz
-fi
-
 log_assert "[[ -e /Applications/Utilities/XQuartz.app ]]" "XQuartz installed"
 
 log_verbose "making sure the $CONFIG allows X11 forwarding which can be reset on MacOS upgrades"
