@@ -179,8 +179,10 @@ if $ANACONDA; then
 	"$SCRIPT_DIR/install-conda.sh"
 fi
 if $UV; then
-	log_verbose "use uv"
-	PACKAGE+=(uv)
+	# uv is owned by mise (install-mise.sh declares uv = "latest"); a second brew copy
+	# goes stale behind the mise shim, so upgrade the mise one instead of brew-installing
+	log_verbose "use uv (mise-managed)"
+	mise upgrade --yes uv || log_warning "mise upgrade uv failed, run 'mise upgrade uv' manually"
 	PIPX_PACKAGE+=(poetry_to_uv)
 fi
 
