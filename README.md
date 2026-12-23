@@ -170,10 +170,6 @@ files.
 
 Changes the UID and GID of a user to match the values specified in a user file.
 
-### `checkaws.py`
-
-A Python script to check for and validate AWS credentials in the environment.
-
 ### `claude-clean.sh`
 
 Cleans up orphaned Claude Code processes (leaked node, bash, and zombie
@@ -810,10 +806,6 @@ Installs Vagrant and VirtualBox.
 
 Installs the VeraCrypt disk encryption software. Deprecated: use 1Password
 instead. Kept as opt-in legacy.
-
-### `install-vim.py`
-
-A Python script to install a customized Vim configuration.
 
 ### `install-vpn.sh`
 

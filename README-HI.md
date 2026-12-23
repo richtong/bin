@@ -169,10 +169,6 @@ pkill -f 'op completion zsh'
 
 किसी उपयोगकर्ता का UID और GID, उपयोगकर्ता फ़ाइल में निर्दिष्ट मानों के अनुरूप बदलता है।
 
-### `checkaws.py`
-
-एनवायरनमेंट में AWS क्रेडेंशियल की जाँच और सत्यापन करने वाली Python स्क्रिप्ट।
-
 ### `claude-clean.sh`
 
 अनाथ (orphaned) Claude Code प्रोसेस (लीक हुई node, bash और ज़ॉम्बी
@@ -807,10 +803,6 @@ Vagrant और VirtualBox इंस्टॉल करती है।
 
 VeraCrypt डिस्क एन्क्रिप्शन सॉफ़्टवेयर इंस्टॉल करती है। अप्रचलित (Deprecated): इसके बजाय 1Password
 का उपयोग करें। केवल opt-in लेगेसी के रूप में रखी गई है।
-
-### `install-vim.py`
-
-अनुकूलित Vim कॉन्फ़िगरेशन इंस्टॉल करने वाली Python स्क्रिप्ट।
 
 ### `install-vpn.sh`
 

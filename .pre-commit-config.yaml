@@ -199,12 +199,12 @@ repos:
 
   # https://ljvmiranda921.github.io/notebook/2018/06/21/precommits-using-black-and-flake8/
   # https://github.com/pre-commit/mirrors-mypy
-  # DECISION (2026-08-25, r-cto-dev177-favor-rising-oss): unreachable-code
-  # detection is handled by astral-sh red-knot below instead of mypy, even
-  # though red-knot is still experimental (Ruff v0.16.0, astral-sh/ruff#15797)
-  # — Astral already ships ruff/uv, both already relied on in this config, so
-  # the momentum bar is met. Documented fallback: if red-knot proves too
-  # unstable/noisy, uncomment this block instead.
+  # DECISION (2026-08-25, r-cto-dev177-favor-rising-oss): type checking is
+  # handled by astral-sh ty below instead of mypy — Astral already ships
+  # ruff/uv, both already relied on in this config, so the momentum bar is
+  # met. ty is the released name of the experimental red-knot, whose package
+  # no longer exists. Documented fallback: if ty proves too unstable/noisy,
+  # uncomment this block instead.
   # - repo: https://github.com/pre-commit/mirrors-mypy
   #   rev: "v0.991"
   #   hooks:
@@ -233,15 +233,14 @@ repos:
         types: [python]
         pass_filenames: true
 
-  # red-knot — Ruff's type-aware unreachable-code checker (experimental as of
-  # Ruff v0.16.0, astral-sh/ruff#15797). Preferred over mypy
-  # --warn-unreachable per r-cto-dev177-favor-rising-oss; mypy block above is
-  # the documented fallback if this proves too unstable/noisy.
+  # ty — Astral's type checker (formerly red-knot). Preferred over mypy per
+  # r-cto-dev177-favor-rising-oss; mypy block above is the documented fallback.
+  # Checks the whole project, so the tracked Python files must stay clean.
   - repo: local
     hooks:
-      - id: red-knot
-        name: red-knot (unreachable Python code)
-        entry: uvx red-knot check
+      - id: ty
+        name: ty (Python type check)
+        entry: uvx ty check
         language: system
         types: [python]
         pass_filenames: false

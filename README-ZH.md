@@ -133,10 +133,6 @@ pkill -f 'op completion zsh'
 
 更改用户的 UID 和 GID,使其与用户文件中指定的值一致。
 
-### `checkaws.py`
-
-一个 Python 脚本,用于检查并验证环境中的 AWS 凭据。
-
 ### `claude-clean.sh`
 
 清理孤立的 Claude Code 进程(泄漏的 node、bash 和僵尸进程)。不带标志时,仅终止孤儿进程和僵尸进程。使用 `-f` 强制终止所有与 Claude 相关的进程,使用 `-n` 进行试运行,使用 `-9` 发送 SIGKILL。
@@ -717,10 +713,6 @@ git-submodule.sh add -u richtong   # fork from richtong org
 ### `install-veracrypt.sh`
 
 安装 VeraCrypt 磁盘加密软件。已弃用:请改用 1Password。仅作为可选启用的遗留方案保留。
-
-### `install-vim.py`
-
-一个用于安装自定义 Vim 配置的 Python 脚本。
 
 ### `install-vpn.sh`
 

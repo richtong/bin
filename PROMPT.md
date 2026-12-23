@@ -67,6 +67,10 @@ The scripts are organized into the following categories for clarity and ease of 
   ./install-java.sh -r 8
   ```
 
+- **Parameters:**
+  - `-r <version>`: Java version to install.
+  - `-j`: Use jenv for version management.
+
 ### `install-powerline.sh`
 
 - **Description:** Installs Powerline-Go and Powerline fonts to create a
@@ -403,20 +407,6 @@ The scripts are organized into the following categories for clarity and ease of 
 ---
 
 ## Python Utilities
-
-### `checkaws.py`
-
-- **Description:** Checks for AWS credentials in the environment and validates
-  that the profile is complete.
-- **Usage:**
-
-  ```bash
-  ./checkaws.py
-  ```
-
-- **Dependencies:**
-  - Requires the `surroundio` Python library. The script attempts to find it in
-    a `pymod` directory relative to its location.
 
 ### `gcloud-serviceaccount-create.sh`
 
@@ -811,7 +801,7 @@ The scripts are organized into the following categories for clarity and ease of 
     ```bash
   ./install-divvy.sh
 
-  ```
+  ```text
 
   ```
 
@@ -822,7 +812,7 @@ The scripts are organized into the following categories for clarity and ease of 
     ```bash
   ./install-docker-alternative.sh
 
-  ```
+  ```text
 
   ```
 
@@ -845,7 +835,7 @@ The scripts are organized into the following categories for clarity and ease of 
   ./install-docker-for-mac.sh
   ```
 
-  ```
+  ```text
 
   ```
 
@@ -1008,19 +998,6 @@ The scripts are organized into the following categories for clarity and ease of 
 
 - **Parameters:**
   - `-p <profile_path>`: Path to the iTerm2 profile.
-
-### `install-java.sh`
-
-- **Description:** Installs Java SDK with support for jenv or asdf.
-- **Usage:**
-
-  ```bash
-  ./install-java.sh -r 11
-  ```
-
-- **Parameters:**
-  - `-r <version>`: Java version to install.
-  - `-j`: Use jenv for version management.
 
 ### `install-jenv.sh`
 
@@ -1389,7 +1366,7 @@ The scripts are organized into the following categories for clarity and ease of 
     ```bash
   ./install-stylelint.sh
 
-  ```
+  ```text
 
   ```
 
@@ -1484,15 +1461,6 @@ The scripts are organized into the following categories for clarity and ease of 
 
   ```bash
   ./install-veracrypt.sh
-  ```
-
-### `install-vim.py`
-
-- **Description:** A Python script to install Vim and a number of plugins and configurations.
-- **Usage:**
-
-  ```bash
-  ./install-vim.py
   ```
 
 ### `install-vmware-tools.sh`

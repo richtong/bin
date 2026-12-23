@@ -173,10 +173,6 @@ pkill -f 'op completion zsh'
 
 ユーザーファイルで指定された値に合わせて、ユーザーの UID と GID を変更します。
 
-### `checkaws.py`
-
-環境内の AWS 認証情報を確認・検証する Python スクリプトです。
-
 ### `claude-clean.sh`
 
 孤立した Claude Code プロセス (リークした node、bash、ゾンビプロセス) をクリーン
@@ -815,10 +811,6 @@ Vagrant と VirtualBox をインストールします。
 
 VeraCrypt ディスク暗号化ソフトウェアをインストールします。非推奨: 代わりに 1Password を
 使用してください。オプトインのレガシーとして残されています。
-
-### `install-vim.py`
-
-カスタマイズされた Vim 設定をインストールする Python スクリプトです。
 
 ### `install-vpn.sh`
 

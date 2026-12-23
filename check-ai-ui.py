@@ -79,8 +79,7 @@ else:
 # Run checks
 # ---------------------------------------------------------------------------
 try:
-    from playwright.sync_api import TimeoutError as PWTimeout
-    from playwright.sync_api import sync_playwright
+    import playwright.sync_api as pw_api  # ty: ignore[import-not-found]
 except ImportError:
     print(
         "✗ playwright not installed — run:"
@@ -91,7 +90,7 @@ except ImportError:
 
 failures = []
 
-with sync_playwright() as pw:
+with pw_api.sync_playwright() as pw:
     browser = pw.chromium.launch(headless=True)
     for check in checks:
         page = browser.new_page()
@@ -102,7 +101,7 @@ with sync_playwright() as pw:
             page.goto(url, timeout=args.timeout, wait_until="domcontentloaded")
             page.wait_for_selector(selector, timeout=args.timeout)
             print(f"  ✓ {label} ({url})")
-        except PWTimeout:
+        except pw_api.TimeoutError:
             shot = (
                 Path(args.screenshot)
                 / f"check-ai-ui-{check['name']}-{int(time.time())}.png"
