@@ -167,6 +167,10 @@ once in your `.envrc` (for example `~/ws/git/src/.envrc`):
 | `GIT_EMAIL`, `ORG_DOMAIN`                         | `install-git-tools.sh`, `secrets-keygen.sh`, `system-run.sh` | git identity and key domain                                    |
 | `DEAD_LETTER_OFFICE`, `ARCHIVIST`                 | `delete-google-user.sh`                                      | Google Workspace hand-off accounts                             |
 
+The `public-hygiene` pre-commit hook (`check-public-hygiene.sh`) blocks any literal
+`op://<vault>/` reference. To also block your own domains, set `PUBLIC_GUARD_PATTERN`
+in `.envrc` to a regex such as `@corp\.example`.
+
 ## Secrets Management
 
 It is strongly recommended to avoid storing secrets "at rest." Use 1Password

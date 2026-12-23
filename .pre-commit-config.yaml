@@ -142,6 +142,15 @@ repos:
     hooks:
       - id: gitleaks
 
+  # block hardcoded 1Password vaults and private addresses (see check-public-hygiene.sh)
+  - repo: local
+    hooks:
+      - id: public-hygiene
+        name: public hygiene (no hardcoded vaults or private addresses)
+        entry: ./check-public-hygiene.sh
+        language: script
+        exclude: ^TNE-CONTEXT/
+
   # https://yamllint.readthedocs.io/en/stable/integration.html#integration-with-pre-commit
   - repo: https://github.com/adrienverge/yamllint.git
     rev: v1.38.0
