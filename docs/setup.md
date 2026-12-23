@@ -9,13 +9,13 @@ if you use 1Password and enable their ssh-agent.
    your public and encrypted keys to access github.
 1. When you are making your keys, you probably want to use the new features in
    OpenSSH 6.5 and in particular use the `-o` flag which bcrypt rather than the
-weak MD5 encryption that is the default. Also set the rounds up from the default
-16 to something more like `-a 300` which should take a few seconds on a fast
-computer and make it hard to brute force your ssh keys. The script prebuild-keys.sh
-does this for you.
+   weak MD5 encryption that is the default. Also set the rounds up from the default
+   16 to something more like `-a 300` which should take a few seconds on a fast
+   computer and make it hard to brute force your ssh keys. The script prebuild-keys.sh
+   does this for you.
 
-1. To keep track of your keys, @rich's scripts use this syntax for keys, *user
-   email*-*web url for the site you want to login to*.*type of key*. We use this
+1. To keep track of your keys, @rich's scripts use this syntax for keys, _user
+   email_-_web url for the site you want to login to_._type of key_. We use this
    instead of the generic id_rsa you see in examples so you can repudiate services
    individually and so that one key loss doesn't mean access to everything you
    have.
@@ -25,7 +25,7 @@ does this for you.
 ## Continue the installation if this is a general surround machines
 
 When prebuild is complete you should be able to configure the system, so here
-are the rest of the steps if this is *not* a personal machined
+are the rest of the steps if this is _not_ a personal machined
 
 1. Once install is complete you have your local environment. Now run
    `src/infra/bin/install-users.sh` and this will create all the other
@@ -65,7 +65,7 @@ Here are the functions:
 ## Creating a file server
 
 First create a special admin account typically called 'surround' and then you
-will create the surround.io standard accounts and then install ZFS
+will create the example.com standard accounts and then install ZFS
 
 ```shell
 mkdir -p ~/ws/git

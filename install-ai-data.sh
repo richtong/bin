@@ -14,8 +14,8 @@
 ##   4. Verifies the round-trip: retrieve key → unlock → git-crypt status
 ##
 ## Key locations (per dot_bash_profile unlock block):
-##   Sensitive (default keyring): op://<vault>/TNE Data Git Crypt Private Key/key
-##   General   (future -k general): op://<vault>/TNE Data Git Crypt Key/key
+##   Sensitive (default keyring): op://$OP_VAULT_FINANCE/$OP_ITEM/key
+##   General   (future -k general): op://$OP_VAULT_DEVOPS/<general key item>/key
 ##
 ## Encrypted directories (from ~/ws/data/.gitattributes):
 ##   fin/**  legal/**  hr/**  hr/people/**  hr/comp/**  hr/offer-letters/**  hr/offer-terms/**  hr/employees/**
@@ -31,8 +31,8 @@ FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
 DATA_DIR="${DATA_DIR:-$HOME/ws/data}"
-OP_ACCOUNT="${OP_ACCOUNT:-tne.ai}"
-OP_VAULT="${OP_VAULT:-Finance}"
+OP_ACCOUNT="${OP_ACCOUNT:?set OP_ACCOUNT (1Password account) in your .envrc}"
+OP_VAULT="${OP_VAULT:-${OP_VAULT_FINANCE:?set OP_VAULT_FINANCE}}"
 OP_ITEM="${OP_ITEM:-TNE Data Git Crypt Private Key}"
 TMPKEY="/tmp/tne-data-git-crypt-$$.key"
 

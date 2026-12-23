@@ -22,8 +22,9 @@ OP_API_INIT="${OP_API_INIT:-false}"
 # OP_ACCOUNT is the standard 1Password env var read by all op commands — set it once here
 # so every subsequent op call targets the right account without --account flags everywhere.
 # Resolved email → user_uuid at runtime; no hardcoded IDs.
-OP_API_ACCOUNT_EMAIL="${OP_API_ACCOUNT_EMAIL:user@example.com}"
-# Derive shorthand from email domain prefix (user@example.com → tne). Override via OP_SHORTHAND env var.
+# Required: set OP_API_ACCOUNT_EMAIL in your .envrc (no default in this repo).
+OP_API_ACCOUNT_EMAIL="${OP_API_ACCOUNT_EMAIL:-}"
+# Derive shorthand from email domain prefix (user@example.com → example). Override via OP_SHORTHAND env var.
 export OP_SHORTHAND="${OP_SHORTHAND:-$(echo "$OP_API_ACCOUNT_EMAIL" | awk -F'[@.]' '{print $2}')}"
 export OP_ACCOUNT="${OP_ACCOUNT:-$(op account list --format json 2>/dev/null | python3 -c "
 import json, sys
@@ -105,7 +106,7 @@ while getopts "hdvfr:eoc:nsk:x" opt; do
 
 			To move to different user accounts look into your account names which
 			you should set with domain hames to be convenient:
-				op signin --account [tongfamily.com | tne.ai]
+				op signin --account <account>
 
 			To see different vaults you need to signin, you cannot see allvaults
 			at once.
@@ -116,7 +117,7 @@ while getopts "hdvfr:eoc:nsk:x" opt; do
 			item: If the name is not unique, then you will get in op read the GUIDs
 			vault: op list vault
 
-			op signin --account tongfamily.com
+			op signin --account <account>
 			op run - looks for op:// in environment or file with --env-file= and populates for subshell
 			op read - read specific secrets in scripts
 			op plugin - to talk with third party CLIs
@@ -125,7 +126,7 @@ while getopts "hdvfr:eoc:nsk:x" opt; do
 			Usage:
 
 			cat "TOKEN=op://<vault>/Login Token/token" > .env
-			op signin --account tongfamily.com
+			op signin --account <account>
 			op run --env-file=.env ./test_server.py
 
 			To use with plugins, if you load the plugin then it will automatically send the crendentials over
@@ -272,7 +273,7 @@ op_cli_integration_ready() {
 # When not granted, System Events refuses to read 1Password's AX tree and
 # all clicks silently no-op.
 op_accessibility_granted() {
-	osascript -e 'tell application "System Events" to UI elements enabled' 2>/dev/null | grep -q true
+	osascript -e 'tell application "System Events" to UI elements enabled' 2>/dev/null | grep true >/dev/null
 }
 
 # op_open_developer_pane: ensure Settings is open and Developer pane is
@@ -337,7 +338,7 @@ op_open_developer_pane() {
 
 	# Confirm Developer pane is rendered: SSH-related checkbox should be present.
 	for _ in 1 2 3 4 5; do
-		osascript 2>/dev/null <<-'APPLESCRIPT' | grep -q yes && return 0
+		osascript 2>/dev/null <<-'APPLESCRIPT' | grep yes >/dev/null && return 0
 			tell application "System Events"
 				tell process "1Password"
 					set sw to missing value
@@ -677,9 +678,10 @@ fi
 # Ensure the tne.ai account is registered in ~/.config/op/config.
 # When desktop app integration is ON, op account add redirects to the app and
 # does not write to config — op whoami then fails because only the first-registered
-# account (tongfamily.com) is in config. Adding explicitly fixes this.
+# account is in config. Adding explicitly fixes this.
 log_verbose "Ensuring 1Password accounts are registered in op config"
-for _op_email in "${OP_API_ACCOUNT_EMAIL:user@example.com}" "user@example.com"; do
+# OP_EXTRA_ACCOUNT_EMAILS: space-separated additional accounts to register.
+for _op_email in ${OP_API_ACCOUNT_EMAIL:-} ${OP_EXTRA_ACCOUNT_EMAILS:-}; do
 	_op_shorthand="$(echo "$_op_email" | awk -F'[@.]' '{print $2}')"
 	if ! op account list --format json 2>/dev/null | python3 -c "
 import json, sys

@@ -49,9 +49,9 @@ export MLFLOW_EXPERIMENT_NAME="ai-usage"
 # cannot parse in an unquoted env value. Never echo the value.
 # Override the item with CLAUDE_TOKEN_OP_REF (items are named by install-ai-auth.sh as
 # "Claude Max Token - <email local part>").
-_CLAUDE_TOKEN_REF="${CLAUDE_TOKEN_OP_REF:-op://<vault>/Claude Max Token - ops/credential}"
 if [[ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" || "${CLAUDE_CODE_OAUTH_TOKEN}" == op://* ]]; then
-	_ref="${CLAUDE_CODE_OAUTH_TOKEN:-$_CLAUDE_TOKEN_REF}"
+	# build the default ref only when it is needed, so a resolved token needs no vault variables
+	_ref="${CLAUDE_CODE_OAUTH_TOKEN:-${CLAUDE_TOKEN_OP_REF:-op://${OP_VAULT_DEVOPS:?set OP_VAULT_DEVOPS}/Claude Max Token - ${CLAUDE_TOKEN_ACCOUNT:?set CLAUDE_TOKEN_ACCOUNT}/credential}}"
 	CLAUDE_CODE_OAUTH_TOKEN=$(op read "$_ref" 2>/dev/null) || {
 		echo "ERROR: could not read CLAUDE_CODE_OAUTH_TOKEN from 1Password ($_ref) — run: eval \$(op signin)" >&2
 		exit 1
@@ -59,7 +59,6 @@ if [[ -z "${CLAUDE_CODE_OAUTH_TOKEN:-}" || "${CLAUDE_CODE_OAUTH_TOKEN}" == op://
 	export CLAUDE_CODE_OAUTH_TOKEN
 	unset _ref
 fi
-unset _CLAUDE_TOKEN_REF
 
 # Required secrets — must be pre-resolved by .envrc/launchd, never by this script.
 # r-coo92 Principle VIII: non-interactive launchers self-resolve op:// literals via op inject.
@@ -82,7 +81,7 @@ _REQUIRED_SECRETS=(
 export LM_STUDIO_API_TOKEN="${LM_STUDIO_API_TOKEN:-lm-studio}"
 # Self-resolve: if any env var is still an op:// URI (non-interactive shell, no parent op inject),
 # resolve all at once via op inject before validation.
-if printenv | grep -q '=op://'; then
+if printenv | grep '=op://' >/dev/null; then
 	eval "$(printenv | grep '=op://' | sed 's/^/export /' | op inject 2>/dev/null)" || {
 		echo "ERROR: op inject failed — 1Password may be locked. Run: eval \$(op signin)" >&2
 		exit 1

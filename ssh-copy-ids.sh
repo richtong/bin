@@ -10,7 +10,7 @@ SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 
 OPTIND=1
 PUBLIC_KEYS=${PUBLIC_KEYS:-public-keys}
-ORG_DOMAIN="${ORG_DOMAIN:-tongfamily.com}"
+ORG_DOMAIN="${ORG_DOMAIN:-example.com}"
 KEY=${KEY:-"$HOME/.ssh/$USER@$ORG_DOMAIN-$ORG_DOMAIN.id_ed25519"}
 AUTHORIZED=${AUTHORIZED:-agent/deploy}
 REMOTES=${REMOTES:-localremote}

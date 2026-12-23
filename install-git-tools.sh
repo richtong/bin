@@ -20,9 +20,8 @@ FORCE="${FORCE:-false}"
 trap 'exit $?' ERR
 OPTIND=1
 GIT_USERNAME="${GIT_USERNAME:-"${USER^}"}"
-GIT_EMAIL="${GIT_EMAIL:-"1782087+richtong@users.noreply.github.com"}"
-# no longer use a public email
-# GIT_EMAIL="${GIT_EMAIL:-"$user@example.com"}"
+# Set GIT_EMAIL in your .envrc (a GitHub noreply address avoids a public email).
+GIT_EMAIL="${GIT_EMAIL:-$(git config --global user.email 2>/dev/null || true)}"
 export FLAGS="${FLAGS:-""}"
 while getopts "hdvu:e:f" opt; do
 	case "$opt" in
@@ -174,7 +173,7 @@ package_install "${PACKAGE[@]}"
 pipx_install "${PYTHON_PACKAGE[@]}"
 
 log_verbose "check if gh is authenticated"
-if ! gh auth status 2>/dev/null | grep -q "Logged in"; then
+if ! gh auth status 2>/dev/null | grep "Logged in" >/dev/null; then
 	# We deliberately pass --git-protocol https here even though we want git
 	# to use SSH. Reason: --git-protocol ssh triggers an interactive
 	# "Generate a new SSH key to add to your GitHub account? (Y/n)" prompt
@@ -222,7 +221,7 @@ log_verbose "GH_ORG=$GH_ORG"
 # Set GH_USER in ~/ws/git/src/.envrc to change the approver account.
 # Per r-cto-dev126 Principle VII: pick the option that automates future instances.
 GH_APPROVER="${GH_APPROVER:-tne-ops}"
-if ! gh auth status 2>/dev/null | grep -q "$GH_APPROVER"; then
+if ! gh auth status 2>/dev/null | grep "$GH_APPROVER" >/dev/null; then
 	log_verbose "Setting up $GH_APPROVER as secondary gh account for PR approvals"
 	echo ""
 	echo "==> Second GitHub account setup ($GH_APPROVER)"

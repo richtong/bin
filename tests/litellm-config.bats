@@ -55,18 +55,19 @@ run_token_block() {
 	chmod +x "$STUB_DIR/op"
 	{
 		echo 'set -euo pipefail'
-		sed -n '/^_CLAUDE_TOKEN_REF=/,/^unset _CLAUDE_TOKEN_REF/p' "$SCRIPT_DIR/start-litellm.sh"
+		# shellcheck disable=SC2016  # literal pattern: must not expand
+		sed -n '/^if \[\[ -z "${CLAUDE_CODE_OAUTH_TOKEN/,/^fi$/p' "$SCRIPT_DIR/start-litellm.sh"
 		# report only the length: never echo the token itself
 		# shellcheck disable=SC2016  # literal: must not expand
 		echo 'echo "resolved_len=${#CLAUDE_CODE_OAUTH_TOKEN}"'
 	} >"$STUB_DIR/block.sh"
-	run env -u CLAUDE_CODE_OAUTH_TOKEN "$@" PATH="$STUB_DIR:$PATH" bash "$STUB_DIR/block.sh"
+	run env -u CLAUDE_CODE_OAUTH_TOKEN OP_VAULT_DEVOPS=vault-x CLAUDE_TOKEN_ACCOUNT=acct "$@" PATH="$STUB_DIR:$PATH" bash "$STUB_DIR/block.sh"
 }
 
 # bats test_tags=unit
 @test "start-litellm.sh resolves CLAUDE_CODE_OAUTH_TOKEN via op read when unset" {
 	# shellcheck disable=SC2016  # literal: must not expand
-	run_token_block '[[ "$1" == read && "$2" == "op://<vault>/Claude Max Token - ops/credential" ]] && echo fake-token-123'
+	run_token_block '[[ "$1" == read && "$2" == "op://vault-x/Claude Max Token - acct/credential" ]] && echo fake-token-123'
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"resolved_len=14"* ]]
 }
@@ -74,8 +75,8 @@ run_token_block() {
 # bats test_tags=unit
 @test "start-litellm.sh resolves a legacy op:// literal in CLAUDE_CODE_OAUTH_TOKEN" {
 	# shellcheck disable=SC2016  # literal: must not expand
-	run_token_block '[[ "$1" == read && "$2" == "op://<vault>/Other Item/credential" ]] && echo fake-token-123' \
-		'CLAUDE_CODE_OAUTH_TOKEN=op://<vault>/Other Item/credential'
+	run_token_block '[[ "$1" == read && "$2" == "op://vault-x/Other Item/credential" ]] && echo fake-token-123' \
+		'CLAUDE_CODE_OAUTH_TOKEN=op://vault-x/Other Item/credential'
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"resolved_len=14"* ]]
 }
@@ -88,20 +89,34 @@ run_token_block() {
 }
 
 # bats test_tags=unit
+@test "start-litellm.sh needs no vault variables when the token is already resolved" {
+	STUB_DIR="$(mktemp -d)"
+	{
+		echo 'set -euo pipefail'
+		# shellcheck disable=SC2016  # literal pattern: must not expand
+		sed -n '/^if \[\[ -z "${CLAUDE_CODE_OAUTH_TOKEN/,/^fi$/p' "$SCRIPT_DIR/start-litellm.sh"
+		echo 'echo ok'
+	} >"$STUB_DIR/block.sh"
+	run env -u OP_VAULT_DEVOPS -u CLAUDE_TOKEN_ACCOUNT CLAUDE_CODE_OAUTH_TOKEN=already-set bash "$STUB_DIR/block.sh"
+	[ "$status" -eq 0 ]
+	[[ "$output" == *"ok"* ]]
+}
+
+# bats test_tags=unit
 @test "start-litellm.sh honours CLAUDE_TOKEN_OP_REF for the item to read" {
 	# shellcheck disable=SC2016  # literal: must not expand
-	run_token_block '[[ "$1" == read && "$2" == "op://<vault>/Claude Max Token - rizzi/credential" ]] && echo fake-token-123' \
-		'CLAUDE_TOKEN_OP_REF=op://<vault>/Claude Max Token - rizzi/credential'
+	run_token_block '[[ "$1" == read && "$2" == "op://vault-x/Claude Max Token - alt/credential" ]] && echo fake-token-123' \
+		'CLAUDE_TOKEN_OP_REF=op://vault-x/Claude Max Token - alt/credential'
 	[ "$status" -eq 0 ]
 	[[ "$output" == *"resolved_len=14"* ]]
 }
 
 # bats test_tags=unit
 @test "start-litellm.sh error names the reference it actually tried" {
-	run_token_block 'exit 1' 'CLAUDE_CODE_OAUTH_TOKEN=op://<vault>/Other Item/credential'
+	run_token_block 'exit 1' 'CLAUDE_CODE_OAUTH_TOKEN=op://vault-x/Other Item/credential'
 	[ "$status" -ne 0 ]
-	[[ "$output" == *"op://<vault>/Other Item/credential"* ]]
-	[[ "$output" != *"Claude Max Token - ops"* ]]
+	[[ "$output" == *"op://vault-x/Other Item/credential"* ]]
+	[[ "$output" != *"Claude Max Token - acct"* ]]
 }
 
 # bats test_tags=unit
@@ -131,14 +146,14 @@ run_token_block() {
 }
 
 # bats test_tags=unit
-@test "install-ai-auth.sh default accounts use user@example.com (item 'Claude Max Token - ops'), not op@" {
+@test "install-ai-auth.sh takes default accounts from CLAUDE_TOKEN_ACCOUNTS, none hardcoded" {
 	local line
 	line="$(grep '^DEFAULT_ACCOUNTS=' "$SCRIPT_DIR/install-ai-auth.sh")"
-	[[ "$line" == *'"user@example.com,'* ]]
-	[[ "$line" != *'"user@example.com'* ]]
-	# the item name the script derives for it must match the existing vault item
-	local acct="user@example.com"
-	[ "Claude Max Token - ${acct%%@*}" = "Claude Max Token - ops" ]
+	[[ "$line" == *'CLAUDE_TOKEN_ACCOUNTS'* ]]
+	[[ "$line" != *'@'* ]]
+	# the item name the script derives must match the vault item naming
+	local acct="a@example.com"
+	[ "Claude Max Token - ${acct%%@*}" = "Claude Max Token - a" ]
 }
 
 # ── client-header forwarding scope (install-litellm.sh) ─────────────────────

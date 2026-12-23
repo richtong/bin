@@ -11,8 +11,7 @@
 ##   claude-token — claude setup-token → 1Password "Claude Max Token - {ACCOUNT}"
 ##                  (subscription token for automation; r-cto-dev120-no-payg-automation)
 ##                  Loops over a collection of accounts (-a, comma-separated;
-##                  default: user@example.com,user@example.com,user@example.com,user@example.com,
-##                  user@example.com,user@example.com,user@example.com) — prompts
+##                  default: $CLAUDE_TOKEN_ACCOUNTS from your .envrc) — prompts
 ##                  an interactive claude /login per account before minting.
 ##   kimi         — claude-code-proxy kimi auth login
 ##   gemini       — no auth flow; GEMINI_API_KEY is an API key, not an OAuth token.
@@ -33,7 +32,8 @@ export FLAGS="${FLAGS:-""}"
 PROVIDER="${PROVIDER:-all}"
 # Default collection of Claude Max accounts for -p claude-token (r-cto-dev120).
 # Override with -a "email1,email2,..." to target a subset.
-DEFAULT_ACCOUNTS="user@example.com,user@example.com,user@example.com,user@example.com,user@example.com,user@example.com,user@example.com"
+# Set CLAUDE_TOKEN_ACCOUNTS="a@example.com,b@example.com" in your .envrc (not in this repo).
+DEFAULT_ACCOUNTS="${CLAUDE_TOKEN_ACCOUNTS:-}"
 ACCOUNT="${ACCOUNT:-$DEFAULT_ACCOUNTS}"
 
 OPTIND=1
@@ -144,6 +144,10 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
 	echo "  Each account requires an interactive 'claude /login' sign-in first."
 	echo ""
 	if command -v claude >/dev/null 2>&1 && command -v op >/dev/null 2>&1; then
+		[[ -n "$ACCOUNT" ]] || {
+			echo "ERROR: no accounts: set CLAUDE_TOKEN_ACCOUNTS or pass -a" >&2
+			exit 1
+		}
 		IFS=',' read -r -a _ACCOUNTS <<<"$ACCOUNT"
 		for _ACCT in "${_ACCOUNTS[@]}"; do
 			_ACCT="${_ACCT// /}"
@@ -152,7 +156,7 @@ if [[ "$PROVIDER" == "all" || "$PROVIDER" == "claude-token" ]]; then
 			echo "  Sign in as $_ACCT (browser OAuth) — waiting on claude /login..."
 			_claude_clean /login
 			# 1Password op:// references allow only alphanumerics, - _ . and spaces: no em dash, no @.
-			# Name by the local part of the account email (user@example.com -> ops).
+			# Name by the local part of the account email (a@example.com -> a).
 			_ITEM="Claude Max Token - ${_ACCT%%@*}"
 			_TOKEN=$(_claude_clean setup-token 2>/dev/null | grep -o 'sk-ant-oat[^ ]*' | head -1)
 			_NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)

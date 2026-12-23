@@ -6,7 +6,7 @@ Pi setup.
 ## Creating a file server
 
 First create a special admin account typically called 'surround' and then you
-will create the surround.io standard accounts and then install ZFS
+will create the example.com standard accounts and then install ZFS
 
 ```shell
 mkdir -p ~/ws/git

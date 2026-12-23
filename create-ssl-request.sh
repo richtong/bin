@@ -46,7 +46,7 @@ while getopts "hdvw:u:" opt; do
 		;;
 	esac
 done
-CLOUD_EMAIL=${CLOUD_EMAIL:-"$user@example.com"}
+CLOUD_EMAIL=${CLOUD_EMAIL:-"$CLOUD_USER@example.com"}
 
 # shellcheck disable=SC1091
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
@@ -78,7 +78,7 @@ pushd "$REPO_PATH"
 log_warning "passphrase for $PEM in clipboard, please save somewhere safe like 1Password"
 
 CSR=${CSR:-"$PRIVATE/$CLOUD_EMAIL"}
-CLOUD_URL=${CLOUD_URL:-"$CLOUD_USER-cloud.alpha.surround.io"}
+CLOUD_URL=${CLOUD_URL:-"$CLOUD_USER-cloud.alpha.example.com"}
 log_warning reenter the pass phrase from the clipboard now
 "$SSL_BIN/gen-server-csr" -k "$PEM" -o "$CSR" "$CLOUD_URL"
 

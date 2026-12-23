@@ -3,7 +3,7 @@
 ##
 ## Create or update the 1Password Azure item with subscription credentials.
 ## Stores AZ_SUBSCRIPTION and AZ_TENANT_ID so cdo4-add-azure-user can
-## read them with: op read "op://<vault>/Azure/AZ_SUBSCRIPTION"
+## read them with: op read "op://$OP_VAULT_TNE/Azure/AZ_SUBSCRIPTION"
 ##
 ##@author Rich Tong
 ##@returns 0 on success
@@ -12,7 +12,7 @@ set -ueo pipefail && SCRIPTNAME=$(basename "${BASH_SOURCE[0]}")
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
-VAULT="${VAULT:-"TNE"}"
+VAULT="${VAULT:-"${OP_VAULT_TNE:?set OP_VAULT_TNE or pass -V}"}"
 ITEM="${ITEM:-"Azure"}"
 AZ_SUBSCRIPTION="${AZ_SUBSCRIPTION:-""}"
 AZ_TENANT_ID="${AZ_TENANT_ID:-""}"

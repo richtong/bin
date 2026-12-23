@@ -13,7 +13,7 @@ SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 VERSION="${VERSION:-7}"
-EMAIL="${EMAIL:user@example.com}"
+EMAIL="${EMAIL:-$(git config user.email 2>/dev/null || true)}"
 SIGNIN="${SIGNIN:-my}"
 OPTIND=1
 export FLAGS="${FLAGS:-""}"

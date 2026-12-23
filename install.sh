@@ -23,7 +23,7 @@ SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 export REPO_USER="${REPO_USER:-richtong}"
-export REPO_DOMAIN="${REPO_DOMAIN:-"tongfamily.com"}"
+export REPO_DOMAIN="${REPO_DOMAIN:-"example.com"}"
 export REPO_ORG="${REPO_ORG:-"richtong"}"
 REPO_EMAIL="${REPO_EMAIL:-"$REPO_USER@$REPO_DOMAIN"}"
 
@@ -32,8 +32,8 @@ USER_ORG="${USER_ORG:-tongfamily}"
 DOCKER_INSTALL="${DOCKER_INSTALL:-none}"
 DOCKER_LOGIN="${DOCKER_LOGIN:-true}"
 DOCKER_USER="${DOCKER_USER:-richt}"
-DOCKER_TOKEN_URI="${DOCKER_TOKEN_URI:-"op://<vault>/Docker Container Registry - $DOCKER_USER/token"}"
-GITHUB_TOKEN_URI="${GITHUB_TOKEN_URI:-"op://<vault>/Docker Container Registry - $REPO_USER/token"}"
+DOCKER_TOKEN_URI="${DOCKER_TOKEN_URI:-"op://${OP_VAULT_PRIVATE:-Private}/Docker Container Registry - $DOCKER_USER/token"}"
+GITHUB_TOKEN_URI="${GITHUB_TOKEN_URI:-"op://${OP_VAULT_PRIVATE:-Private}/Docker Container Registry - $REPO_USER/token"}"
 OTHER_DOCKER_REGISTRY="${OTHER_DOCKER_REGISTRY:-}"
 OTHER_DOCKER_USER="${OTHER_DOCKER_USER:-}"
 OTHER_DOCKER_TOKEN="${OTHER_DOCKER_TOKEN:-}"
@@ -577,7 +577,7 @@ if [[ $NEW_HOSTNAME != "$HOSTNAME" ]]; then
 fi
 
 if ! groups | grep docker; then
-	if sudo service iam-key status | grep -q running; then
+	if sudo service iam-key status | grep running >/dev/null; then
 		log_warning "$USER is not in group docker"
 		log_warning edit the /etc/opt/tongfamily/iam-key.conf.yml to allow docker
 		log_warning and also sudo, sudonopass and sambashare

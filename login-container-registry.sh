@@ -23,10 +23,10 @@ LOGIN_ALL="${LOGIN_ALL:-false}"
 # database of known registries
 DOCKER_USER="${DOCKER_USER:-richt}"
 DOCKER_REGISTRY="${DOCKER_REGISTRY:-registry-1.docker.io/v1}"
-DOCKER_TOKEN_URI="${DOCKER_TOKEN_URI:-"op://<vault>/Docker Container Registry - $DOCKER_USER/token"}"
+DOCKER_TOKEN_URI="${DOCKER_TOKEN_URI:-"op://${OP_VAULT_PRIVATE:-Private}/Docker Container Registry - $DOCKER_USER/token"}"
 GITHUB_USER="${GITHUB_USER:-richtong}"
 GITHUB_REGISTRY="${GITHUB_REGISTRY:-ghcr.io}"
-GITHUB_TOKEN_URI="${GITHUB_TOKEN_URI:-"op://<vault>/GitHub Container Registry - $GITHUB_USER/token"}"
+GITHUB_TOKEN_URI="${GITHUB_TOKEN_URI:-"op://${OP_VAULT_PRIVATE:-Private}/GitHub Container Registry - $GITHUB_USER/token"}"
 GOOGLE_REGISTRY="${GOOGLE_REGISTRY:-gcr.io}"
 
 # defaults to docker
@@ -155,7 +155,7 @@ elif in_os linux; then
 	if ! grep -q "^docker" /etc/group; then
 		log_exit 1 no docker group you should create with usermod -aG or iam-key
 	fi
-	if ! groups | grep -q docker; then
+	if ! groups | grep docker >/dev/null; then
 		log_warning not in docker group did you edit /opt/tongfamily/iam-key.conf.yml to
 		log_warning to allow dev-ssh to use docker next sudo service iam-key restart
 		log_exit 2 "otherwise manually add usermod -aG docker and relogin"

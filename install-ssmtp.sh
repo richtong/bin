@@ -2,7 +2,7 @@
 ## The above gets the latest bash on Mac or Ubuntu
 ##
 ## install ssmtp so we can send mail
-## Uses the user@example.com account
+## Uses the mail account in EMAIL (required, no default)
 ## to access smtp.gmail.com
 ##
 ## @author Rich Tong
@@ -39,9 +39,9 @@ done
 # shellcheck source=./include.sh
 if [[ -e "$SCRIPT_DIR/include.sh" ]]; then source "$SCRIPT_DIR/include.sh"; fi
 
-EMAIL=${EMAIL:-"user@example.com"}
+EMAIL=${EMAIL:?set EMAIL to the sending mail account}
 # App specific password
-PASSWORD=${PASSWORD:?set PASSWORD}
+PASSWORD=${PASSWORD:?set PASSWORD to the app-specific password (from 1Password, never commit it)}
 SERVER=${SERVER:-"gmail.com"}
 
 set -u

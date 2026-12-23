@@ -45,9 +45,11 @@ fi
 
 log_verbose testing smtp
 
-ssmtp user@example.com <<-EOF
-	To: user@example.com
-	From: $user@example.com
+MAIL_TO="${MAIL_TO:?set MAIL_TO to the test recipient}"
+MAIL_FROM="${MAIL_FROM:-$USER@$(hostname -f)}"
+ssmtp "$MAIL_TO" <<-EOF
+	To: $MAIL_TO
+	From: $MAIL_FROM
 	Subject: test email
 
 	Testing mail send

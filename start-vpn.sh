@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 ## The above gets the latest bash on Mac or Ubuntu
 ##
-## Start vpn to surround.io
+## Start vpn to example.com
 ##
 ## @author Rich Tong
 ## @returns 0 on success
@@ -44,7 +44,7 @@ VPN_CONNECTION=${1:-"$VPN_CONNECTION"}
 VPN_SUBNET=${VPN_SUBNET:-"10.0"}
 
 if ip route | grep default | cut -d' ' -f 3 | grep -q "$VPN_SUBNET"; then
-	echo "$SCRIPTNAME: Warning your local network conflicts with the surround.io"
+	echo "$SCRIPTNAME: Warning your local network conflicts with the example.com"
 	echo "corporate network currently at $VPN_SUBNET.*.*h"
 	echo
 	echo If you are using VMware, switch to NAT mode. If you are using a real

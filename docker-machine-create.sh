@@ -13,7 +13,7 @@ SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
 DEBUGGING="${DEBUGGING:-false}"
 VERBOSE="${VERBOSE:-false}"
 REMOTE_USER=${REMOTE_USER:-root}
-ORG=${ORG:-tongfamily.com}
+ORG=${ORG:-example.com}
 KEY=${KEY:-"$HOME/.ssh/$USER@$ORG-$ORG.id_ed25519"}
 FORCE=${FORCE:-false}
 # over kill for a single flag to debug, but good practice

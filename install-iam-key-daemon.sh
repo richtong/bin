@@ -42,7 +42,7 @@ if ! sudo service iam-key status | grep -wq running; then
 	log_verbose running this later with a different user causes permission
 	log_verbose denied errors even with sudo enabled
 	package_install curl
-	curl -s http://download.tongfamily.com/bootstrap/install-iam-key-daemon.sh | bash -s
+	curl -s http://download.example.com/bootstrap/install-iam-key-daemon.sh | bash -s
 	log_warning using default /etc/richtong/iam-key.conf.yml so no docker
 	log_warning sudo access allowed, you should edit to just allow
 	log_warning the users who want access. Do not leave wipe open

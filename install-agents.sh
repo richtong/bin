@@ -94,7 +94,7 @@ for agent in $AGENTS; do
 	sudo install -d -m 755 -o "$agent" -g "$GROUP" bin lib
 	sudo install -b -m 755 -o "$agent" -g "$GROUP" \
 		"$SCRIPT_DIR/"{include.sh,install-agent.sh} bin
-	# lib-keychain assumes the key names as # $user@example.com-github.com.id_ed25519
+	# lib-keychain assumes the key names as # $agent@$ORG_DOMAIN-github.com.id_ed25519
 	sudo install -b -m 644 -o "$agent" -g "$GROUP" \
 		"$SOURCE_DIR/lib/"* lib
 

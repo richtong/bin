@@ -149,6 +149,24 @@ If stuck processes accumulate, kill them with:
 pkill -f 'op completion zsh'
 ```
 
+## Required environment variables
+
+No personal emails, org domains or 1Password vault names live in this repo. Set them
+once in your `.envrc` (for example `~/ws/git/src/.envrc`):
+
+| Variable                                          | Used by                                                      | Meaning                                                        |
+| ------------------------------------------------- | ------------------------------------------------------------ | -------------------------------------------------------------- |
+| `OP_VAULT_DEVOPS`                                 | `install-ai.sh`, `start-litellm.sh`                          | 1Password vault for dev and API secrets                        |
+| `OP_VAULT_PRIVATE`                                | `install.sh`, `login-container-registry.sh`                  | personal vault (default `Private`)                             |
+| `OP_VAULT_FINANCE`                                | `install-ai-data.sh`                                         | vault holding the data git-crypt key                           |
+| `OP_VAULT_TNE`                                    | `azure-1password-setup.sh`                                   | vault holding Azure credentials                                |
+| `OP_ACCOUNT`                                      | `install-ai-data.sh`                                         | 1Password account                                              |
+| `OP_API_ACCOUNT_EMAIL`, `OP_EXTRA_ACCOUNT_EMAILS` | `install-1password.sh`                                       | accounts to register                                           |
+| `CLAUDE_TOKEN_ACCOUNTS`, `CLAUDE_TOKEN_ACCOUNT`   | `install-ai-auth.sh`, `start-litellm.sh`                     | Claude token account list and the one `start-litellm.sh` reads |
+| `EMAIL`, `PASSWORD`, `MAIL_TO`                    | `install-ssmtp.sh`, `install-mail.sh`                        | mail account, app password (from 1Password), test recipient    |
+| `GIT_EMAIL`, `ORG_DOMAIN`                         | `install-git-tools.sh`, `secrets-keygen.sh`, `system-run.sh` | git identity and key domain                                    |
+| `DEAD_LETTER_OFFICE`, `ARCHIVIST`                 | `delete-google-user.sh`                                      | Google Workspace hand-off accounts                             |
+
 ## Secrets Management
 
 It is strongly recommended to avoid storing secrets "at rest." Use 1Password

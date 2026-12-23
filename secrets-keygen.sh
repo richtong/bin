@@ -12,7 +12,7 @@ OPTIND=1
 KEY_TYPE="${KEY_TYPE:="ed25519"}"
 # only used for rsa
 BIT_LENGTH="${BIT_LENGTH:-4096}"
-SECRET_USER="${SECRET_USER:-"$user@example.com"}"
+SECRET_USER="${SECRET_USER:-"$USER@${ORG_DOMAIN:?set ORG_DOMAIN or SECRET_USER}"}"
 TARGET="${TARGET:="github.com"}"
 SECRETS_DIR="${SECRETS_DIR:-"$HOME/.ssh"}"
 SECRET_DATE="${SECRET_DATE:-"$(date +%Y-%m)"}"

@@ -14,8 +14,8 @@ VERBOSE="${VERBOSE:-false}"
 FORCE="${FORCE:-false}"
 export FLAGS="${FLAGS:-""}"
 
-DEAD_LETTER_OFFICE=${DEAD_LETTER_OFFICE:-"user@example.com"}
-ARCHIVIST=${ARCHIVIST:-"user@example.com"}
+DEAD_LETTER_OFFICE=${DEAD_LETTER_OFFICE:?set DEAD_LETTER_OFFICE}
+ARCHIVIST=${ARCHIVIST:?set ARCHIVIST}
 WAIT_INTERVAL=${WAIT_INTERVAL:-"10"}
 WAIT_ATTEMPTS=${WAIT_ATTEMPTS:-"360"}
 
@@ -116,7 +116,7 @@ for U in "$@"; do
 	# Note: Gmail cannot be transferred via datatransfer, only Drive and Calendar
 	gam create transfer "$U" "calendar,gdrive" "$ARCHIVIST" wait "$WAIT_INTERVAL" "$WAIT_ATTEMPTS"
 	log_verbose "see if they completed"
-	if gam print transfers olduser "$U" status inprogress | grep -q "In Progress"; then
+	if gam print transfers olduser "$U" status inprogress | grep "In Progress" >/dev/null; then
 		log_error 2 "Stuck transfers"
 	fi
 

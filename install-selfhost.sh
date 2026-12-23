@@ -11,7 +11,7 @@
 #
 set -u && SCRIPTNAME="$(basename "${BASH_SOURCE[0]}")"
 SCRIPT_DIR=${SCRIPT_DIR:=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}
-ORG_DOMAIN="{$ORG_DOMAIN:=tongfamily.com}"
+ORG_DOMAIN="${ORG_DOMAIN:-example.com}"
 
 OPTIND=1
 CLOUD_USER=${CLOUD_USER:-"$USER"}
@@ -53,10 +53,10 @@ read -rp "Enter your SSL Passphrase: " SSL_PASS
 
 "$WS_DIR/git/src/scripts/cloud/create-ec2-server.py" \
 	--server-class=srioservice -d \
-	--dns-name="$CLOUD_USER-cloud.alpha.surround.io" \
+	--dns-name="$CLOUD_USER-cloud.alpha.example.com" \
 	--secret "github-ssh-key=ssh-key[pass:$GITHUB_PASS]:file:$GITHUB_SSH_KEY" \
 	--secret "docker-password=data:pass:$DOCKER_PASS" \
 	--secret "ssl-key=ssl-key[pass:$SSL_PASS]:file:<YOUR-SSL-PRIVATE-KEY-FILE>" \
-	--artifact "intermediate-ca-ssl-certs=$SSL_CERT/$CLOUD_USER-cloud.alpha.surround.io/cert-chain.pem" \
-	--artifact "ssl-cert=$SSL_CERT/$CLOUD_USER-cloud.alpha.surround.io/cert.pem" \
-	--artifact "root-ca-ssl-cert=$SSL_CERT/$CLOUD_USER-cloud.alpha.surround.io/root-cert.pem"
+	--artifact "intermediate-ca-ssl-certs=$SSL_CERT/$CLOUD_USER-cloud.alpha.example.com/cert-chain.pem" \
+	--artifact "ssl-cert=$SSL_CERT/$CLOUD_USER-cloud.alpha.example.com/cert.pem" \
+	--artifact "root-ca-ssl-cert=$SSL_CERT/$CLOUD_USER-cloud.alpha.example.com/root-cert.pem"

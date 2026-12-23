@@ -18,8 +18,8 @@ OPTIND=1
 FORCED=${FORCED:-false}
 # USER is not defined in chron so set to the Logon name
 USER=${USER:-"$LOGNAME"}
-ORG_DOMAIN="${ORG_DOMAIN:-tongfamily.com}"
-GIT_KEY=${GIT_KEY:-"$user@example.com-github.com.id_ed25519"}
+ORG_DOMAIN="${ORG_DOMAIN:-example.com}"
+GIT_KEY=${GIT_KEY:-"$USER@$ORG_DOMAIN-github.com.id_ed25519"}
 TESTING=${TESTING:-false}
 
 # only build agent needs to do the full precheck

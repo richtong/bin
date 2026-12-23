@@ -306,7 +306,7 @@ EOF
 		pyright # pyright-lsp plugin: LSP server for Python
 		# open-webui  ## deprecating use of open-webui/ollama, use lm-studio instead
 		# civitai-models-manager # download image generation models use comfy instead
-		"crawl4ai[all]" # crwl https://tongfamily.com --deep-crawl bfs --max-pages 10
+		"crawl4ai[all]" # crwl https://example.com --deep-crawl bfs --max-pages 10
 		# huggingface_hub, mlx, mlx_lm — moved to the brew PACKAGE array below
 		# (huggingface-cli, mlx, mlx-lm). r-cto-dev104 Law VII: brew owns anything
 		# with a formula; these have no pipx-inject plugin model, so no reason to
@@ -448,7 +448,7 @@ if $EXTRAS; then
 	crawl4ai-setup
 	crawl4ai-download-models
 	crawl4ai-doctor
-	log_verbose "yml: crwl https://tongfamily.com -C crawler.yml -f filter_bm25.yml"
+	log_verbose "yml: crwl https://example.com -C crawler.yml -f filter_bm25.yml"
 	log_verbose "     -e extract_[css|llm].yaml -s css_schema.json -o md-fit"
 	log_verbose "api tokens in $HOME/.crawl4ai/global.yml"
 	log_verbose "use ollama/llama3.2:1b in crwl https://tne.ai -q summarize"
@@ -522,33 +522,33 @@ if ! config_mark "$WS_DIR/git/src/.envrc"; then
 	config_add "$WS_DIR/git/src/.envrc" <<-'ENVRC'
 		          cat <<'EOF' | op inject
 
-		              [[ -v AWS_ACCESS_KEY_ID ]] || export AWS_ACCESS_KEY_ID="op://<vault>/AWS Access Key/access key id"
+		              [[ -v AWS_ACCESS_KEY_ID ]] || export AWS_ACCESS_KEY_ID="op://$OP_VAULT_DEVOPS/AWS Access Key/access key id"
 		              # for open-webui and comfyui integration and tne ui
 		              [[ -v COMFYUI_BASE_URL ]] || COMFYUI_BASE_URL="https://localhost:8188"
-		              [[ -v GOOGLE_DRIVE_API_KEY ]] || export "GOOGLE_DRIVE_API_KEY"="op://<vault>/Google Drive and Picker API Key Dev/api key"
-		              [[ -v GOOGLE_DRIVE_CLIENT_ID ]] || export "GOOGLE_DRIVE_CLIENT_ID"="op://<vault>/Google OAuth Client ID Dev/client id"
+		              [[ -v GOOGLE_DRIVE_API_KEY ]] || export "GOOGLE_DRIVE_API_KEY"="op://$OP_VAULT_DEVOPS/Google Drive and Picker API Key Dev/api key"
+		              [[ -v GOOGLE_DRIVE_CLIENT_ID ]] || export "GOOGLE_DRIVE_CLIENT_ID"="op://$OP_VAULT_DEVOPS/Google OAuth Client ID Dev/client id"
 		              # For tne.ai orion
 		              [[ -v VITE_AWS_KEY ]] || export VITE_AWS_KEY="$AWS_ACCESS_KEY_ID"
 		              [[ -v VITE_AWS_SECRET ]] || export VITE_AWS_SECRET="$AWS_SECRET_ACCESS_KEY"
 		              [[ -v VITE_OPEN_API_KEY ]] || export VITE_OPEN_API_KEY="$OPENAI_API_KEY"
 		              [[ -v VITE_ENDPOINT ]] || export VITE_ENDPOINT="https://wahook.dev.tne.ai"
-		              [[ -v WEBUI_SECRET_KEY ]] || export WEBUI_SECRET_KEY="op://<vault>/Open WebUI Secret Key Dev/secret key"
-		              [[ -v MODEL_API_KEY ]] || export MODEL_API_KEY="op://<vault>/Open WebUI API Key Dev/api key"
-		              [[ -v JUPYTERLAB_TOKEN ]] || export JUPYTERLAB_TOKEN="op://<vault>/JupyterLab Local Token Dev/token"
+		              [[ -v WEBUI_SECRET_KEY ]] || export WEBUI_SECRET_KEY="op://$OP_VAULT_DEVOPS/Open WebUI Secret Key Dev/secret key"
+		              [[ -v MODEL_API_KEY ]] || export MODEL_API_KEY="op://$OP_VAULT_DEVOPS/Open WebUI API Key Dev/api key"
+		              [[ -v JUPYTERLAB_TOKEN ]] || export JUPYTERLAB_TOKEN="op://$OP_VAULT_DEVOPS/JupyterLab Local Token Dev/token"
 		              # for ./src/app
-		              [[ -v VITE_DB_HOST ]] || export VITE_DB_HOST="op://<vault>/Supabase App-Whiskey/VITE_DB_HOST"
-		              [[ -v VITE_DB_NAME ]] || export VITE_DB_NAME="op://<vault>/Supabase App-Whiskey/VITE_DB_NAME"
-		              [[ -v VITE_DB_USER ]] || export VITE_DB_USER="op://<vault>/Supabase App-Whiskey/VITE_DB_USER"
-		              [[ -v VITE_DB_PASSWORD ]] || export VITE_DB_PASSWORD="op://<vault>/Supabase App-Whiskey/password"
-		              [[ -v VITE_DB_PORT ]] || export VITE_DB_PORT="op://<vault>/Supabase App-Whiskey/VITE_DB_PORT"
-		              [[ -v VITE_DB_SSL ]] || export VITE_DB_SSL="op://<vault>/Supabase App-Whiskey/VITE_DB_SSL"
+		              [[ -v VITE_DB_HOST ]] || export VITE_DB_HOST="op://$OP_VAULT_DEVOPS/Supabase App-Whiskey/VITE_DB_HOST"
+		              [[ -v VITE_DB_NAME ]] || export VITE_DB_NAME="op://$OP_VAULT_DEVOPS/Supabase App-Whiskey/VITE_DB_NAME"
+		              [[ -v VITE_DB_USER ]] || export VITE_DB_USER="op://$OP_VAULT_DEVOPS/Supabase App-Whiskey/VITE_DB_USER"
+		              [[ -v VITE_DB_PASSWORD ]] || export VITE_DB_PASSWORD="op://$OP_VAULT_DEVOPS/Supabase App-Whiskey/password"
+		              [[ -v VITE_DB_PORT ]] || export VITE_DB_PORT="op://$OP_VAULT_DEVOPS/Supabase App-Whiskey/VITE_DB_PORT"
+		              [[ -v VITE_DB_SSL ]] || export VITE_DB_SSL="op://$OP_VAULT_DEVOPS/Supabase App-Whiskey/VITE_DB_SSL"
 		              [[ -v VITE_PORT ]] || export VITE_PORT="6573"
 		              [[ -v MODEL_API_URL ]] || export MODEL_API_URL="http://localhost:8081/api/chat/completions"
 		              # open code
 		              [[ -v LOCAL_ENDPOINT ]] || export LOCAL_ENDPOINT="http://localhost:11434"
 		              # for mulmo;cast
 		              [[ -v DEFAULT_OPENAI_IMAGE_MODEL ]] || export DEFAULT_OPENAI_IMAGE_MODEL="gpt-image-1"
-		              [[ -v GOOGLE_PROJECT_ID ]] || export GOOGLE_PROJECT_ID="op://<vault>/Google Project ID Dev/project id"
+		              [[ -v GOOGLE_PROJECT_ID ]] || export GOOGLE_PROJECT_ID="op://$OP_VAULT_DEVOPS/Google Project ID Dev/project id"
 
 		          EOF
 		# MLflow: HTTP when server is running, SQLite fallback (same DB) when not
@@ -996,7 +996,7 @@ fi
 
 log_verbose "verify Codex ChatGPT login (runs codex login if not logged in)"
 if command -v codex >/dev/null 2>&1; then
-	if ! codex login status 2>&1 | grep -q "Logged in"; then
+	if ! codex login status 2>&1 | grep "Logged in" >/dev/null; then
 		log_warning "Codex not logged in. Run: codex login  (select 'Sign in with ChatGPT')"
 		log_warning "Then set CODEX_CHATGPT=true in your shell profile and unset OPENAI_API_KEY"
 	else
@@ -1116,14 +1116,14 @@ if command -v claude &>/dev/null; then
 		code-simplifier@claude-plugins-official commit-commands@claude-plugins-official \
 		hookify@claude-plugins-official figma@claude-plugins-official \
 		playwright@claude-plugins-official; do
-		if claude plugin list 2>/dev/null | grep -q "$plugin"; then
+		if claude plugin list 2>/dev/null | grep "$plugin" >/dev/null; then
 			claude plugin disable "$plugin" 2>/dev/null || true
 		fi
 	done
 
 	log_verbose "Claude Code: removing MCPs that native tools supersede"
 	remove_mcp() {
-		if CLAUDECODE='' claude mcp list 2>/dev/null | grep -q "^$1:"; then
+		if CLAUDECODE='' claude mcp list 2>/dev/null | grep "^$1:" >/dev/null; then
 			CLAUDECODE='' claude mcp remove "$1" 2>/dev/null || log_warning "Failed to remove MCP $1"
 		fi
 	}
@@ -1137,7 +1137,7 @@ if command -v claude &>/dev/null; then
 	# MCP registration (http and stdio servers)
 	add_mcp_http() {
 		local name="$1" url="$2"
-		if CLAUDECODE='' claude mcp list 2>/dev/null | grep -q "^${name}:"; then
+		if CLAUDECODE='' claude mcp list 2>/dev/null | grep "^${name}:" >/dev/null; then
 			log_verbose "MCP $name already registered; skipping"
 		elif CLAUDECODE='' claude mcp add --transport http --scope user "$name" "$url" 2>/dev/null; then
 			log_verbose "MCP $name registered (url=$url)"
@@ -1148,7 +1148,7 @@ if command -v claude &>/dev/null; then
 	add_mcp_stdio() {
 		local name="$1"
 		shift
-		if CLAUDECODE='' claude mcp list 2>/dev/null | grep -q "^${name}:"; then
+		if CLAUDECODE='' claude mcp list 2>/dev/null | grep "^${name}:" >/dev/null; then
 			log_verbose "MCP $name already registered; skipping"
 		elif CLAUDECODE='' claude mcp add --scope user "$name" -- "$@" 2>/dev/null; then
 			log_verbose "MCP $name registered (cmd=$*)"
