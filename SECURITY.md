@@ -6,8 +6,8 @@ This repo has a new version each year
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 2021   | :white_check_mark: |
-| < 2020   | :x:                |
+| 2021    | :white_check_mark: |
+| < 2020  | :x:                |
 
 ## Reporting a Vulnerability
 
