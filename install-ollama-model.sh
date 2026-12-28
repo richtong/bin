@@ -1170,7 +1170,7 @@ if in_os mac && $INCLUDE_HFCO; then
 	log_verbose "Include HF models for MLX and SentenceTransformers in OpenWebUI"
 
 	for model in "${MODEL_HFCO[@]}"; do
-		if ! $DRYRUN && ($FORCE || ((DISK_USED > DISK_MAX))); then
+		if ! $DRYRUN && ($FORCE || ((DISK_USED > DISK_MAX)) ); then
 			continue
 		fi
 

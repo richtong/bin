@@ -367,9 +367,9 @@ _PROBE="$(curl -s -m 15 -X POST "http://localhost:$LITELLM_PORT/v1/chat/completi
 	-H "Authorization: Bearer $LITELLM_MASTER_KEY" \
 	-H "Content-Type: application/json" \
 	-d '{"model":"claude-haiku","messages":[{"role":"user","content":"ping"}],"max_tokens":5}')" || {
-	log_warning "could not reach litellm to verify secret injection (network error); proceeding anyway."
-	_PROBE=""
-}
+		log_warning "could not reach litellm to verify secret injection (network error); proceeding anyway."
+		_PROBE=""
+	}
 if echo "$_PROBE" | grep -q "Missing credentials"; then
 	log_message "ERROR — litellm is up but running without injected secrets (Missing credentials)."
 	log_message "this happens when litellm was started outside an authenticated op run session."
